@@ -446,6 +446,10 @@ namespace ArtCore.Browser
             var p = _pip;
             _pip = null;
             try { View?.ExecuteScriptAsync("document.fullscreenElement&&document.exitFullscreen()"); } catch (Exception) { }
+            // a late "full screen" from the PiP window is still ignored for a moment, then the user's own full screen works again
+            var clear = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            clear.Tick += (o, a) => { clear.Stop(); PipFullscreen = false; };
+            clear.Start();
             if (View != null)
             {
                 p.Controls.Remove(View);
