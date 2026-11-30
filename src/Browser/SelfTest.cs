@@ -25,6 +25,7 @@ namespace ArtCore.Browser
         {
             var d = detail?.ToString() ?? "";
             Log.AppendLine((cond ? "OK    " : "FAIL  ") + name + (d.Length > 0 ? " — " + d : ""));
+            Program.Trace("check " + (cond ? "ok " : "FAIL ") + name);
             if (!cond) _ok = false;
         }
 
