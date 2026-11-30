@@ -59,6 +59,8 @@ namespace ArtCore.Browser
         public static PasswordStore Passwords { get; private set; } = new PasswordStore(null, b => b, b => b);
         public static SessionData Session { get; private set; } = new SessionData();
         public static TabSetStore TabSets { get; private set; } = new TabSetStore();
+        public static SiteStore Sites { get; private set; } = new SiteStore();
+        public static ReadingStore Reading { get; private set; } = new ReadingStore();
         public static new readonly List<MainWindow> Windows = new List<MainWindow>();
         public static MainWindow? LastActive;
         public static bool SelfTestMode, ShuttingDown;
@@ -92,6 +94,9 @@ namespace ArtCore.Browser
             int si = args.IndexOf("--screenshot");
             if (si >= 0 && si + 1 < args.Count) { shots = args[si + 1]; args.RemoveRange(si, 2); }
             SelfTestMode = selftest || shots != null;
+            int pi = args.IndexOf("--profile");
+            if (pi >= 0 && pi + 1 < args.Count) { AppPaths.SetProfile(args[pi + 1]); args.RemoveRange(pi, 2); }
+            args.Remove("--main-profile");
 
             if (SelfTestMode)
             {
@@ -128,8 +133,13 @@ namespace ArtCore.Browser
             Downloads = new DownloadManager();
             Session = ArtCore.Browser.Core.Session.Load();
             TabSets = TabSetStore.Open();
+            Sites = SiteStore.Open();
+            Reading = ReadingStore.Open();
+            Sites.Changed += () => SitePolicy.Apply();
             WebEnv.RebuildFilters();
             ApplyCookiePolicy();
+            SitePolicy.Apply();
+            SitePolicy.ApplyNetwork();
             SystemEvents.UserPreferenceChanged += (s, a) =>
             {
                 if (Settings.Theme == "system") Dispatcher.BeginInvoke(new Action(ApplyTheme));
@@ -520,6 +530,7 @@ namespace ArtCore.Browser
                 var user = new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray());
                 var name = "ArtCoreBrowser-" + user;
                 if (AppPaths.IsPortable) name += "-" + (AppPaths.AppDir.ToLowerInvariant().GetHashCode() & 0x7fffffff);
+                if (AppPaths.Profile.Length > 0) name += "-p-" + new string(AppPaths.Profile.Where(char.IsLetterOrDigit).ToArray());
                 return name;
             }
         }

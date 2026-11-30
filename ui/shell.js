@@ -17,12 +17,56 @@
   let lastRect = '';
   function reportLayout() {
     const r = $('page').getBoundingClientRect();
-    const key = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(',');
+    const sr = $('sidePage').getBoundingClientRect();
+    const sideOn = !$('side').classList.contains('d-none');
+    const key = [r.left, r.top, r.width, r.height, sideOn, sr.left, sr.top, sr.width, sr.height].map(function (v) { return typeof v === 'number' ? Math.round(v) : v; }).join(',');
     if (key === lastRect) return;
     lastRect = key;
-    send('layout', { x: r.left, y: r.top, w: r.width, h: r.height });
+    send('layout', { x: r.left, y: r.top, w: r.width, h: r.height, side: { x: sr.left, y: sr.top, w: sideOn ? sr.width : 0, h: sideOn ? sr.height : 0 } });
   }
   new ResizeObserver(reportLayout).observe($('page'));
+  new ResizeObserver(reportLayout).observe($('sidePage'));
+
+  // ------------------------------------------------------------------ the side panel
+  let side = { open: false, apps: [], show: true };
+  const appIcons = { notes: 'fas fa-note-sticky', telegram: 'fab fa-telegram', chatgpt: 'fas fa-robot', whatsapp: 'fab fa-whatsapp',
+                     ytmusic: 'fab fa-youtube', translate: 'fas fa-language' };
+  function renderSide() {
+    $('sidestrip').classList.toggle('d-none', !side.show);
+    $('side').classList.toggle('d-none', !side.open);
+    $('side').style.width = (side.width || 400) + 'px';
+    $('sideTitle').textContent = side.title || '';
+    $('sidestrip').innerHTML = (side.apps || []).map(function (a) {
+      const ic = appIcons[a.key] ? '<i class="' + appIcons[a.key] + '"></i>' : acb.icon('', a.name, a.url, 18);
+      return '<button class="tb-btn' + (a.url === side.app ? ' on' : '') + '" data-side="' + esc(a.url) + '" title="' + esc(a.name) + '">' + ic + '</button>';
+    }).join('') + '<div class="sep"></div><button class="tb-btn" id="sideAdd" title="' + esc(t('side.add')) + '"><i class="fas fa-plus"></i></button>';
+    reportLayout();
+  }
+  acb.on('side', function (m) { side = m; renderSide(); });
+  $('sidestrip').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-side]');
+    if (b) { send('side', { cmd: 'open', url: b.dataset.side }); return; }
+    if (e.target.closest('#sideAdd')) send('side', { cmd: 'add' });
+  });
+  $('sidestrip').addEventListener('contextmenu', function (e) {
+    const b = e.target.closest('[data-side]');
+    if (b && b.dataset.side.indexOf('artcore:') !== 0) send('side', { cmd: 'remove', url: b.dataset.side });
+  });
+  $('sideClose').onclick = function () { send('side', { cmd: 'close' }); };
+  $('sideTab').onclick = function () { send('side', { cmd: 'toTab' }); };
+  (function () {
+    let drag = false, startX = 0, startW = 0;
+    $('sideGrip').addEventListener('pointerdown', function (e) { drag = true; startX = e.clientX; startW = $('side').getBoundingClientRect().width; $('sideGrip').setPointerCapture(e.pointerId); });
+    $('sideGrip').addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      side.width = Math.max(280, Math.min(900, startW + (startX - e.clientX)));
+      $('side').style.width = side.width + 'px';
+    });
+    $('sideGrip').addEventListener('pointerup', function () { if (!drag) return; drag = false; send('side', { cmd: 'width', w: Math.round(side.width) }); });
+  })();
+  $('bSplit').onclick = function () { send('run', { kind: 'cmd', cmd: 'split' }); };
+  $('bRead').onclick = function () { send('flyout', { kind: 'reading', rect: rectOf($('bRead')) }); };
+  $('profBadge').onclick = function () { send('flyout', { kind: 'profiles', rect: rectOf($('profBadge')) }); };
   window.addEventListener('resize', reportLayout);
 
   function rectOf(el) {
@@ -61,7 +105,7 @@
       ? '<i class="snd fas ' + (tb.muted ? 'fa-volume-xmark' : 'fa-volume-high') + '" data-act="mute" title="' + esc(t('tab.mute')) + '"></i>' : '';
     const g = tb.group ? groups[tb.group] : null;
     return '<div class="' + cls + '" data-id="' + tb.id + '" title="' + esc(tb.title + (tb.asleep ? ' · ' + t('sleep.asleep') : '')) + '"' + (g && !vertical ? ' style="--gc:' + g.color + '"' : '') + '>' + tabIcon(tb)
-      + '<span class="t">' + esc(tb.title) + '</span>' + snd
+      + '<span class="t">' + esc(tb.title) + '</span>' + (tb.split ? '<i class="fas fa-table-columns split-mark" title="' + esc(t('cmd.split')) + '"></i>' : '') + snd
       + (tb.pinned ? '' : '<span class="x" data-act="close" title="' + esc(t('tab.close')) + '"><i class="fas fa-xmark"></i></span>') + '</div>';
   }
 
@@ -356,6 +400,8 @@
   function applyState() {
     document.body.classList.toggle('private', state.priv);
     $('privBadge').classList.toggle('d-none', !state.priv);
+    $('profBadge').classList.toggle('d-none', !state.profile);
+    if (state.profile) { $('profName').textContent = state.profile.name; $('profBadge').style.background = state.profile.color; }
     $('htabs').classList.toggle('d-none', state.vertical);
     $('hNew').classList.toggle('d-none', state.vertical);
     $('wintitle').classList.toggle('d-none', !state.vertical);

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { background: var(--ac-page); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 24px 60px; }
+  .day { font-weight: 600; margin: 22px 0 6px; color: var(--ac-muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  .row-h { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
+  .row-h:hover { background: var(--ac-hover); }
+  .row-h .tm { width: 48px; color: var(--ac-muted); font-size: 12px; font-variant-numeric: tabular-nums; flex: none; }
+  .row-h .tt { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .row-h .hs { color: var(--ac-muted); font-size: 12px; flex: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-h .acts { visibility: hidden; display: flex; gap: 2px; }
+  .row-h:hover .acts, .row-h.sel .acts { visibility: visible; }
+  .row-h.sel { background: color-mix(in srgb, var(--bs-primary) 12%, transparent); }
+  .side-l { position: sticky; top: 20px; }
+</style>
+</head>
+<body data-page="history">
+<div class="wrap">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <h3 class="m-0 flex-grow-1"><i class="fas fa-clock-rotate-left me-2 text-primary"></i><span data-t="hp.title"></span></h3>
+    <div class="input-group" style="max-width:360px"><span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+      <input class="form-control" id="q" data-tp="hp.search" spellcheck="false"></div>
+  </div>
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+    <select class="form-select form-select-sm" id="range" style="width:auto">
+      <option value="0" data-t="hp.all"></option><option value="1" data-t="hp.today"></option><option value="2" data-t="hp.yesterday"></option>
+      <option value="7" data-t="hp.week"></option><option value="30" data-t="hp.month"></option></select>
+    <span class="small text-body-secondary" id="count"></span>
+    <span class="flex-grow-1"></span>
+    <button class="btn btn-sm btn-outline-danger d-none" id="delSel"><i class="far fa-trash-can me-1"></i><span data-t="hp.deleteSel"></span></button>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"><i class="fas fa-eraser me-1"></i><span data-t="hp.clear"></span></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="#" data-clear="1" data-t="hp.lastHour"></a></li>
+        <li><a class="dropdown-item" href="#" data-clear="24" data-t="hp.lastDay"></a></li>
+        <li><a class="dropdown-item" href="#" data-clear="168" data-t="hp.lastWeek"></a></li>
+        <li><a class="dropdown-item text-danger" href="#" data-clear="0" data-t="hp.everything"></a></li>
+      </ul>
+    </div>
+  </div>
+  <div id="list"></div>
+</div>
+<script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="bridge.js"></script>
+<script src="history.js"></script>
+</body>
+</html>

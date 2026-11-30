@@ -40,11 +40,14 @@ namespace ArtCore.Browser
                     SendTabs();
                     SendNav();
                     SendFavBar();
+                    SendSide();
                     Shell.Send(new { type = "maximized", on = WindowState == WindowState.Maximized });
                     if (Active?.IsNewTab == true) FocusAddress("");
                     return;
                 case "layout":
                     SetPageRect(new Rect(WebUi.Num(m, "x"), WebUi.Num(m, "y"), WebUi.Num(m, "w"), WebUi.Num(m, "h")));
+                    if (m.TryGetProperty("side", out var side) && side.ValueKind == JsonValueKind.Object)
+                        SetSideRect(new Rect(WebUi.Num(side, "x"), WebUi.Num(side, "y"), WebUi.Num(side, "w"), WebUi.Num(side, "h")));
                     return;
                 case "drag": BeginDrag(); return;
                 case "maxToggle": WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; return;
@@ -197,6 +200,29 @@ namespace ArtCore.Browser
                 }
                 case "capture": Flyout.Hide(); CaptureCommand(WebUi.Str(m, "mode")); break;
                 case "tabs": TabsCommand(WebUi.Str(m, "cmd"), m); break;
+                case "pm": PageMenuCommand(WebUi.Str(m, "cmd"), m); break;
+                case "side": SideCommand(WebUi.Str(m, "cmd"), m); break;
+                case "run": Flyout.Hide(); RunPalette(m); break;
+                case "reading": ReadingCommand(WebUi.Str(m, "cmd"), m); break;
+                case "profile":
+                    switch (WebUi.Str(m, "cmd"))
+                    {
+                        case "open": OpenProfile(WebUi.Str(m, "folder")); break;
+                        case "add": AddProfile(); break;
+                        case "remove": RemoveProfile(WebUi.Str(m, "folder")); break;
+                    }
+                    break;
+                case "sitePerm":
+                {
+                    var host = Active?.Host ?? "";
+                    if (host.Length == 0) break;
+                    var perm = WebUi.Str(m, "perm");
+                    if (perm == "DarkMode") { if (Active != null) ToggleDarkSite(Active); }
+                    else if (perm == "reset") App.Sites.Reset(host);
+                    else App.Sites.Set(host, perm, WebUi.Str(m, "value"));
+                    if (Flyout.Kind == "site") Flyout.Update(FlyoutData("site", m));
+                    break;
+                }
             }
         }
 
@@ -337,6 +363,7 @@ namespace ArtCore.Browser
                 default:
                     if (cmd.StartsWith("tab") && int.TryParse(cmd.Substring(3), out var n) && Tabs.Count > 0)
                         Activate(n == 9 ? Tabs[Tabs.Count - 1] : Tabs[Math.Min(n - 1, Tabs.Count - 1)]);
+                    else ExtraCommand(cmd);
                     break;
             }
         }
@@ -347,7 +374,8 @@ namespace ArtCore.Browser
         {
             var sel = Suggest.IsOpen && Suggest.Kind == "suggest" && _suggSel > 0 && _suggSel < _sugg.Count ? _sugg[_suggSel].url : null;
             Suggest.Hide();
-            var url = sel ?? UrlInput.Resolve(text, App.Settings.Engine());
+            var kw = sel == null ? SearchKeywords.Expand(text, App.Settings.KeywordList()) : null;
+            var url = sel ?? (kw != null ? kw.Value.url : UrlInput.Resolve(text, App.Settings.Engine()));
             Navigate(url, newTab);
         }
 
@@ -389,7 +417,11 @@ namespace ArtCore.Browser
             if (t == null) return;
             int z = t.Zoom;
             int next = dir == 0 ? 100 : dir > 0 ? ZoomLevels.FirstOrDefault(v => v > z) : ZoomLevels.LastOrDefault(v => v < z);
-            if (next > 0) t.SetZoom(next);
+            if (next > 0)
+            {
+                t.SetZoom(next);
+                if (t.IsWeb && !IsPrivate) App.Sites.SetZoom(t.Host, next);   // remembered for the site
+            }
         }
 
         public void ToggleVertical()
@@ -495,6 +527,7 @@ namespace ArtCore.Browser
             }
             var rect = m.ValueKind == JsonValueKind.Object ? WebUi.Rect(m) : Rect.Empty;
             bool atPoint = kind == "tabmenu" || kind == "favmenu" || kind == "groupmenu";
+            if (kind == "palette" && rect.IsEmpty) { rect = new Rect(Math.Max(0, (ShellView.ActualWidth - 560) / 2 + 12), 46, 0, 0); atPoint = true; }
             if (rect.IsEmpty) rect = new Rect(ActualWidth - 60, 44, 36, 32);
             Flyout.Show(kind, FlyoutData(kind, m), rect, alignRight: !atPoint && rect.X > ActualWidth / 2, atPoint: atPoint);
         }
@@ -608,6 +641,27 @@ namespace ArtCore.Browser
                         file = t.DisplayUrl.StartsWith("file:", StringComparison.OrdinalIgnoreCase),
                         adOn = s.AdBlock, adHere = s.AdBlock && !s.IsAdBlockAllowed(t.Host), blocked = t.Blocked, popups = t.Popups,
                         logins = App.Passwords.For(t.DisplayUrl).Count,
+                        web = t.IsWeb, dark = WebEnv.DarkFor(t.Host), zoom = App.Sites.Zoom(t.Host),
+                        perms = SiteSetting.Permissions.Select(p => new { key = p, value = App.Sites.Get(t.Host, p), name = Loc.T("perm." + p) }).ToList(),
+                    };
+                }
+                case "qr": return new { url = t?.DisplayUrl ?? "", title = t?.DisplayTitle ?? "" };
+                case "reading":
+                    return new
+                    {
+                        collections = App.Reading.Data.Collections,
+                        items = App.Reading.Data.Items.Select(i => new { id = i.Id, url = i.Url, title = i.Title, favicon = i.Favicon, read = i.Read,
+                                                                          collection = i.Collection, date = i.Added.ToLocalTime().ToString("d", Loc.Culture) }).ToList(),
+                        canAdd = t != null && (t.IsPage || t.IsReader) && !App.Reading.Has(t.DisplayUrl),
+                    };
+                case "palette": return PaletteData();
+                case "profiles":
+                {
+                    var list = Profiles.Load(AppPaths.MainDataDir, Loc.T("prof.main"));
+                    return new
+                    {
+                        current = AppPaths.Profile,
+                        profiles = list.Profiles.Select(p => new { folder = p.Folder, name = p.Name, color = GroupColors.Hex(p.Color) }).ToList(),
                     };
                 }
             }
@@ -642,6 +696,9 @@ namespace ArtCore.Browser
             if (q.Length == 0) { Suggest.Hide(); return; }
             var engine = App.Settings.Engine();
             var list = new List<Sugg>();
+            var kw = SearchKeywords.Expand(q, App.Settings.KeywordList());
+            if (kw != null)
+                list.Add(new Sugg { kind = "search", text = q.Substring(q.IndexOf(' ') + 1), detail = Loc.T("address.searchIn", kw.Value.kw.Name), url = kw.Value.url });
             if (UrlInput.TryAsAddress(q, out var url))
                 list.Add(new Sugg { kind = "go", text = q, detail = Loc.T("address.open"), url = url });
             list.Add(new Sugg { kind = "search", text = q, detail = Loc.T("address.searchIn", engine.Name), url = engine.UrlFor(q) });

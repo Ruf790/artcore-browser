@@ -39,6 +39,13 @@
       item('fas fa-download', t('menu.downloads'), 'data-c="flyout" data-k="downloads"', 'Ctrl+J') + hr +
       item('fas fa-print', t('menu.print'), 'data-c="print"', 'Ctrl+P') +
       item('fas fa-camera', t('menu.capture'), 'data-c="flyout" data-k="capture"', 'Ctrl+Shift+S') +
+      item('far fa-floppy-disk', t('cmd.savePage'), 'data-c="run" data-cmd="savePage"' + (data.canRead ? '' : dis), 'Ctrl+S') +
+      item('fas fa-volume-high', t('cmd.readAloud'), 'data-c="run" data-cmd="readAloud"' + (data.canRead ? '' : dis), 'Ctrl+Shift+U') +
+      item('fas fa-glasses', t('cmd.readingList'), 'data-c="flyout" data-k="reading"', 'Ctrl+Shift+R') +
+      item('fas fa-table-columns', t('cmd.split'), 'data-c="run" data-cmd="split"', 'Ctrl+Shift+2') +
+      item('fas fa-terminal', t('cmd.palette'), 'data-c="flyout" data-k="palette"', 'Ctrl+Q') +
+      item('fas fa-gauge-high', t('cmd.taskManager'), 'data-c="run" data-cmd="taskManager"', 'Shift+Esc') +
+      item('fas fa-user-group', t('cmd.profiles'), 'data-c="flyout" data-k="profiles"') +
       item('fas fa-book-open', t('menu.reader'), 'data-c="reader"' + (data.canRead ? '' : dis), 'F9') +
       item('fas fa-language', t('menu.translate'), 'data-c="flyout" data-k="translate"' + (data.web ? '' : dis)) +
       item('fas fa-circle-play', t('menu.media'), 'data-c="flyout" data-k="media"' + (data.web ? '' : dis)) +
@@ -331,8 +338,22 @@
       '<div class="small muted mt-1">' + esc(d.adOn ? t('shield.count', d.blocked) + (d.popups ? ' · ' + t('shield.popups', d.popups) : '') : t('shield.offEverywhere')) + '</div></div>' +
       '<div class="border-top mt-3 pt-2">' +
       item('fas fa-cookie-bite', t('site.clearCookies'), 'data-c="siteCookies"') +
-      item('fas fa-key', t('site.passwords', d.logins || 0), 'data-c="settings" data-s="passwords"') + '</div>';
+      item('fas fa-key', t('site.passwords', d.logins || 0), 'data-c="settings" data-s="passwords"') + '</div>' +
+      (d.web ? '<div class="border-top mt-2 pt-2"><div class="small fw-semibold mb-2">' + esc(t('site.perms')) + '</div>' +
+        (d.perms || []).map(function (p) {
+          return '<div class="d-flex align-items-center gap-2 mb-1"><span class="flex-grow-1 small">' + esc(p.name) + '</span>' +
+            '<select class="form-select form-select-sm" style="width:130px" data-perm="' + esc(p.key) + '">' +
+            ['', 'allow', 'block'].map(function (v) { return '<option value="' + v + '"' + (p.value === v ? ' selected' : '') + '>' + esc(t('perm.v.' + (v || 'ask'))) + '</option>'; }).join('') +
+            '</select></div>';
+        }).join('') +
+        '<div class="form-check form-switch d-flex align-items-center ps-0 gap-2 mt-2"><label class="form-check-label flex-grow-1 small" for="dk"><i class="fas fa-moon me-2"></i>' +
+        esc(t('dark.site')) + '</label><input class="form-check-input ms-0" type="checkbox" id="dk"' + (d.dark ? ' checked' : '') + '></div>' +
+        (d.zoom ? '<div class="small muted mt-1">' + esc(t('site.zoom', d.zoom)) + '</div>' : '') +
+        '<a href="#" class="small" data-c="sitePermReset">' + esc(t('site.reset')) + '</a></div>' : '');
     document.getElementById('ad').onchange = function (e) { send('siteAd', { on: e.target.checked }); };
+    box.querySelectorAll('[data-perm]').forEach(function (el) { el.onchange = function () { send('sitePerm', { perm: el.dataset.perm, value: el.value }); }; });
+    const dk = document.getElementById('dk');
+    if (dk) dk.onchange = function () { send('sitePerm', { perm: 'DarkMode' }); };
   }
 
   // ------------------------------------------------------------------ address bar suggestions
@@ -460,6 +481,215 @@
       item('fas fa-arrows-up-down', t('cap.full'), 'data-c="capture" data-mode="full"' + off);
   }
 
+
+  // ------------------------------------------------------------------ the page's right-click menu (like Edge's)
+
+  let pmSub = false;
+  function pagemenu() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '330px';
+    const d = data, k = d.keys || {};
+    function p(cmd, icon, text, on, kbd, arg) {
+      return '<a class="dropdown-item" href="#" data-c="pm" data-cmd="' + cmd + '"' + (arg !== undefined ? ' data-arg="' + esc(arg) + '"' : '') +
+        (on === false ? dis : '') + '><i class="' + (icon || '') + '"></i>' + esc(text) + (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
+    }
+    if (pmSub) {
+      box.innerHTML =
+        '<a class="dropdown-item fw-semibold" href="#" data-c="pmBack"><i class="fas fa-chevron-left"></i>' + esc(t('pm.moreTools')) + '</a>' + hr +
+        p('darkSite', 'fas fa-moon', t(d.dark ? 'dark.off' : 'dark.on'), d.web) +
+        p('siteSettings', 'fas fa-sliders', t('pm.siteSettings'), d.web) +
+        p('split', 'fas fa-table-columns', t('cmd.split')) +
+        p('printPreview', 'fas fa-file-pdf', t('cmd.printPreview'), d.page) +
+        p('tasks', 'fas fa-gauge-high', t('cmd.taskManager'), true, 'Shift+Esc') +
+        p('devtools', 'fas fa-code', t('menu.devtools'), true, 'F12');
+      return;
+    }
+    let h = '';
+    if (d.link) {
+      if (d.torrent) h += p('linkClient', 'fas fa-magnet', t('ctx.toClient'));
+      else {
+        h += p('linkTab', 'fas fa-plus', t('ctx.linkTab')) + p('linkWindow', 'far fa-window-maximize', t('ctx.linkWindow')) +
+             p('linkPrivate', 'fas fa-user-secret', t('ctx.linkPrivate')) + p('linkSplit', 'fas fa-table-columns', t('pm.linkSplit'));
+        if (d.videoLink) h += p('linkPlayer', 'fas fa-circle-play', t('media.player')) + p('linkMusic', 'fas fa-music', t('media.music'));
+        h += hr + p('linkSave', 'fas fa-download', t('ctx.linkSave'));
+      }
+      h += p('linkCopy', 'fas fa-link', t('ctx.linkCopy')) + p('linkReading', 'fas fa-glasses', t('pm.linkReading')) + hr;
+    }
+    if (d.media === 'image' && d.src) {
+      h += p('imageTab', 'far fa-image', t('ctx.imageTab')) + p('imageSave', 'fas fa-download', t('ctx.imageSave')) +
+           p('imageCopy', 'far fa-copy', t('pm.imageCopy')) + p('imageCopyLink', 'fas fa-link', t('ctx.imageCopy')) + hr;
+    }
+    if (d.media === 'video' || d.media === 'audio') {
+      if (d.media === 'video') h += p('videoPlayer', 'fas fa-circle-play', t('media.player')) + p('pip', 'far fa-window-restore', t('media.pip'));
+      if (d.src && d.src.indexOf('blob:') !== 0) h += p('videoSave', 'fas fa-download', t('pm.videoSave')) + p('videoCopyLink', 'fas fa-link', t('pm.videoCopyLink'));
+      h += hr;
+    }
+    if (d.editable) {
+      if (d.misspelled) {
+        h += (d.suggestions || []).map(function (sg) { return '<a class="dropdown-item fw-semibold" href="#" data-c="pm" data-cmd="spell" data-arg="' + esc(sg) + '"><i></i>' + esc(sg) + '</a>'; }).join('') +
+             (d.suggestions && d.suggestions.length ? '' : '<div class="px-3 py-1 small muted">' + esc(t('pm.noSpell')) + '</div>') +
+             p('addWord', 'fas fa-book', t('pm.addWord')) + hr;
+      }
+      h += p('undo', 'fas fa-rotate-left', t('edit.undo'), d.undo, 'Ctrl+Z') + p('redo', 'fas fa-rotate-right', t('edit.redo'), d.redo, 'Ctrl+Y') + hr +
+           p('cut', 'fas fa-scissors', t('edit.cut'), d.cut, 'Ctrl+X') + p('copy', 'far fa-copy', t('edit.copy'), d.copy, 'Ctrl+C') +
+           p('paste', 'far fa-paste', t('edit.paste'), d.paste, 'Ctrl+V') + p('pastePlain', 'far fa-clipboard', t('pm.pastePlain'), d.paste, 'Ctrl+Shift+V') +
+           p('selectAll', 'fas fa-i-cursor', t('edit.selectAll'), d.selectAll, 'Ctrl+A');
+      if (d.password) h += hr + p('genPassword', 'fas fa-key', t('pm.genPassword'));
+      if (d.autofill) h += hr + (d.autofill.length ? d.autofill.map(function (a) { return p('autofill', 'far fa-address-card', t('pm.fill', a.title), true, '', a.id); }).join('')
+                                                     : p('autofill', 'far fa-address-card', t('pm.addAddress'), true, '', ''));
+      h += hr;
+    } else if (d.hasSel) {
+      h += p('copy', 'far fa-copy', t('edit.copy'), true, 'Ctrl+C') + p('searchSel', 'fas fa-magnifying-glass', t('ctx.search', d.engine, d.sel)) +
+           p('translateSel', 'fas fa-language', t('pm.translateSel')) + p('readSel', 'fas fa-volume-high', t('pm.readSel')) + hr;
+    }
+    if (!d.link && !d.editable && !d.hasSel && d.media === 'none') {
+      h += p('back', 'fas fa-arrow-left', t('nav.back'), d.canBack, k.back) + p('forward', 'fas fa-arrow-right', t('nav.forward'), d.canFwd, k.forward) +
+           p('reload', 'fas fa-rotate-right', t('nav.refresh'), true, k.reload) + hr +
+           p('savePage', 'far fa-floppy-disk', t('cmd.savePage'), d.page, k.savePage) + p('print', 'fas fa-print', t('menu.print'), d.page, k.print) + hr +
+           p('qr', 'fas fa-qrcode', t('cmd.qr'), d.web) + hr +
+           p('readAloud', 'fas fa-volume-high', t(d.speaking ? 'ra.stop' : 'cmd.readAloud'), d.page, k.readAloud) +
+           p('translate', 'fas fa-language', d.translated ? t('tr.original') : t('ctx.translate', d.lang), d.web) +
+           (d.readerable ? p('reader', 'fas fa-book-open', t('menu.reader'), true, k.reader) : '') + hr +
+           p('capture', 'fas fa-camera', t('menu.capture'), d.page, k.capture) +
+           p('addReading', 'fas fa-glasses', t(d.reading ? 'pm.inReading' : 'cmd.addReading'), d.page && !d.reading) +
+           (d.videoPage ? p('pagePlayer', 'fas fa-circle-play', t('media.player')) + p('pageMusic', 'fas fa-music', t('media.music')) +
+                          p('pageConvert', 'fas fa-film', t('media.convert')) : '') +
+           '<a class="dropdown-item" href="#" data-c="pmMore"><i class="fas fa-toolbox"></i>' + esc(t('pm.moreTools')) + '<i class="fas fa-chevron-right ms-auto small"></i></a>' + hr;
+    }
+    h += p('viewSource', 'fas fa-code', t('ctx.viewSource'), d.page, k.viewSource) + p('inspect', 'fas fa-magnifying-glass-plus', t('ctx.inspect'), true, 'Ctrl+Shift+I');
+    box.innerHTML = h.replace(/(<div class="dropdown-divider"><\/div>)+/g, hr).replace(/^<div class="dropdown-divider"><\/div>/, '');
+  }
+
+  // ------------------------------------------------------------------ QR code of the page
+
+  function qr() {
+    box.className = 'dropdown-menu show flyout p-3 text-center';
+    box.style.width = '320px';
+    let img = '';
+    try {
+      const q = qrcode(0, 'M');
+      q.addData(data.url || '');
+      q.make();
+      img = q.createDataURL(6, 2);
+    } catch (e) { img = ''; }
+    box.innerHTML = '<div class="fw-semibold mb-2"><i class="fas fa-qrcode me-2"></i>' + esc(t('cmd.qr')) + '</div>' +
+      (img ? '<img src="' + img + '" style="width:250px;height:250px;image-rendering:pixelated;background:#fff;border-radius:8px">' : '<div class="muted">—</div>') +
+      '<div class="small muted text-truncate my-2" title="' + esc(data.url) + '">' + esc(data.url) + '</div>' +
+      '<div class="small muted mb-2">' + esc(t('qr.hint')) + '</div>' +
+      '<a class="btn btn-sm btn-outline-primary" download="qr.png" href="' + img + '"><i class="fas fa-download me-1"></i>' + esc(t('qr.save')) + '</a>';
+  }
+
+  // ------------------------------------------------------------------ reading list and collections
+
+  let rlFilter = 'unread', rlCol = '';
+  function reading() {
+    box.className = 'dropdown-menu show flyout p-0 menu';
+    box.style.width = '400px';
+    const d = data;
+    const cols = d.collections || [];
+    const items = (d.items || []).filter(function (i) {
+      return (rlFilter === 'all' || (rlFilter === 'unread') === !i.read) && (!rlCol || i.collection === rlCol);
+    });
+    box.innerHTML =
+      '<div class="head border-bottom"><i class="fas fa-glasses"></i><span class="ttl">' + esc(t('rl.title')) + '</span>' +
+      (d.canAdd ? '<button class="btn btn-sm btn-primary ms-auto" data-c="rlAdd"><i class="fas fa-plus me-1"></i>' + esc(t('rl.addThis')) + '</button>' : '') + '</div>' +
+      '<div class="d-flex gap-2 px-3 py-2 border-bottom align-items-center">' +
+      '<select class="form-select form-select-sm" id="rlFilter" style="width:auto">' +
+      ['unread', 'read', 'all'].map(function (f) { return '<option value="' + f + '"' + (rlFilter === f ? ' selected' : '') + '>' + esc(t('rl.' + f)) + '</option>'; }).join('') + '</select>' +
+      '<select class="form-select form-select-sm" id="rlCol"><option value="">' + esc(t('rl.allCollections')) + '</option>' +
+      cols.map(function (c) { return '<option' + (rlCol === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<button class="tb-btn" data-c="reading" data-cmd="newCollection" title="' + esc(t('rl.newCollection')) + '"><i class="fas fa-folder-plus"></i></button>' +
+      (rlCol ? '<button class="tb-btn" data-c="reading" data-cmd="removeCollection" data-col="' + esc(rlCol) + '" title="' + esc(t('rl.removeCollection')) + '"><i class="far fa-trash-can"></i></button>' : '') +
+      '</div><div class="scroll py-1" style="max-height:420px">' +
+      (items.length ? items.map(function (i) {
+        return '<div class="dropdown-item" data-c="reading" data-cmd="open" data-id="' + i.id + '" title="' + esc(i.url) + '">' + acb.icon(i.favicon, i.title, i.url, 16) +
+          '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate' + (i.read ? ' muted' : '') + '">' + esc(i.title || i.url) + '</div>' +
+          '<div class="small muted text-truncate">' + esc((i.collection ? i.collection + ' · ' : '') + i.date) + '</div></div>' +
+          '<button class="tb-btn" data-c="reading" data-cmd="read" data-id="' + i.id + '" data-on="' + (!i.read) + '" title="' + esc(t(i.read ? 'rl.markUnread' : 'rl.markRead')) + '"><i class="' + (i.read ? 'fas fa-rotate-left' : 'fas fa-check') + '"></i></button>' +
+          (cols.length ? '<select class="form-select form-select-sm rl-move" data-id="' + i.id + '" style="width:30px;padding:2px 4px" title="' + esc(t('rl.move')) + '"><option value="">—</option>' +
+            cols.map(function (c) { return '<option' + (i.collection === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' : '') +
+          '<button class="tb-btn" data-c="reading" data-cmd="remove" data-id="' + i.id + '" title="' + esc(t('btn.remove')) + '"><i class="fas fa-xmark"></i></button></div>';
+      }).join('') : '<div class="px-3 py-4 text-center small muted">' + esc(t('rl.empty')) + '</div>') + '</div>';
+    document.getElementById('rlFilter').onchange = function (e) { rlFilter = e.target.value; reading(); size(); };
+    document.getElementById('rlCol').onchange = function (e) { rlCol = e.target.value; reading(); size(); };
+    box.querySelectorAll('.rl-move').forEach(function (el) {
+      el.onclick = function (e) { e.stopPropagation(); };
+      el.onchange = function () { send('reading', { cmd: 'move', id: el.dataset.id, collection: el.value }); };
+    });
+  }
+
+  // ------------------------------------------------------------------ Ctrl+Q: everything in one search
+
+  let palQ = '', palSel = 0, palRes = [];
+  function palette() {
+    box.className = 'dropdown-menu show flyout p-0 menu';
+    box.style.width = '560px';
+    box.innerHTML = '<div class="p-2 border-bottom"><input class="form-control" id="pq" spellcheck="false" placeholder="' + esc(t('pal.placeholder')) + '" value="' + esc(palQ) + '"></div>' +
+      '<div class="scroll py-1" id="pr" style="max-height:440px"></div>';
+    const q = document.getElementById('pq');
+    q.oninput = function () { palQ = q.value; palSel = 0; palRender(); size(); };
+    q.onkeydown = function (e) {
+      if (e.key === 'ArrowDown') { palSel = Math.min(palRes.length - 1, palSel + 1); palRender(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { palSel = Math.max(0, palSel - 1); palRender(); e.preventDefault(); }
+      else if (e.key === 'Enter') { palGo(palRes[palSel]); e.preventDefault(); }
+      else if (e.key === 'Escape') send('closeFlyout');
+    };
+    setTimeout(function () { q.focus(); q.select(); }, 30);
+    palRender();
+  }
+
+  function palGo(r) {
+    if (!r) { if (palQ.trim()) send('run', { kind: 'search', text: palQ }); return; }
+    send('run', r.run);
+    palQ = '';
+  }
+
+  function palRender() {
+    const d = data, ql = palQ.trim().toLowerCase();
+    function hit(s) { return !ql || (s || '').toLowerCase().indexOf(ql) >= 0; }
+    const res = [];
+    (d.commands || []).filter(function (c) { return hit(c.name); }).slice(0, ql ? 8 : 12).forEach(function (c) {
+      res.push({ icon: '<i class="fas fa-terminal muted" style="width:16px"></i>', text: c.name, detail: c.key, group: t('pal.commands'), run: { kind: 'cmd', cmd: c.cmd } });
+    });
+    if (ql) {
+      (d.tabs || []).filter(function (x) { return hit(x.title) || hit(x.url); }).slice(0, 6).forEach(function (x) {
+        res.push({ icon: acb.icon(x.favicon, x.title, x.url, 16), text: x.title, detail: x.url, group: t('pal.tabs'), run: { kind: 'tab', win: x.win, id: x.id } });
+      });
+      (d.favs || []).filter(function (x) { return hit(x.title) || hit(x.url); }).slice(0, 6).forEach(function (x) {
+        res.push({ icon: '<i class="fas fa-star text-warning" style="width:16px"></i>', text: x.title, detail: x.url, group: t('pal.favs'), run: { kind: 'url', url: x.url } });
+      });
+      (d.hist || []).filter(function (x) { return hit(x.title) || hit(x.url); }).slice(0, 6).forEach(function (x) {
+        res.push({ icon: '<i class="fas fa-clock-rotate-left muted" style="width:16px"></i>', text: x.title || x.url, detail: x.url, group: t('pal.history'), run: { kind: 'url', url: x.url } });
+      });
+      res.push({ icon: '<i class="fas fa-magnifying-glass muted" style="width:16px"></i>', text: palQ, detail: '', group: t('pal.search'), run: { kind: 'search', text: palQ } });
+    }
+    palRes = res;
+    let last = '';
+    document.getElementById('pr').innerHTML = res.map(function (r, i) {
+      const g = r.group !== last ? '<div class="px-3 pt-2 pb-1 small muted">' + esc(r.group) + '</div>' : '';
+      last = r.group;
+      return g + '<div class="dropdown-item' + (i === palSel ? ' active' : '') + '" data-c="palGo" data-i="' + i + '">' + r.icon +
+        '<span class="text-truncate">' + esc(r.text) + '</span>' + (r.detail ? '<span class="kbd text-truncate" style="max-width:220px">' + esc(r.detail) + '</span>' : '') + '</div>';
+    }).join('');
+  }
+
+  // ------------------------------------------------------------------ profiles
+
+  function profiles() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '300px';
+    const d = data;
+    box.innerHTML = '<div class="px-3 pb-1 small muted">' + esc(t('prof.title')) + '</div>' +
+      (d.profiles || []).map(function (p) {
+        const me = p.folder === d.current;
+        return '<div class="dropdown-item" data-c="profile" data-cmd="open" data-folder="' + esc(p.folder) + '">' +
+          '<span class="gsw-dot" style="background:' + p.color + '"></span><span class="flex-grow-1' + (me ? ' fw-semibold' : '') + '">' + esc(p.name) + '</span>' +
+          (me ? '<i class="fas fa-check text-primary"></i>' : p.folder ? '<button class="tb-btn" data-c="profile" data-cmd="remove" data-folder="' + esc(p.folder) + '" title="' + esc(t('prof.remove')) + '"><i class="far fa-trash-can"></i></button>' : '') + '</div>';
+      }).join('') + hr +
+      item('fas fa-user-plus', t('prof.add'), 'data-c="profile" data-cmd="add"') +
+      '<div class="px-3 pt-1 small muted">' + esc(t('prof.hint')) + '</div>';
+  }
+
   // ------------------------------------------------------------------ clicks
 
   box.addEventListener('mousedown', function (e) {
@@ -488,6 +718,19 @@
       case 'groupCmd': send('groupCmd', { gid: data.id, cmd: ds.cmd, color: ds.color || '' }); return;
       case 'edit': send('edit', { cmd: ds.cmd }); return;
       case 'media': send('media', { cmd: ds.cmd }); return;
+      case 'run': send('run', { kind: 'cmd', cmd: ds.cmd }); return;
+      case 'pm': send('pm', { cmd: ds.cmd, arg: ds.arg || '' }); return;
+      case 'pmMore': pmSub = true; pagemenu(); size(); return;
+      case 'pmBack': pmSub = false; pagemenu(); size(); return;
+      case 'sitePermReset': send('sitePerm', { perm: 'reset' }); return;
+      case 'rlAdd': send('reading', { cmd: 'add', collection: rlCol }); return;
+      case 'reading':
+        if (ds.cmd !== 'open') e.stopPropagation();
+        send('reading', { cmd: ds.cmd, id: ds.id || '', on: ds.on === 'true', collection: ds.col || '' });
+        if (ds.cmd === 'removeCollection') rlCol = '';
+        return;
+      case 'palGo': palGo(palRes[+ds.i]); return;
+      case 'profile': e.stopPropagation(); send('profile', { cmd: ds.cmd, folder: ds.folder || '' }); return;
       case 'tabs':
         if (ds.cmd === 'removeSet') e.stopPropagation();
         send('tabs', { cmd: ds.cmd, id: ds.id ? +ds.id : -1, set: ds.set || '' });
@@ -516,10 +759,13 @@
 
   const kinds = { menu: menu, tabactions: tabactions, tabmenu: tabmenu, favorites: favorites, folder: folder, favmenu: favmenu,
                   star: star, history: history, downloads: downloads, site: site, suggest: suggest,
-                  edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture };
+                  edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture,
+                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';
+    if (m.kind === 'pagemenu') pmSub = false;
+    if (m.kind === 'palette' && kind !== 'palette') { palQ = ''; palSel = 0; }
     kind = m.kind;
     data = m.data || {};
     box.scrollTop = 0;
@@ -533,6 +779,7 @@
     if (kind === 'favorites') renderTree();
     else if (kind === 'history') renderHistory();
     else if (kind === 'tabactions') { tabRest(); size(); }
+    else if (kind === 'reading') { reading(); size(); }
     else { kinds[kind](); size(); }
   });
 })();

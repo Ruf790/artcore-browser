@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--ac-page); display: flex; flex-direction: column; }
+  textarea { flex: 1; border: 0; resize: none; padding: 14px 16px; font: 14px/1.6 "Segoe UI", sans-serif; background: transparent; color: var(--bs-body-color); outline: none; }
+  .st { font-size: 11px; color: var(--ac-muted); padding: 4px 16px 8px; }
+</style>
+</head>
+<body data-page="notes">
+<textarea id="n" spellcheck="true" data-tp="side.notesHint"></textarea>
+<div class="st" id="st"></div>
+<script src="bridge.js"></script>
+<script>
+(function () {
+  const n = document.getElementById('n'), st = document.getElementById('st');
+  let timer = 0;
+  n.addEventListener('input', function () {
+    clearTimeout(timer);
+    st.textContent = '…';
+    timer = setTimeout(function () { acb.send('save', { text: n.value }); st.textContent = acb.t('side.saved'); }, 600);
+  });
+  acb.on('init', function (m) { if (!n.value) n.value = m.notes || ''; window.__acbReady = true; });
+})();
+</script>
+</body>
+</html>

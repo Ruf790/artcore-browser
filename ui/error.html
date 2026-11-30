@@ -26,6 +26,8 @@
   </ul>
   <p class="small text-body-tertiary" id="code"></p>
   <button class="btn btn-primary" id="retry"><i class="fas fa-rotate-right me-1"></i><span data-t="err.retry"></span></button>
+  <button class="btn btn-outline-warning d-none ms-2" id="http"><i class="fas fa-lock-open me-1"></i><span data-t="https.continue"></span></button>
+  <p class="small text-body-secondary mt-3 d-none" id="httpHint" data-t="https.hint"></p>
 </div>
 <script src="bridge.js"></script>
 <script>
@@ -36,6 +38,11 @@
   document.getElementById('code').textContent = (q.get('c') || '') + (q.get('t') ? ' · ' + q.get('t') : '');
   document.title = u.replace(/^https?:\/\//, '');
   document.getElementById('retry').onclick = function () { acb.send('retry', { url: u }); };
+  if (new URLSearchParams(location.search).get('h') === '1') {
+    document.getElementById('http').classList.remove('d-none');
+    document.getElementById('httpHint').classList.remove('d-none');
+  }
+  document.getElementById('http').onclick = function () { acb.send('http', { url: u }); };
 })();
 </script>
 </body>

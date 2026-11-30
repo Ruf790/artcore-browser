@@ -53,7 +53,7 @@ namespace ArtCore.Browser
     public sealed class ArtCoreSchemeFactory : ISchemeHandlerFactory
     {
         static readonly string[] SettingsSections =
-            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import" };
+            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import", "sites", "security", "forms", "shortcuts", "profiles" };
 
         public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
         {
@@ -67,7 +67,9 @@ namespace ArtCore.Browser
             else if (host == "error" && path.Length == 0) file = "error.html";
             else if (host == "reader" && path.Length == 0) file = "reader.html";
             else if (host == "source" && path.Length == 0) file = "source.html";
-            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source") file = path;
+            else if (host == "history" && path.Length == 0) file = "history.html";
+            else if (host == "tasks" && path.Length == 0) file = "tasks.html";
+            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source" || host == "history" || host == "tasks") file = path;
             else return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
 
             var root = Path.GetFullPath(AppPaths.UiDir);

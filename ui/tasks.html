@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { background: var(--ac-page); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
+  td, th { vertical-align: middle; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tt { max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .bar { height: 4px; border-radius: 2px; background: var(--bs-primary); opacity: .6; }
+</style>
+</head>
+<body data-page="tasks">
+<div class="wrap">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <h3 class="m-0 flex-grow-1"><i class="fas fa-gauge-high me-2 text-primary"></i><span data-t="tm.title"></span></h3>
+    <span class="text-body-secondary" id="total"></span>
+  </div>
+  <div class="hint mb-3" data-t="tm.hint"></div>
+  <table class="table table-hover">
+    <thead><tr><th data-t="tm.tab"></th><th class="num" data-t="tm.js"></th><th class="num" data-t="tm.nodes"></th><th class="num" data-t="tm.cpu"></th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</div>
+<script src="bridge.js"></script>
+<script src="tasks.js"></script>
+</body>
+</html>

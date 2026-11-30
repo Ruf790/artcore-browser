@@ -61,6 +61,66 @@ namespace ArtCore.Browser
             return GenericScript + site + yt;
         }
 
+
+        // ------------------------------------------------------------------ 2.3
+
+        /// <summary>Is the site shown dark? The site's own choice, otherwise the global switch.</summary>
+        public static bool DarkFor(string host)
+        {
+            var d = App.Sites.Find(host)?.DarkMode ?? "";
+            return d == "on" || (d != "off" && App.Settings.DarkSites);
+        }
+
+        /// <summary>Dark colors for a light site (inverted, pictures and video turned back); sites already dark are left alone.</summary>
+        public static string DarkScript(bool on) =>
+            "(function(on){var id='acb-dark';var e=document.getElementById(id);if(!on){if(e)e.remove();return;}" +
+            "function dark(el){try{var m=getComputedStyle(el).backgroundColor.match(/[\\d.]+/g);if(!m||m.length<3||(m.length>3&&+m[3]===0))return null;" +
+            "return 0.299*m[0]+0.587*m[1]+0.114*m[2]<110;}catch(x){return null;}}" +
+            "function apply(){if(document.getElementById(id))return;var b=document.body&&dark(document.body),h=dark(document.documentElement);" +
+            "if(b===true||(b===null&&h===true))return;var s=document.createElement('style');s.id=id;" +
+            "s.textContent='html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}" +
+            "img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important}';" +
+            "(document.head||document.documentElement).appendChild(s);}" +
+            "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();})(" + (on ? "true" : "false") + ");";
+
+        /// <summary>Mouse gestures: the right button held and moved; the strokes (L R U D) go to the browser, the menu doesn't open then.</summary>
+        public const string GestureScript =
+            "(function(){if(window.__acbGest)return;window.__acbGest=1;var on=false,x=0,y=0,g='',used=false;" +
+            "addEventListener('mousedown',function(e){if(e.button===2){on=true;x=e.clientX;y=e.clientY;g='';used=false;}},true);" +
+            "addEventListener('mousemove',function(e){if(!on||!(e.buttons&2))return;var dx=e.clientX-x,dy=e.clientY-y;if(Math.abs(dx)<32&&Math.abs(dy)<32)return;" +
+            "var d=Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U');if(g.slice(-1)!==d)g+=d;x=e.clientX;y=e.clientY;},true);" +
+            "addEventListener('mouseup',function(e){if(e.button!==2||!on)return;on=false;if(g.length&&g.length<4){used=true;" +
+            "CefSharp.PostMessage(JSON.stringify({type:'acb-gesture',g:g}));}},true);" +
+            "addEventListener('contextmenu',function(e){if(used){used=false;e.preventDefault();e.stopPropagation();}},true);})();";
+
+        /// <summary>Fills the form of the focused field with an address profile (by autocomplete, name, label); returns how many fields.</summary>
+        public static string AutofillScript(AddressProfile a) =>
+            "(function(p){var a=document.activeElement;var root=(a&&a.form)||document;var n=0;" +
+            "var map=[['email',/e-?mail|почт/i,'email'],['tel',/phone|tel|телефон|mobile|моб/i,'phone'],['organization',/company|organi[sz]ation|компан|организ/i,'company']," +
+            "['street-address|address-line1',/street|address|addr|адрес|улиц/i,'street'],['address-level2',/city|town|город|населен/i,'city']," +
+            "['address-level1',/region|state|province|област|регион|край/i,'region'],['postal-code',/zip|postal|postcode|индекс/i,'zip'],['country',/country|стран/i,'country']," +
+            "['name',/(^|[^a-z])(full.?name|name|fio|имя|фио)/i,'name']];" +
+            "root.querySelectorAll('input,select,textarea').forEach(function(el){var t=(el.type||'').toLowerCase();" +
+            "if(el.disabled||el.readOnly||['hidden','password','checkbox','radio','submit','button','file','search'].indexOf(t)>=0)return;" +
+            "var ac=(el.getAttribute('autocomplete')||'').toLowerCase();var hint=[el.name,el.id,el.placeholder,el.getAttribute('aria-label')||''," +
+            "(el.labels&&el.labels[0]?el.labels[0].textContent:'')].join(' ');var key=null;" +
+            "for(var i=0;i<map.length&&!key;i++){if(ac&&map[i][0].split('|').some(function(x){return ac.indexOf(x)>=0;}))key=map[i][2];}" +
+            "if(!key){if(t==='email')key='email';else if(t==='tel')key='phone';else for(var j=0;j<map.length&&!key;j++){if(map[j][1].test(hint))key=map[j][2];}}" +
+            "if(key==='name'&&/user|login|логин|nick/i.test(hint))key=null;if(!key||!p[key]||(el.value&&el!==a))return;" +
+            "var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');if(d&&d.set)d.set.call(el,p[key]);else el.value=p[key];" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));n++;});return n;})(" +
+            JsonSerializer.Serialize(new { name = a.Name, company = a.Company, email = a.Email, phone = a.Phone, street = a.Street, city = a.City,
+                                           region = a.Region, zip = a.Zip, country = a.Country }) + ")";
+
+        /// <summary>A new password into the focused field and the "repeat password" field of the same form.</summary>
+        public static string PasswordFillScript(string pw) =>
+            "(function(pw){var a=document.activeElement;var root=(a&&a.form)||document;var n=0;" +
+            "root.querySelectorAll('input[type=password]').forEach(function(el){var hint=(el.name+' '+el.id+' '+(el.getAttribute('autocomplete')||'')+' '+el.placeholder);" +
+            "if(el!==a&&(el.value||!/new|confirm|repeat|again|retype|повтор|подтвер|нов/i.test(hint)))return;" +
+            "var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,pw);" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));n++;});return n;})(" +
+            JsonSerializer.Serialize(pw) + ")";
+
         static string ReadUi(string rel)
         {
             try { return System.IO.File.ReadAllText(System.IO.Path.Combine(AppPaths.UiDir, rel.Replace('/', System.IO.Path.DirectorySeparatorChar))); }

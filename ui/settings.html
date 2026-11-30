@@ -40,6 +40,10 @@
       <a class="nav-link" href="#" data-s="adblock"><i class="fas fa-shield-halved"></i><span data-t="settings.adblock"></span></a>
       <a class="nav-link" href="#" data-s="privacy"><i class="fas fa-user-shield"></i><span data-t="settings.privacy"></span></a>
       <a class="nav-link" href="#" data-s="passwords"><i class="fas fa-key"></i><span data-t="settings.passwords"></span></a>
+      <a class="nav-link" href="#" data-s="sites"><i class="fas fa-sliders"></i><span data-t="settings.sites"></span></a>
+      <a class="nav-link" href="#" data-s="security"><i class="fas fa-lock"></i><span data-t="settings.security"></span></a>
+      <a class="nav-link" href="#" data-s="forms"><i class="far fa-address-card"></i><span data-t="settings.forms"></span></a>
+      <a class="nav-link" href="#" data-s="shortcuts"><i class="far fa-keyboard"></i><span data-t="settings.shortcuts"></span></a>
       <a class="nav-link" href="#" data-s="downloads"><i class="fas fa-download"></i><span data-t="settings.downloads"></span></a>
       <a class="nav-link" href="#" data-s="artcore"><i class="fas fa-circle-play"></i><span data-t="settings.artcore"></span></a>
       <a class="nav-link" href="#" data-s="tools"><i class="fas fa-book-open"></i><span data-t="settings.tools"></span></a>
@@ -69,6 +73,15 @@
         <div class="sw"><label for="vt" data-t="set.vertical"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="vt" data-set="VerticalTabs"></div></div>
         <div class="sw"><label for="vc" data-t="set.verticalCollapsed"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="vc" data-set="VerticalTabsCollapsed"></div></div>
         <div class="sw"><label for="cc" data-t="set.confirmClose"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="cc" data-set="ConfirmCloseTabs"></div></div>
+      </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-moon me-2 text-primary"></i><span data-t="dark.title"></span></div><div class="card-body">
+        <div class="sw"><label for="dks" data-t="dark.all"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="dks" data-set="DarkSites"></div></div>
+        <div class="hint" data-t="dark.hint"></div>
+      </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-table-columns me-2 text-primary"></i><span data-t="side.title"></span></div><div class="card-body">
+        <div class="sw"><label for="sbb" data-t="side.button"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="sbb" data-set="SidebarButton"></div></div>
+        <div class="hint mb-2" data-t="side.hint"></div>
+        <ul class="list-group" id="sideApps"></ul>
       </div></div>
       <div class="card"><div class="card-header"><i class="fas fa-moon me-2 text-primary"></i><span data-t="sleep.title"></span></div><div class="card-body">
         <div class="sw"><label for="slp" data-t="sleep.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="slp" data-set="SleepTabs"></div></div>
@@ -150,6 +163,8 @@
         <div class="sw"><label for="dnt" data-t="set.dnt"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="dnt" data-set="DoNotTrack"></div></div>
         <div class="sw"><label for="tpc" data-t="set.thirdPartyCookies"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="tpc" data-set="BlockThirdPartyCookies"></div></div>
         <div class="hint" data-t="set.trackingHint"></div>
+        <div class="sw mt-2"><label for="hcb" data-t="cookie.hide"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="hcb" data-set="HideCookieBanners"></div></div>
+        <div class="hint" data-t="cookie.hint"></div>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.clearData"></div><div class="card-body">
         <div class="opt-row"><span data-t="set.clearRange"></span><select class="form-select" id="range">
@@ -176,7 +191,18 @@
       </div></div>
       <div class="card"><div class="card-header d-flex align-items-center"><span data-t="set.savedPasswords"></span><span class="badge text-bg-secondary ms-2" id="pwCount">0</span>
         <input class="form-control form-control-sm ms-auto" style="max-width:220px" id="pwFind" data-tp="set.pwSearch"></div>
+        <div class="card-body py-2 small" id="pwHealth"></div>
         <ul class="list-group list-group-flush" id="pwList"></ul></div>
+      <div class="card"><div class="card-header"><i class="fas fa-wand-magic-sparkles me-2 text-primary"></i><span data-t="gen.title"></span></div><div class="card-body">
+        <div class="hint mb-2" data-t="gen.hint"></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <select class="form-select form-select-sm" id="genLen" style="width:auto"><option>12</option><option selected>16</option><option>20</option><option>24</option><option>32</option></select>
+          <div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="genSym" checked><label class="form-check-label small" for="genSym" data-t="gen.symbols"></label></div>
+          <button class="btn btn-sm btn-primary" data-a="genPassword"><i class="fas fa-rotate me-1"></i><span data-t="gen.make"></span></button>
+          <code class="fs-6 ms-2" id="genOut"></code>
+          <button class="btn btn-sm btn-link d-none" id="genCopy"><i class="far fa-copy"></i></button>
+        </div>
+      </div></div>
       <div class="card"><div class="card-header" data-t="set.never"></div><ul class="list-group list-group-flush" id="neverList"></ul></div>
     </section>
 
@@ -228,6 +254,12 @@
         <div class="sw"><label for="ot" data-t="tr.offer"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="ot" data-set="OfferTranslate"></div></div>
         <div class="hint" data-t="tr.hint"></div>
       </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-volume-high me-2 text-primary"></i><span data-t="ra.title"></span></div><div class="card-body">
+        <div class="opt-row"><span data-t="ra.voice"></span><select class="form-select" id="voices" data-set="ReadVoice"></select></div>
+        <div class="opt-row"><span data-t="ra.rate"></span><input type="range" class="form-range" style="max-width:260px" min="-5" max="5" step="1" data-set="ReadRate"></div>
+        <button class="btn btn-sm btn-outline-primary" data-a="readTest"><i class="fas fa-play me-1"></i><span data-t="ra.test"></span></button>
+        <div class="hint mt-2" data-t="ra.hint"></div>
+      </div></div>
       <div class="card"><div class="card-header"><i class="fas fa-camera me-2 text-primary"></i><span data-t="set.capture"></span></div><div class="card-body">
         <div class="opt-row"><span data-t="set.captureFolder"></span></div>
         <div class="input-group"><input class="form-control" id="captureFolder" readonly><button class="btn btn-outline-primary" data-a="pickCaptureFolder"><i class="far fa-folder-open me-1"></i><span data-t="btn.browse"></span></button></div>
@@ -268,6 +300,80 @@
       <div class="card"><div class="card-header" data-t="set.import"></div><div class="card-body">
         <div class="hint mb-2" data-t="imp.hint"></div>
         <button class="btn btn-outline-primary" data-go="import"><i class="fas fa-file-import me-1"></i><span data-t="settings.import"></span></button>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== sites -->
+    <section id="sites">
+      <h4 class="mb-3" data-t="settings.sites"></h4>
+      <div class="hint mb-3" data-t="sites.hint"></div>
+      <div id="siteList"></div>
+    </section>
+
+    <!-- ======================================================== security -->
+    <section id="security">
+      <h4 class="mb-3" data-t="settings.security"></h4>
+      <div class="card"><div class="card-body">
+        <div class="sw"><label for="hto" data-t="https.only"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="hto" data-set="HttpsOnly"></div></div>
+        <div class="hint" data-t="https.onlyHint"></div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="doh.title"></div><div class="card-body">
+        <div class="opt-row"><span data-t="doh.mode"></span><select class="form-select" data-set="DnsOverHttps">
+          <option value="" data-t="doh.off"></option><option value="automatic" data-t="doh.auto"></option><option value="secure" data-t="doh.secure"></option></select></div>
+        <div class="opt-row"><span data-t="doh.server"></span><select class="form-select" data-set="DohServer" id="dohServer">
+          <option value="https://cloudflare-dns.com/dns-query">Cloudflare (1.1.1.1)</option><option value="https://dns.google/dns-query">Google (8.8.8.8)</option>
+          <option value="https://dns.quad9.net/dns-query">Quad9</option><option value="https://dns.adguard-dns.com/dns-query">AdGuard DNS</option>
+          <option value="https://doh.opendns.com/dns-query">OpenDNS</option></select></div>
+        <div class="hint" data-t="doh.hint"></div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="proxy.title"></div><div class="card-body">
+        <div class="form-check"><input class="form-check-input" type="radio" name="pm" id="pm-s" value="system" data-set="ProxyMode"><label class="form-check-label" for="pm-s" data-t="proxy.system"></label></div>
+        <div class="form-check"><input class="form-check-input" type="radio" name="pm" id="pm-d" value="direct" data-set="ProxyMode"><label class="form-check-label" for="pm-d" data-t="proxy.direct"></label></div>
+        <div class="form-check"><input class="form-check-input" type="radio" name="pm" id="pm-m" value="manual" data-set="ProxyMode"><label class="form-check-label" for="pm-m" data-t="proxy.manual"></label></div>
+        <div class="row g-2 mt-1 ms-3">
+          <div class="col-md-6"><input class="form-control form-control-sm mono" data-set="ProxyServer" data-tp="proxy.server"></div>
+          <div class="col-md-6"><input class="form-control form-control-sm mono" data-set="ProxyBypass" data-tp="proxy.bypass"></div></div>
+        <div class="hint mt-2" data-t="proxy.hint"></div>
+        <div class="small mt-2 fw-semibold" id="netStatus"></div>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== forms, spelling -->
+    <section id="forms">
+      <h4 class="mb-3" data-t="settings.forms"></h4>
+      <div class="card"><div class="card-header" data-t="addr.title"></div><div class="card-body">
+        <div class="sw"><label for="adf" data-t="addr.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="adf" data-set="AddressFill"></div></div>
+        <div class="hint mb-2" data-t="addr.hint"></div>
+        <div id="addrList"></div>
+        <button class="btn btn-sm btn-outline-primary mt-2" data-a="addrNew"><i class="fas fa-plus me-1"></i><span data-t="addr.add"></span></button>
+        <div class="border rounded p-3 mt-3 d-none" id="addrForm"></div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="spell.title"></div><div class="card-body">
+        <div class="sw"><label for="spc" data-t="spell.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="spc" data-set="Spellcheck"></div></div>
+        <div class="d-flex flex-wrap gap-3 mt-1" id="spellLangs"></div>
+        <div class="hint mt-2" data-t="spell.hint"></div>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== shortcuts, gestures, keywords -->
+    <section id="shortcuts">
+      <h4 class="mb-3" data-t="settings.shortcuts"></h4>
+      <div class="card"><div class="card-header d-flex align-items-center"><span data-t="keys.title"></span>
+        <button class="btn btn-sm btn-link ms-auto" data-a="hotkeysResetAll" data-t="keys.resetAll"></button></div>
+        <div class="card-body py-2"><div class="hint" data-t="keys.hint"></div></div>
+        <ul class="list-group list-group-flush" id="hotkeyList"></ul></div>
+      <div class="card"><div class="card-header" data-t="gest.title"></div><div class="card-body">
+        <div class="sw"><label for="mg" data-t="gest.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="mg" data-set="MouseGestures"></div></div>
+        <div class="hint mb-2" data-t="gest.hint"></div>
+        <div class="d-flex flex-wrap gap-2" id="gestList"></div>
+      </div></div>
+      <div class="card"><div class="card-header d-flex align-items-center"><span data-t="kw.title"></span>
+        <button class="btn btn-sm btn-link ms-auto" data-a="keywordsReset" data-t="keys.resetAll"></button></div>
+        <div class="card-body"><div class="hint mb-2" data-t="kw.hint"></div>
+        <table class="table table-sm align-middle mb-2"><thead><tr><th style="width:90px" data-t="kw.key"></th><th style="width:170px" data-t="kw.name"></th><th data-t="kw.url"></th><th></th></tr></thead>
+          <tbody id="kwList"></tbody></table>
+        <button class="btn btn-sm btn-outline-primary" data-a="kwAdd"><i class="fas fa-plus me-1"></i><span data-t="kw.add"></span></button>
+        <button class="btn btn-sm btn-primary" data-a="kwSave"><i class="fas fa-check me-1"></i><span data-t="btn.save"></span></button>
       </div></div>
     </section>
 

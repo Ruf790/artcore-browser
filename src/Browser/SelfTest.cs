@@ -209,11 +209,143 @@ namespace ArtCore.Browser
 
             await V21(w, pageUrl);
             await V22(w, pageUrl);
+            await V23(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.3
+
+        static async Task V23(MainWindow w, string pageUrl)
+        {
+            var s = App.Settings;
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+
+            // a form page: password generator, address filling
+            var form = Path.Combine(AppPaths.DataDir, "form.html");
+            File.WriteAllText(form, "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Form</title></head><body><form>" +
+                "<input name='fullname' id='n'><input type='email' name='email' id='e'><input name='city' id='c'>" +
+                "<input type='password' name='password' id='p'><input type='password' name='password_confirm' id='p2'></form></body></html>", Encoding.UTF8);
+            tab.Navigate(new Uri(form).AbsoluteUri);
+            await Loaded(tab);
+
+            // the page's own menu
+            w.ShowPageMenu(tab, new PageMenuInfo { Screen = new System.Drawing.Point((int)w.Left + 300, (int)w.Top + 300) });
+            Check("page menu", await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 5000), w.Flyout.Kind);
+            w.Command("pm", J(new { cmd = "addReading" }));
+            Check("added to reading list", App.Reading.Has(tab.DisplayUrl));
+            App.Reading.Remove(App.Reading.Data.Items.First().Id);
+
+            await JsTrue(tab.View, "(function(){document.getElementById('p').focus();return true;})()");
+            w.Command("pm", J(new { cmd = "genPassword" }));
+            Check("strong password filled in", await JsWait(tab, "document.getElementById('p').value.length===16&&document.getElementById('p2').value===document.getElementById('p').value"));
+            s.Addresses.Clear();
+            s.Addresses.Add(new AddressProfile { Id = "a1", Name = "Ivan Petrov", Email = "ivan@example.com", City = "Pleven" });
+            await JsTrue(tab.View, "(function(){document.getElementById('n').focus();return true;})()");
+            w.Command("pm", J(new { cmd = "autofill", arg = "a1" }));
+            Check("address filled in", await JsWait(tab, "document.getElementById('n').value==='Ivan Petrov'&&document.getElementById('e').value==='ivan@example.com'&&document.getElementById('c').value==='Pleven'"));
+            s.Addresses.Clear();
+
+            // saving the page, print preview
+            var mht = Path.Combine(AppPaths.DataDir, "page.mhtml");
+            var pdf = Path.Combine(AppPaths.DataDir, "page.pdf");
+            await MainWindow.SavePageTo(tab, mht, "mhtml");
+            await MainWindow.SavePageTo(tab, pdf, "pdf");
+            Check("page saved as MHTML and PDF", File.Exists(mht) && File.ReadAllText(mht).Contains("MIME") && File.Exists(pdf) && new FileInfo(pdf).Length > 1000);
+
+            // split screen
+            w.ToggleSplit();
+            var right = w.Active!;
+            Check("split screen", w.InSplit(tab) && w.InSplit(right) && tab.View!.Visible && right.View!.Visible && tab.View.Right < right.View.Left + 10,
+                  tab.View?.Bounds + " | " + right.View?.Bounds);
+            w.Activate(tab);
+            Check("both halves stay", right.View!.Visible && tab.View!.Visible);
+            w.ToggleSplit();
+            Check("split ended", !w.InSplit(tab) && !right.View!.Visible);
+            w.CloseTab(right);
+
+            // side panel with notes
+            w.OpenSideApp("artcore://ui/notes.html");
+            Check("side panel", await WaitFor(() => w.SidebarOpen, 3000));
+            await Task.Delay(1500);
+            w.CloseSidebar();
+            Check("side panel closed", !w.SidebarOpen);
+
+            // command palette, keyword search, gestures, shortcuts
+            w.OpenFlyout("palette", default(System.Text.Json.JsonElement));
+            Check("command palette", await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "palette", 5000));
+            w.Flyout.Hide();
+            var kw = SearchKeywords.Expand("w test", s.KeywordList());
+            Check("search keyword", kw != null && kw.Value.url.Contains("wikipedia.org/w/index.php?search=test"));
+            int before = w.Tabs.Count;
+            w.RunGesture(tab, "U");
+            Check("gesture: new tab", w.Tabs.Count == before + 1);
+            w.CloseTab(w.Active!);
+            s.Hotkeys["palette"] = "Ctrl+Shift+P";
+            Check("own shortcut", Shortcuts.Find(System.Windows.Forms.Keys.P, true, true, false, true) == "palette"
+                  && Shortcuts.Find(System.Windows.Forms.Keys.Q, true, false, false, true) == null
+                  && Shortcuts.Find(System.Windows.Forms.Keys.S, true, false, false, true) == "savePage");
+            s.Hotkeys.Clear();
+
+            // pages: history, task manager
+            w.ExtraCommand("historyPage");
+            var hp = w.Active!;
+            await Loaded(hp);
+            Check("history page", await JsWait(hp, "window.__acbReady===true&&document.querySelectorAll('.row-h').length>0"), hp.Url);
+            w.CloseTab(hp);
+            w.OpenTaskManager();
+            var tm = w.Active!;
+            await Loaded(tm);
+            Check("task manager", await JsWait(tm, "window.__acbReady===true&&document.querySelectorAll('#rows tr').length>=2", 12000), tm.Url);
+            w.CloseTab(tm);
+
+            // site settings: zoom remembered, dark mode, HTTPS-only (needs the network)
+            w.Activate(tab);
+            tab.Navigate("https://example.com/");
+            await Loaded(tab);
+            if (tab.Url.StartsWith("https://example.com"))
+            {
+                w.ZoomStep(1);
+                Check("zoom remembered for the site", App.Sites.Zoom("example.com") == 110, App.Sites.Zoom("example.com"));
+                w.ToggleDarkSite(tab);
+                Check("dark mode for the site", await JsWait(tab, "!!document.getElementById('acb-dark')") && App.Sites.Find("example.com")?.DarkMode == "on");
+                App.Sites.Reset("example.com");
+                tab.SetZoom(100);
+                s.HttpsOnly = true;
+                tab.Navigate("http://example.com/");
+                await Loaded(tab);
+                Check("HTTPS-only", tab.Url.StartsWith("https://example.com"), tab.Url);
+                s.HttpsOnly = false;
+            }
+            else Program.Trace("network checks skipped: " + tab.Url);
+            App.Sites.Set("example.org", "Camera", "block");
+            Check("site permission saved", App.Sites.Get("www.example.org", "Camera") == "block");
+            App.Sites.Reset("example.org");
+
+            // read aloud (voices of the machine; a server may have no sound device)
+            Program.Trace("voices: " + string.Join(", ", ReadAloud.Voices().Select(v => v.name)));
+            ReadAloud.Start(w, tab, "test");
+            await Task.Delay(500);
+            ReadAloud.Stop();
+            Check("read aloud stops", !ReadAloud.Speaking);
+            tab.Navigate(pageUrl);
+            await Loaded(tab);
+        }
+
+        static async Task<bool> JsWait(BrowserTab t, string js, int ms = 6000)
+        {
+            var end = DateTime.UtcNow.AddMilliseconds(ms);
+            while (DateTime.UtcNow < end)
+            {
+                if (t.View != null && await JsTrue(t.View, js)) return true;
+                await Task.Delay(250);
+            }
+            return false;
+        }
 
         // ------------------------------------------------------------------ 2.2
 
@@ -561,6 +693,52 @@ namespace ArtCore.Browser
             await WaitFor(() => w.Active != null && w.Active.IsSource, 10000);
             await Loaded(w.Active!);
             await Shot(w, dir, "16-light-source-view.png");
+
+            // 2.3: the page menu, split screen, side panel, site permissions, palette, history page, task manager, security settings
+            foreach (var x in w.Tabs.Where(x => x.IsSource).ToList()) w.CloseTab(x);
+            w.Activate(wiki);
+            await Loaded(wiki);
+            var c = w.PointToScreen(new System.Windows.Point(w.ActualWidth * 0.55, w.ActualHeight * 0.42));
+            w.ShowPageMenu(wiki, new PageMenuInfo { Screen = new System.Drawing.Point((int)c.X, (int)c.Y) });
+            await Shot(w, dir, "17-light-page-menu.png");
+            w.Flyout.Hide();
+
+            w.OpenSplit("https://example.com/");
+            await Task.Delay(2500);
+            await Shot(w, dir, "18-light-split-screen.png");
+            var half = w.SplitOther(wiki);
+            w.EndSplit();
+            if (half != null) w.CloseTab(half);
+            w.Activate(wiki);
+
+            w.OpenSideApp("artcore://ui/notes.html");
+            await Task.Delay(1500);
+            App.Sites.Set("en.wikipedia.org", "Camera", "allow");
+            w.OpenFlyout("site", default(System.Text.Json.JsonElement));
+            await Shot(w, dir, "19-light-side-panel-site.png");
+            w.Flyout.Hide();
+            w.CloseSidebar();
+
+            w.OpenFlyout("palette", default(System.Text.Json.JsonElement));
+            await Shot(w, dir, "20-light-palette.png");
+            w.Flyout.Hide();
+
+            w.ExtraCommand("historyPage");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await Shot(w, dir, "21-light-history-page.png");
+            w.CloseTab(w.Active!);
+
+            w.OpenTaskManager();
+            await Loaded(w.Active!);
+            await Task.Delay(4500);
+            await Shot(w, dir, "22-light-task-manager.png");
+            w.CloseTab(w.Active!);
+
+            w.OpenSettings("security");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await Shot(w, dir, "23-light-settings-security.png");
         }
 
         [DllImport("user32.dll")]
