@@ -232,6 +232,15 @@ namespace ArtCore.Browser
             await Loaded(tab);
             Check("paste and go", w.Suggest.Kind != "edit" && tab.Url == pageUrl, tab.Url);
 
+            // page source in a tab (not in Notepad)
+            w.ViewSource(tab);
+            var src = w.Active!;
+            await Loaded(src);
+            Check("page source in a tab", src != tab && src.Url.StartsWith("view-source:") &&
+                  await JsTrue(src.View, "!!document.querySelector('.line-content')&&document.body.innerText.indexOf('selftest-ad')>=0"), src.Url);
+            w.CloseTab(src);
+            w.Activate(tab);
+
             // tab groups
             var t2 = w.AddTab(pageUrl, false, tab);
             var t3 = w.AddTab(pageUrl, false, t2);
