@@ -14,9 +14,9 @@
         '</div>' + (r.asleep ? '' : '<div class="bar mt-1" style="width:' + Math.round(r.js / max * 100) + '%"></div>') + '</td>' +
         '<td class="num">' + (r.asleep ? '—' : r.js.toFixed(1) + ' MB') + '</td><td class="num">' + (r.asleep ? '—' : r.nodes) + '</td>' +
         '<td class="num">' + (r.asleep || r.cpu < 0 ? '—' : r.cpu.toFixed(1) + ' %') + '</td>' +
-        '<td class="text-end text-nowrap"><button class="btn btn-sm btn-link" data-a="go" data-w="' + r.win + '" data-id="' + r.id + '">' + esc(t('tm.go')) + '</button>' +
-        (r.asleep || r.active ? '' : '<button class="btn btn-sm btn-link" data-a="sleep" data-w="' + r.win + '" data-id="' + r.id + '">' + esc(t('sleep.tab')) + '</button>') +
-        '<button class="btn btn-sm btn-link text-danger" data-a="close" data-w="' + r.win + '" data-id="' + r.id + '">' + esc(t('tm.close')) + '</button></td></tr>';
+        '<td class="text-end text-nowrap"><button class="btn btn-sm btn-link" data-a="go" data-w="' + r.win + '" data-id="' + r.id + '" title="' + esc(t('tm.go')) + '"><i class="fas fa-arrow-right"></i></button>' +
+        (r.asleep || r.active ? '' : '<button class="btn btn-sm btn-link" data-a="sleep" data-w="' + r.win + '" data-id="' + r.id + '" title="' + esc(t('sleep.tab')) + '"><i class="fas fa-moon"></i></button>') +
+        '<button class="btn btn-sm btn-link text-danger" data-a="close" data-w="' + r.win + '" data-id="' + r.id + '" title="' + esc(t('tm.close')) + '"><i class="fas fa-xmark"></i></button></td></tr>';
     }).join('');
     window.__acbReady = true;
   }
