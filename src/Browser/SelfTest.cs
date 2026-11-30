@@ -310,8 +310,7 @@ namespace ArtCore.Browser
             // ArtCore Player: a direct video link goes to the player as it is
             var fake = Path.Combine(AppPaths.DataDir, "fakeplayer.bat");
             var got = Path.Combine(AppPaths.DataDir, "player-args.txt");
-            File.WriteAllText(fake, "@echo %~1> "" + got + ""
-");
+            File.WriteAllText(fake, "@echo %~1> \"" + got + "\"\r\n");
             Environment.SetEnvironmentVariable("ARTCORE_PLAYER", fake);
             await MediaTools.Play(w, tab, "https://selftest.artcore.invalid/clip.mp4");
             Check("video handed to ArtCore Player", await WaitFor(() => File.Exists(got) && File.ReadAllText(got).Contains("clip.mp4"), 5000));
