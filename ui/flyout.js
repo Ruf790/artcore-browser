@@ -52,14 +52,51 @@
 
   // ------------------------------------------------------------------ tab menus
 
+  let tabQuery = '';
   function tabactions() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '320px';
-    const closed = data.closed || [];
+    box.style.width = '360px';
+    const d = data;
     box.innerHTML =
-      item('fas fa-table-columns', t(data.vertical ? 'tabs.horizontal' : 'tabs.vertical'), 'data-c="toggleVertical"', 'Ctrl+Shift+,') +
+      '<div class="px-3 pb-2"><div class="input-group input-group-sm"><span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>' +
+      '<input class="form-control" id="tq" spellcheck="false" placeholder="' + esc(t('tabs.search', (d.tabs || []).length)) + '" value="' + esc(tabQuery) + '"></div></div>' +
+      '<div id="tabRest"></div>';
+    const q = document.getElementById('tq');
+    q.oninput = function () { tabQuery = q.value; tabRest(); size(); };
+    q.onkeydown = function (e) {
+      if (e.key === 'Enter') { const first = document.querySelector('#tabRest [data-cmd="go"]'); if (first) first.click(); }
+    };
+    setTimeout(function () { q.focus(); }, 30);
+    tabRest();
+  }
+
+  function tabRest() {
+    const d = data;
+    const rest = document.getElementById('tabRest');
+    const ql = tabQuery.trim().toLowerCase();
+    if (ql) {
+      const found = (d.tabs || []).filter(function (x) { return x.title.toLowerCase().indexOf(ql) >= 0 || x.url.toLowerCase().indexOf(ql) >= 0; });
+      rest.innerHTML = '<div class="scroll" style="max-height:420px">' + (found.length ? found.map(function (x) {
+        return '<a class="dropdown-item' + (x.active ? ' active' : '') + '" href="#" data-c="tabs" data-cmd="go" data-id="' + x.id + '" title="' + esc(x.url) + '">' +
+          acb.icon(x.favicon, x.title, x.url, 16) + '<span class="text-truncate"' + (x.asleep ? ' style="opacity:.6"' : '') + '>' + esc(x.title) + '</span>' +
+          (x.asleep ? '<i class="fas fa-moon ms-auto" title="' + esc(t('sleep.asleep')) + '"></i>' : '') + '</a>';
+      }).join('') : '<div class="px-3 py-2 small muted">' + esc(t('fav.nothing')) + '</div>') + '</div>';
+      return;
+    }
+    const closed = d.closed || [];
+    const sets = d.sets || [];
+    rest.innerHTML =
+      item('fas fa-table-columns', t(d.vertical ? 'tabs.horizontal' : 'tabs.vertical'), 'data-c="toggleVertical"', 'Ctrl+Shift+,') +
       item('fas fa-rotate-left', t('tabs.reopen'), 'data-c="reopen"', 'Ctrl+Shift+T') +
       item('far fa-star', t('tabs.addAllFav'), 'data-c="addAllFav"') + hr +
+      item('fas fa-moon', t('sleep.others'), 'data-c="tabs" data-cmd="sleepOthers"' + (d.awake ? '' : dis), d.asleep ? t('sleep.count', d.asleep) : '') +
+      item('far fa-clone', t('tabs.closeDupes'), 'data-c="tabs" data-cmd="closeDuplicates"' + (d.dupes ? '' : dis), d.dupes ? String(d.dupes) : '') +
+      item('fas fa-layer-group', t('sets.save'), 'data-c="tabs" data-cmd="saveSet"') +
+      (sets.length ? '<div class="px-3 pt-2 pb-1 small muted">' + esc(t('sets.title')) + '</div>' + sets.map(function (x) {
+        return '<div class="dropdown-item" data-c="tabs" data-cmd="openSet" data-set="' + esc(x.id) + '" title="' + esc(t('sets.open')) + '"><i class="fas fa-folder-tree"></i>' +
+          '<span class="text-truncate flex-grow-1">' + esc(x.name) + '</span><span class="kbd">' + esc(t('grp.count', x.count)) + '</span>' +
+          '<button class="tb-btn" data-c="tabs" data-cmd="removeSet" data-set="' + esc(x.id) + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></div>';
+      }).join('') : '') + hr +
       '<div class="px-3 pb-1 small muted">' + esc(t('tabs.recentlyClosed')) + '</div>' +
       (closed.length ? closed.map(function (c, i) {
         return '<a class="dropdown-item" href="#" data-c="reopen" data-i="' + i + '" title="' + esc(c.url) + '">' + acb.icon(c.favicon, c.title, c.url, 16)
@@ -79,7 +116,8 @@
       c('reload', 'fas fa-rotate-right', 'nav.refresh') +
       c('duplicate', 'far fa-copy', 'tabm.duplicate') +
       c('pin', d.pinned ? 'fas fa-thumbtack-slash' : 'fas fa-thumbtack', d.pinned ? 'tabm.unpin' : 'tabm.pin') +
-      c('mute', d.muted ? 'fas fa-volume-high' : 'fas fa-volume-xmark', d.muted ? 'tabm.unmute' : 'tabm.mute') + hr +
+      c('mute', d.muted ? 'fas fa-volume-high' : 'fas fa-volume-xmark', d.muted ? 'tabm.unmute' : 'tabm.mute') +
+      c('sleep', 'fas fa-moon', 'sleep.tab', d.canSleep) + hr +
       (d.pinned ? '' : c('newGroup', 'fas fa-layer-group', 'grp.newGroup') +
         (d.groups || []).map(function (g) {
           return '<a class="dropdown-item" href="#" data-c="tabCmd" data-cmd="toGroup" data-gid="' + esc(g.id) + '"><span class="gsw-dot" style="background:' + g.color + '"></span>' +
@@ -450,6 +488,10 @@
       case 'groupCmd': send('groupCmd', { gid: data.id, cmd: ds.cmd, color: ds.color || '' }); return;
       case 'edit': send('edit', { cmd: ds.cmd }); return;
       case 'media': send('media', { cmd: ds.cmd }); return;
+      case 'tabs':
+        if (ds.cmd === 'removeSet') e.stopPropagation();
+        send('tabs', { cmd: ds.cmd, id: ds.id ? +ds.id : -1, set: ds.set || '' });
+        return;
       case 'getApp': send('getApp', { app: ds.app }); return;
       case 'capture': send('capture', { mode: ds.mode }); return;
       case 'translate': send('translate', { to: (document.getElementById('trTo') || {}).value || '' }); return;
@@ -477,6 +519,7 @@
                   edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
+    if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';
     kind = m.kind;
     data = m.data || {};
     box.scrollTop = 0;
@@ -489,6 +532,7 @@
     data = m.data || {};
     if (kind === 'favorites') renderTree();
     else if (kind === 'history') renderHistory();
+    else if (kind === 'tabactions') { tabRest(); size(); }
     else { kinds[kind](); size(); }
   });
 })();

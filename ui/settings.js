@@ -47,7 +47,7 @@
     let v;
     if (el.type === 'checkbox') v = el.checked;
     else if (el.type === 'radio') { if (!el.checked) return; v = el.value; }
-    else if (el.dataset.set === 'StartupPages') v = el.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    else if (el.dataset.set === 'StartupPages' || el.dataset.set === 'SleepExcept') v = el.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
     else v = el.value;
     S[el.dataset.set] = v;
     send('set', { key: el.dataset.set, value: v });
@@ -82,9 +82,14 @@
       cs.innerHTML = x.client ? '<i class="fas fa-check me-1"></i>' + esc(t('set.clientFound', x.client)) : '<i class="fas fa-circle-info me-1"></i>' + esc(t('set.clientMissing'));
       $('getClient').classList.toggle('d-none', !!x.client);
     }
-    $('browsers').innerHTML = (x.browsers || []).length ? x.browsers.map(function (b) {
-      return '<button class="btn btn-sm btn-outline-primary" data-a="importBrowser" data-name="' + esc(b) + '"><i class="fas fa-file-import me-1"></i>' + esc(t('set.importFrom', b)) + '</button>';
-    }).join('') : '<span class="hint">' + esc(t('set.importNone')) + '</span>';
+    $('profiles').innerHTML = (x.profiles || []).length ? x.profiles.map(function (p) {
+      return '<li class="list-group-item d-flex align-items-center gap-3"><i class="' + browserIcon(p.browser) + ' fa-lg text-body-secondary" style="width:22px"></i>' +
+        '<div class="flex-grow-1">' + esc(p.title) + '</div>' +
+        (p.fav ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" checked id="pf-' + esc(p.id) + '"><label class="form-check-label small" for="pf-' + esc(p.id) + '">' + esc(t('imp.fav')) + '</label></div>' : '') +
+        (p.hist ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" checked id="ph-' + esc(p.id) + '"><label class="form-check-label small" for="ph-' + esc(p.id) + '">' + esc(t('imp.hist')) + '</label></div>' : '') +
+        '<button class="btn btn-sm btn-primary" data-a="importProfile" data-id="' + esc(p.id) + '">' + esc(t('imp.do')) + '</button></li>';
+    }).join('') : '<li class="list-group-item hint">' + esc(t('set.importNone')) + '</li>';
+    if (x.sleepChoices) $('sleepChoices').innerHTML = x.sleepChoices.map(function (q) { return '<option value="' + q.value + '">' + esc(q.name) + '</option>'; }).join('');
     if (x.about) {
       $('aVersion').textContent = t('about.version', x.about.version);
       $('aEngine').textContent = t('about.engine', x.about.engine);
@@ -121,6 +126,12 @@
     }).join('') : '<li class="list-group-item hint">' + esc(t('set.neverNone')) + '</li>';
   }
 
+  function browserIcon(b) {
+    const m = { 'Google Chrome': 'fab fa-chrome', 'Chromium': 'fab fa-chrome', 'Microsoft Edge': 'fab fa-edge', 'Opera': 'fab fa-opera', 'Opera GX': 'fab fa-opera',
+                'Firefox': 'fab fa-firefox-browser', 'LibreWolf': 'fab fa-firefox-browser', 'Waterfox': 'fab fa-firefox-browser', 'Yandex': 'fab fa-yandex-international' };
+    return m[b] || 'fas fa-globe';
+  }
+
   function renderPasswords() {
     const q = $('pwFind').value.trim().toLowerCase();
     const list = (extra.passwords || []).filter(function (p) { return !q || p.origin.indexOf(q) >= 0 || p.user.toLowerCase().indexOf(q) >= 0; });
@@ -139,6 +150,8 @@
   // ------------------------------------------------------------------ buttons
 
   document.addEventListener('click', function (e) {
+    const go = e.target.closest('[data-go]');
+    if (go) { e.preventDefault(); show(go.dataset.go); return; }
     const el = e.target.closest('[data-a]');
     if (!el) return;
     e.preventDefault();
@@ -153,7 +166,12 @@
                          downloads: $('cDl').checked, passwords: $('cPw').checked });
         $('clearStatus').textContent = t('set.clearing');
         break;
-      case 'importBrowser': send('action', { a: a, name: el.dataset.name }); break;
+      case 'importProfile': {
+        const id = el.dataset.id;
+        const f = document.getElementById('pf-' + id), h = document.getElementById('ph-' + id);
+        send('action', { a: a, id: id, fav: !!(f && f.checked), hist: !!(h && h.checked) });
+        break;
+      }
       case 'revealPw': {
         const p = (extra.passwords || []).find(function (x) { return x.id === el.dataset.id; });
         if (p && p.shown) { p.shown = ''; renderPasswords(); } else send('action', { a: a, id: el.dataset.id });
@@ -194,6 +212,7 @@
     if (m.import !== undefined) $('importStatus').textContent = m.import;
     if (m.update !== undefined) $('updStatus').textContent = m.update;
     if (m.sync !== undefined) $('syncStatus').textContent = m.sync;
+    if (m.pwImport !== undefined) $('pwImportStatus').textContent = m.pwImport;
   });
   acb.on('password', function (m) {
     const p = (extra.passwords || []).find(function (x) { return x.id === m.id; });

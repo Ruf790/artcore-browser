@@ -369,6 +369,8 @@ namespace ArtCore.Browser
                     return true;
                 }
                 case Pip: _t.Ui(() => _t.EnterPip()); return true;
+                // Chromium's own "view page source" writes a temp file and opens Notepad: a tab, as in Chrome, instead
+                case CefMenuCommand.ViewSource: _t.Ui(() => w.ViewSource(_t)); return true;
                 case Translate: _t.Ui(() => w.Command("translate", default(System.Text.Json.JsonElement))); return true;
                 case Reader: _t.Ui(() => _t.ToggleReader()); return true;
                 case Shot: _t.Ui(() => w.OpenFlyout("capture", default(System.Text.Json.JsonElement))); return true;

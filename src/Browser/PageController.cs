@@ -32,6 +32,7 @@ namespace ArtCore.Browser
         {
             if (t.ErrorUrl.Length > 0) return "error";
             if (t.IsReader) return "reader";
+            if (t.IsSource) return "source";
             if (t.IsNewTab) return "newtab";
             if (t.IsSettings) return "settings";
             if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
@@ -55,6 +56,9 @@ namespace ArtCore.Browser
                     if (type == "retry") t.Navigate(WebUi.Str(m, "url"));
                     break;
                 case "reader": Reader(t, type, m); break;
+                case "source":
+                    if (type == "open") { var p = UrlInput.SourcePage(t.Url); if (p.Length > 0) _w.AddTab(p, true, t); }
+                    break;
             }
         }
 
@@ -85,9 +89,24 @@ namespace ArtCore.Browser
                         prefs = new { size = s.ReaderFontSize, theme = s.ReaderTheme, serif = s.ReaderSerif, width = s.ReaderWidth },
                     };
                 }
+                case "source":
+                {
+                    var page = UrlInput.SourcePage(t.Url);
+                    if (t.SourceText.Length == 0) _ = LoadSource(t, page);
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, page,
+                                 text = t.SourceText, loading = t.SourceText.Length == 0 };
+                }
                 default:
                     return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
             }
+        }
+
+        async Task LoadSource(BrowserTab t, string page)
+        {
+            var text = await MainWindow.FetchSource(page);
+            if (!t.IsSource || UrlInput.SourcePage(t.Url) != page) return;
+            t.SourceText = text;
+            t.PageUi?.Send(new { type = "source", text });
         }
 
         // ------------------------------------------------------------------ reading view
@@ -203,6 +222,7 @@ namespace ArtCore.Browser
                 ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
+                ["SleepTabs"] = s.SleepTabs, ["SleepAfterMinutes"] = s.SleepAfterMinutes.ToString(), ["SleepExcept"] = s.SleepExcept,
             };
         }
 
@@ -224,7 +244,8 @@ namespace ArtCore.Browser
                 ["allowed"] = s.AdBlockAllowSites.ToList(),
                 ["dlFolder"] = Downloads.Folder(),
                 ["client"] = ArtCoreApps.FindClient(s.ClientPath),
-                ["browsers"] = BookmarkStore.FindBrowserFiles().Select(kv => kv.Key).ToList(),
+                ["profiles"] = SafeProfiles().Select(p => new { id = p.Id, title = p.Title, browser = p.Browser, fav = p.HasBookmarks, hist = p.HasHistory, firefox = p.Firefox }).ToList(),
+                ["sleepChoices"] = TabTools.SleepChoices.Select(x => new { value = x.ToString(), name = x < 60 ? Loc.T("sleep.min", x) : Loc.T("sleep.hours", x / 60) }).ToList(),
                 ["about"] = new { version = AppInfo.Version, engine = CefSetup.EngineVersion, data = AppPaths.DataDir, portable = AppPaths.IsPortable },
                 ["passwords"] = App.Passwords.Data.Logins.OrderBy(l => l.Origin).Select(l => new
                 {
@@ -245,6 +266,11 @@ namespace ArtCore.Browser
                     last = s.LastSync > DateTime.MinValue.AddDays(1) ? s.LastSync.ToLocalTime().ToString("g", Loc.Culture) : "",
                 },
             };
+        }
+
+        static List<BrowserProfile> SafeProfiles()
+        {
+            try { return Importer.Profiles(); } catch (Exception) { return new List<BrowserProfile>(); }
         }
 
         void Reply(BrowserTab t, bool extra = true) =>
@@ -304,6 +330,11 @@ namespace ArtCore.Browser
                 case "TranslateTo": s.TranslateTo = str; break;
                 case "OfferTranslate": s.OfferTranslate = b; break;
                 case "SyncPasswords": s.SyncPasswords = b; break;
+                case "SleepTabs": s.SleepTabs = b; break;
+                case "SleepAfterMinutes": s.SleepAfterMinutes = int.TryParse(str, out var sm) ? sm : 30; break;
+                case "SleepExcept":
+                    s.SleepExcept = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => (x.GetString() ?? "").Trim()).Where(x => x.Length > 0).ToList() : new List<string>();
+                    break;
                 default: return;
             }
             s.Normalize();
@@ -486,17 +517,32 @@ namespace ArtCore.Browser
                         try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true }); } catch (Exception) { }
                     }
                     break;
-                case "importBrowser":
+                case "importProfile":
                 {
-                    var name = WebUi.Str(m, "name");
-                    var file = BookmarkStore.FindBrowserFiles().FirstOrDefault(kv => kv.Key == name).Value;
-                    if (file == null) break;
+                    var p = SafeProfiles().FirstOrDefault(x => x.Id == WebUi.Str(m, "id"));
+                    if (p == null) break;
+                    Status(t, "import", Loc.T("imp.running", p.Title));
+                    var parts = new List<string>();
                     try
                     {
-                        int n = App.Bookmarks.ImportChromium(File.ReadAllText(file, Encoding.UTF8), Loc.T("set.importedFrom", name));
-                        Status(t, "import", Loc.T("set.imported", n));
+                        if (WebUi.Bool(m, "fav") && p.HasBookmarks) parts.Add(Loc.T("imp.favDone", await Task.Run(() => Importer.Favorites(p))));
+                        if (WebUi.Bool(m, "hist") && p.HasHistory) parts.Add(Loc.T("imp.histDone", await Task.Run(() => Importer.History(p))));
+                        Status(t, "import", p.Title + ": " + (parts.Count > 0 ? string.Join(", ", parts) : Loc.T("set.syncNothing")));
                     }
-                    catch (Exception ex) { Status(t, "import", ex.Message); }
+                    catch (Exception ex) { Status(t, "import", p.Title + ": " + ex.Message); }
+                    break;
+                }
+                case "importPasswords":
+                {
+                    var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "CSV|*.csv|*.*|*.*" };
+                    if (dlg.ShowDialog(_w) != true) break;
+                    try
+                    {
+                        int n = Importer.Passwords(dlg.FileName);
+                        Status(t, "pwImport", Loc.T("imp.pwDone", n));
+                        Reply(t);
+                    }
+                    catch (Exception ex) { Status(t, "pwImport", ex.Message); }
                     break;
                 }
                 case "importHtml":

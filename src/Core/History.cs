@@ -76,6 +76,34 @@ namespace ArtCore.Browser.Core
             Changed?.Invoke();
         }
 
+        /// <summary>Visits from another browser: new addresses are added, known ones get the later date and the visits added up.
+        /// Older than the kept period: skipped. Returns how many addresses were new.</summary>
+        public int Import(IEnumerable<(string url, string title, DateTime lastVisit, int visits)> items)
+        {
+            var cut = Now() - Keep;
+            int added = 0;
+            foreach (var (url, title, last, visits) in items)
+            {
+                if (!Recordable(url) || last < cut || last > Now().AddDays(1)) continue;
+                if (!_byUrl.TryGetValue(url, out var e))
+                {
+                    e = new HistoryEntry { Url = url, Title = title ?? "", LastVisit = last, Visits = Math.Max(1, visits) };
+                    _byUrl[url] = e;
+                    added++;
+                }
+                else
+                {
+                    if (last > e.LastVisit) e.LastVisit = last;
+                    e.Visits += Math.Max(0, visits);
+                    if (e.Title.Length == 0 && !string.IsNullOrWhiteSpace(title)) e.Title = title;
+                }
+            }
+            if (_byUrl.Count > MaxEntries) Prune();
+            Dirty = true;
+            Changed?.Invoke();
+            return added;
+        }
+
         public void SetTitle(string url, string title)
         {
             if (string.IsNullOrWhiteSpace(title) || !_byUrl.TryGetValue(url, out var e) || e.Title == title) return;

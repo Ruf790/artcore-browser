@@ -206,12 +206,7 @@ namespace ArtCore.Browser.Core
                     }
                 }
             }
-            if (count > 0)
-            {
-                Data.Bar.Children!.Add(target);
-                Touch();
-            }
-            return count;
+            return count > 0 ? AddImported(target) : 0;
         }
 
         static int ReadChromium(JsonElement folder, BookmarkNode into)
@@ -235,6 +230,22 @@ namespace ArtCore.Browser.Core
                 }
             }
             return count;
+        }
+
+        /// <summary>A ready folder (an import) goes onto the favorites bar; the links already there in the same place aren't doubled.</summary>
+        public int AddImported(BookmarkNode folder)
+        {
+            int n = Walk(folder).Count(x => !x.IsFolder);
+            if (n == 0) return 0;
+            var same = Data.Bar.Children!.FirstOrDefault(c => c.IsFolder && c.Title == folder.Title);
+            if (same != null)
+            {
+                var have = new HashSet<string>(Walk(same).Where(x => !x.IsFolder).Select(x => x.Url!));
+                if (Walk(folder).Where(x => !x.IsFolder).All(x => have.Contains(x.Url!))) return 0;   // imported before, nothing new
+            }
+            Data.Bar.Children!.Add(folder);
+            Touch();
+            return n;
         }
 
         /// <summary>The usual browser export format (Netscape bookmark HTML), readable by every browser.</summary>

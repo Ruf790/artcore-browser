@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--ac-page); display: flex; flex-direction: column; overflow: hidden; }
+  .sbar { display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--ac-line); background: var(--ac-bar); font-size: 13px; flex: none; }
+  .sbar .page { color: var(--ac-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; }
+  .scroll { flex: 1; overflow: auto; }
+  #code { font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace; padding: 8px 0 40px; counter-reset: ln; min-width: max-content; }
+  .wrap #code { min-width: 0; }
+  .l { display: flex; }
+  .l::before { counter-increment: ln; content: counter(ln); width: 60px; flex: none; text-align: right; padding-right: 14px; color: var(--ac-muted);
+               opacity: .7; user-select: none; }
+  .l > span.c { white-space: pre; }
+  .wrap .l > span.c { white-space: pre-wrap; word-break: break-all; }
+  .tg { color: #881280; } .an { color: #994500; } .av { color: #1a1aa6; } .cm { color: #236e25; } .dt { color: #8a8a8a; }
+  [data-bs-theme=dark] .tg { color: #5db0d7; } [data-bs-theme=dark] .an { color: #9bbbdc; } [data-bs-theme=dark] .av { color: #f29766; }
+  [data-bs-theme=dark] .cm { color: #8ec07c; } [data-bs-theme=dark] .dt { color: #9a9aa5; }
+</style>
+</head>
+<body data-page="source">
+<div class="sbar">
+  <i class="fas fa-code text-body-secondary"></i><span class="page" id="page"></span>
+  <span class="text-body-secondary" id="lines"></span>
+  <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="wrap"><label class="form-check-label" for="wrap" data-t="src.wrap"></label></div>
+  <a href="#" id="open" data-t="src.open"></a>
+</div>
+<div class="scroll" id="scroll"><div id="code"><div class="text-body-secondary p-3" data-t="src.loading"></div></div></div>
+<script src="bridge.js"></script>
+<script src="source.js"></script>
+</body>
+</html>

@@ -58,6 +58,7 @@ namespace ArtCore.Browser
         public static DownloadManager Downloads { get; private set; } = null!;
         public static PasswordStore Passwords { get; private set; } = new PasswordStore(null, b => b, b => b);
         public static SessionData Session { get; private set; } = new SessionData();
+        public static TabSetStore TabSets { get; private set; } = new TabSetStore();
         public static new readonly List<MainWindow> Windows = new List<MainWindow>();
         public static MainWindow? LastActive;
         public static bool SelfTestMode, ShuttingDown;
@@ -126,6 +127,7 @@ namespace ArtCore.Browser
                 b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
             Downloads = new DownloadManager();
             Session = ArtCore.Browser.Core.Session.Load();
+            TabSets = TabSetStore.Open();
             WebEnv.RebuildFilters();
             ApplyCookiePolicy();
             SystemEvents.UserPreferenceChanged += (s, a) =>
@@ -145,6 +147,7 @@ namespace ArtCore.Browser
                 if (SelfTestMode) { SelfTest.Run(shots); return; }
                 StartWindows(args);
                 SyncService.Init();
+                OfferImport();
                 _ = UpdateFiltersLater();
                 _ = CheckUpdatesLater();
             }));
@@ -436,6 +439,22 @@ namespace ArtCore.Browser
             {
                 try { File.WriteAllText(Path.Combine(AppPaths.DataDir, "clear-profile"), ""); } catch (Exception) { }
             }
+        }
+
+        /// <summary>The first start: favorites and history of the other browsers can come along.</summary>
+        static void OfferImport()
+        {
+            if (Settings.ImportOffered) return;
+            Settings.ImportOffered = true;
+            SaveSettings();
+            var w = Windows.FirstOrDefault(x => !x.IsPrivate);
+            if (w == null) return;
+            System.Collections.Generic.List<BrowserProfile> found;
+            try { found = Importer.Profiles(); } catch (Exception) { return; }
+            if (found.Count == 0) return;
+            var names = string.Join(", ", found.Select(p => p.Browser).Distinct().Take(3));
+            w.ShowInfo("import", Loc.T("imp.offer", names), "fa-file-import", Loc.T("imp.go"), Loc.T("btn.no"),
+                       a => { if (a == "yes") w.OpenSettings("import"); });
         }
 
         // ------------------------------------------------------------------ small helpers
