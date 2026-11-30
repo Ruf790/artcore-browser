@@ -25,6 +25,8 @@ namespace ArtCore.Browser
 
         public string Kind { get; private set; } = "";
         public bool IsOpen => _popup.IsOpen;
+        /// <summary>The panel's page (self-test).</summary>
+        public CefSharp.IWebBrowser View => _view;
 
         public Flyout(MainWindow w, bool suggest)
         {

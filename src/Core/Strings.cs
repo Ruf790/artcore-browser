@@ -321,7 +321,7 @@ namespace ArtCore.Browser.Core
             Add("set.askWhere", "Спрашивать, куда сохранять каждый файл", "Ask where to save each file");
             Add("set.openPanel", "Показывать загрузки, когда загрузка начинается", "Show downloads when a download starts");
             Add("set.client", "ArtCore Client", "ArtCore Client");
-            Add("set.clientHint", "Торренты и магнет-ссылки сразу открываются в торрент-клиенте ArtCore.", "Torrents and magnet links open right away in the ArtCore torrent client.");
+            Add("set.clientHint", "Скачанный .torrent остаётся в загрузках — «Открыть файл» передаёт его в ArtCore Client. Магнет-ссылки открываются в клиенте сразу.", "A downloaded .torrent stays in Downloads — \"Open file\" hands it to ArtCore Client. Magnet links open in the client right away.");
             Add("set.torrentsToClient", "Открывать скачанные .torrent в ArtCore Client", "Open downloaded .torrent files in ArtCore Client");
             Add("set.magnetsToClient", "Открывать магнет-ссылки в ArtCore Client", "Open magnet links in ArtCore Client");
             Add("set.clientFound", "Найден: {0}", "Found: {0}");

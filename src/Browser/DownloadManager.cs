@@ -77,7 +77,7 @@ namespace ArtCore.Browser
         public object Snapshot() => Items.Select(d => new
         {
             id = d.Id, name = d.FileName.Length > 0 ? d.FileName : UrlInput.TitleFallback(d.Url), state = d.State.ToString(), status = d.StatusText,
-            progress = d.Progress, sent = d.SentToClient,
+            progress = d.Progress, sent = d.SentToClient, torrent = _torrent.Contains(d) || DownloadFiles.IsTorrent(d.Path, ""),
         }).ToList();
 
         void Changed()
@@ -123,7 +123,7 @@ namespace ArtCore.Browser
                 if (w?.IsPrivate == true) _private.Add(entry);
                 if (DownloadFiles.IsTorrent(name, mime) || DownloadFiles.IsTorrent(url)) _torrent.Add(entry);
                 Changed();
-                if (w != null && s.OpenDownloadsPanel && !_torrent.Contains(entry))
+                if (w != null && s.OpenDownloadsPanel)
                     w.OpenFlyout("downloads", default(System.Text.Json.JsonElement));
             }));
             callback.Continue(path, ask);
@@ -184,24 +184,34 @@ namespace ArtCore.Browser
             }));
         }
 
+        /// <summary>A finished download stays in the panel with "Open file" (like Edge); nothing opens by itself.</summary>
         void Finished(DownloadEntry d)
         {
             Save();
             _owner.TryGetValue(d, out var w);
             w = w ?? App.LastActive;
-            if (!_torrent.Contains(d) || !App.Settings.TorrentsToClient || w == null) return;
+            if (w != null && App.Settings.OpenDownloadsPanel && !w.Flyout.IsOpen)
+                w.OpenFlyout("downloads", default(System.Text.Json.JsonElement));
+        }
+
+        /// <summary>A .torrent goes to ArtCore Client (when installed), anything else to its own program.</summary>
+        void OpenFile(MainWindow w, DownloadEntry d)
+        {
+            if (!File.Exists(d.Path)) { w.Toast(Loc.T("dl.missing"), "fa-triangle-exclamation"); return; }
+            bool torrent = _torrent.Contains(d) || DownloadFiles.IsTorrent(d.Path, "");
+            if (torrent) { SendToClient(w, d); return; }
+            App.OpenFile(d.Path);
+        }
+
+        void SendToClient(MainWindow w, DownloadEntry d)
+        {
             var exe = ArtCoreApps.FindClient(App.Settings.ClientPath);
-            if (exe.Length == 0)
-            {
-                w.Toast(Loc.T("client.notFoundTorrent"), "fa-magnet", Loc.T("client.get"), () => w.AddTab(ArtCoreApps.ClientReleases), 8);
-                return;
-            }
+            if (exe.Length == 0) { App.OpenFile(d.Path); return; }
             try
             {
                 ArtCoreApps.SendToClient(exe, d.Path);
                 d.SentToClient = true;
                 d.RefreshTexts();
-                w.Toast(Loc.T("client.torrentSent", d.FileName), "fa-magnet");
                 Save();
             }
             catch (Exception ex) { w.Toast(Loc.T("client.failed", ex.Message), "fa-triangle-exclamation"); }
@@ -220,7 +230,8 @@ namespace ArtCore.Browser
                 case "cancel": d.State = DownloadState.Cancelled; d.Speed = 0; Act(d, "cancel"); Save(); break;
                 case "remove": if (d.IsActive) Act(d, "cancel"); Items.Remove(d); _private.Remove(d); Save(); break;
                 case "show": App.ShowInFolder(d.Path); break;
-                case "open": App.OpenFile(d.Path); break;
+                case "open": OpenFile(w, d); w.Flyout.Hide(); break;
+                case "client": if (File.Exists(d.Path)) SendToClient(w, d); else w.Toast(Loc.T("dl.missing"), "fa-triangle-exclamation"); w.Flyout.Hide(); break;
                 case "player":
                 case "music":
                 case "convert":
