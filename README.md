@@ -10,7 +10,7 @@
 ![Группы вкладок](docs/screenshots/09-light-tab-groups.png)
 ![Режим чтения](docs/screenshots/12-sepia-reading-view.png)
 
-Ещё: [меню группы](docs/screenshots/10-light-group-menu.png), [видео в ArtCore Player](docs/screenshots/11-light-video-panel.png), [меню адресной строки](docs/screenshots/13-light-address-menu.png), [группы сверху](docs/screenshots/14-dark-horizontal-groups.png), [тёмная тема](docs/screenshots/02-dark-vertical-page.png), [вкладки сверху и загрузки](docs/screenshots/04-light-horizontal-downloads.png), [новая вкладка в тёмной теме](docs/screenshots/05-dark-horizontal-newtab.png), [настройки](docs/screenshots/06-light-settings.png), [избранное](docs/screenshots/07-light-favorites.png), [InPrivate](docs/screenshots/08-private-window.png).
+Ещё: [панель вкладок](docs/screenshots/15-light-tabs-panel.png), [код страницы](docs/screenshots/16-light-source-view.png), [меню группы](docs/screenshots/10-light-group-menu.png), [видео в ArtCore Player](docs/screenshots/11-light-video-panel.png), [меню адресной строки](docs/screenshots/13-light-address-menu.png), [группы сверху](docs/screenshots/14-dark-horizontal-groups.png), [тёмная тема](docs/screenshots/02-dark-vertical-page.png), [вкладки сверху и загрузки](docs/screenshots/04-light-horizontal-downloads.png), [новая вкладка в тёмной теме](docs/screenshots/05-dark-horizontal-newtab.png), [настройки](docs/screenshots/06-light-settings.png), [избранное](docs/screenshots/07-light-favorites.png), [InPrivate](docs/screenshots/08-private-window.png).
 
 ## Возможности
 
@@ -26,6 +26,9 @@
 - **Группы вкладок** с названиями и цветами — сворачиваются, сохраняются в сеансе, сохраняются в избранное.
 - **Режим чтения** (F9) — статья без рекламы: шрифт, размер, ширина, светлый / сепия / тёмный фон.
 - **Перевод страниц** через Google Переводчик, **снимки экрана** (Ctrl+Shift+S: область, видимая часть, вся страница), **картинка в картинке** для видео.
+- **Импорт** из Edge, Chrome, Firefox, Opera, Brave, Vivaldi, Яндекса — из всех профилей: избранное и журнал; пароли — из файла CSV. При первом запуске браузер сам предлагает перенести данные.
+- **Спящие вкладки** освобождают память, **наборы вкладок** сохраняют окно целиком, **поиск среди вкладок**, закрытие повторяющихся вкладок.
+- **Просмотр кода страницы** во вкладке — с номерами строк и подсветкой.
 - **Синхронизация** избранного и паролей между компьютерами через общую папку (Dropbox, OneDrive, флешка), файлы зашифрованы фразой-паролем (AES-256).
 - **InPrivate**, «не отслеживать» (DNT / GPC), блокировка сторонних cookie, удаление данных, очистка при закрытии.
 - **Светлая и тёмная темы**, русский и английский интерфейс, браузер по умолчанию, автообновление, переносная версия.
@@ -49,7 +52,8 @@
 An independent Windows browser with **its own Chromium** (CEF / CefSharp) — no Edge, no WebView2. Interface in **Bootstrap 5** + **Font Awesome 6**: vertical or horizontal tabs, address bar with suggestions, favorites with import from other browsers, history, downloads, find on page, built-in ad blocking (EasyList, AdGuard Russian, YouTube ad skipping), its own password manager (DPAPI-encrypted), torrents and magnet links straight to ArtCore Client, videos to ArtCore Player
 (no ads, chosen quality), audio to ArtCore Music and videos to ArtCore Convert (via yt-dlp), tab groups with names and colors,
 reading view, page translation, screenshots, picture in picture, sync of favorites and passwords through a shared folder
-(AES-256 with your passphrase), InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
+(AES-256 with your passphrase), import from every profile of Edge, Chrome, Firefox, Opera, Brave, Vivaldi and Yandex (favorites,
+history; passwords from CSV), sleeping tabs, tab sets, tab search, page source view, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
 
 Limits of the bundled Chromium: no H.264 / AAC codecs, no Widevine DRM, no Chrome Web Store extensions.
 

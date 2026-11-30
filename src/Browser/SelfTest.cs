@@ -547,6 +547,20 @@ namespace ArtCore.Browser
             s.Theme = "light";
             s.VerticalTabs = true;
             App.ApplyTheme();
+
+            // 2.2: the tabs panel (search, sleeping tabs, sets), the source view
+            App.ApplySettingsEverywhere();
+            w.Activate(wiki);
+            w.SleepIdleTabs(true);
+            App.TabSets.Add("Вечерний YouTube", w.Snapshot());
+            App.TabSets.Add("Работа — трекер", w.Snapshot());
+            w.OpenFlyout("tabactions", J(new { rect = new { x = 4, y = 4, w = 34, h = 34 } }));
+            await Shot(w, dir, "15-light-tabs-panel.png");
+            w.Flyout.Hide();
+            w.ViewSource(example);
+            await WaitFor(() => w.Active != null && w.Active.IsSource, 10000);
+            await Loaded(w.Active!);
+            await Shot(w, dir, "16-light-source-view.png");
         }
 
         [DllImport("user32.dll")]
