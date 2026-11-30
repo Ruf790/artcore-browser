@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title>ArtCore Browser — макет</title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<style>
+  :root, [data-bs-theme=light] {
+    --ac-frame: #e9ecf3; --ac-bar: #f8f9fc; --ac-addr: #eef0f5; --ac-page: #ffffff; --ac-hover: rgba(0,0,0,.06);
+    --ac-active: #ffffff; --ac-line: #dde1ea; --ac-muted: #6b7080;
+    --bs-primary: #4f5bd5; --bs-primary-rgb: 79,91,213; --bs-link-color: #4f5bd5; --bs-link-color-rgb: 79,91,213;
+  }
+  [data-bs-theme=dark] {
+    --ac-frame: #18181d; --ac-bar: #25252c; --ac-addr: #1c1c22; --ac-page: #1f1f25; --ac-hover: rgba(255,255,255,.07);
+    --ac-active: #2e2e36; --ac-line: #34343d; --ac-muted: #a0a2ae;
+    --bs-primary: #8b96ff; --bs-primary-rgb: 139,150,255; --bs-link-color: #8b96ff; --bs-link-color-rgb: 139,150,255;
+    --bs-body-bg: #1f1f25;
+  }
+  html, body { height: 100%; }
+  body { font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; font-size: 13.5px; background: var(--ac-frame); overflow: hidden; }
+  .btn-primary { --bs-btn-bg: var(--bs-primary); --bs-btn-border-color: var(--bs-primary); --bs-btn-hover-bg: var(--bs-primary); --bs-btn-hover-border-color: var(--bs-primary); }
+  .win { display: flex; flex-direction: column; height: 100vh; }
+  /* title bar */
+  .titlebar { height: 42px; display: flex; align-items: flex-end; padding-left: 6px; flex: none; }
+  .tb-btn { width: 36px; height: 32px; border: 0; background: transparent; border-radius: 6px; color: var(--bs-body-color); display: inline-grid; place-items: center; }
+  .tb-btn:hover, .tb-btn.on { background: var(--ac-hover); }
+  .caps { margin-left: auto; display: flex; align-self: stretch; }
+  .caps button { width: 46px; border: 0; background: transparent; color: var(--bs-body-color); font-size: 12px; }
+  .caps button.x:hover { background: #c42b1c; color: #fff; }
+  .htabs { display: flex; align-items: flex-end; gap: 2px; margin-left: 4px; min-width: 0; }
+  .htab { height: 34px; width: 200px; border-radius: 9px 9px 0 0; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; font-size: 12.5px; }
+  .htab .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .htab:hover { background: var(--ac-hover); }
+  .htab.active { background: var(--ac-bar); }
+  .htab .x { opacity: 0; font-size: 11px; width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; }
+  .htab.active .x, .htab:hover .x { opacity: .75; }
+  .fav { width: 16px; height: 16px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 10px; color: #fff; flex: none; }
+  .wintitle { align-self: center; display: flex; gap: 8px; align-items: center; margin-left: 8px; font-size: 12.5px; }
+  .badge-private { align-self: center; margin-right: 10px; background: #7c4dff; }
+  /* toolbar */
+  .toolbar { height: 46px; background: var(--ac-bar); display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--ac-line); flex: none; }
+  .addr { flex: 1; margin: 0 8px; height: 34px; border-radius: 17px; background: var(--ac-addr); display: flex; align-items: center; padding: 0 6px 0 14px; gap: 10px; border: 1px solid transparent; }
+  .addr.focus { background: var(--ac-page); border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .18); }
+  .addr .u { flex: 1; white-space: nowrap; overflow: hidden; }
+  .addr .u .h { color: var(--bs-body-color); } .addr .u .p { color: var(--ac-muted); }
+  .shield { font-size: 11px; }
+  .dl-dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--bs-primary); }
+  /* favorites bar */
+  .favbar { height: 34px; background: var(--ac-bar); border-bottom: 1px solid var(--ac-line); display: flex; align-items: center; gap: 2px; padding: 0 10px; font-size: 12.5px; flex: none; }
+  .favbar a { color: var(--bs-body-color); text-decoration: none; padding: 4px 9px; border-radius: 6px; display: flex; gap: 7px; align-items: center; }
+  .favbar a:hover { background: var(--ac-hover); }
+  /* body */
+  .main { flex: 1; display: flex; min-height: 0; }
+  .vpane { width: 250px; flex: none; padding: 8px 6px; border-right: 1px solid var(--ac-line); display: flex; flex-direction: column; gap: 2px; }
+  .vtab { height: 36px; border-radius: 7px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; border: 1px solid transparent; }
+  .vtab .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vtab:hover { background: var(--ac-hover); }
+  .vtab.active { background: var(--ac-active); border-color: var(--ac-line); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .vtab .x { font-size: 11px; opacity: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; }
+  .vtab.active .x { opacity: .7; }
+  .vtab .pin { font-size: 10px; color: var(--ac-muted); }
+  .pinned { display: flex; gap: 6px; padding: 2px 4px 8px; border-bottom: 1px solid var(--ac-line); margin-bottom: 6px; }
+  .pinned .p { width: 40px; height: 34px; border-radius: 7px; display: grid; place-items: center; background: var(--ac-hover); }
+  .newtab-row { color: var(--bs-body-color); }
+  .page { flex: 1; background: var(--ac-page); position: relative; overflow: hidden; }
+  /* new tab page */
+  .ntp { height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 12vh;
+         background: radial-gradient(900px 500px at 10% -10%, rgba(31,107,255,.14), transparent 60%),
+                     radial-gradient(800px 500px at 100% 0, rgba(232,62,140,.10), transparent 60%), var(--ac-page); }
+  .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+  .brand img { width: 54px; height: 54px; }
+  .brand .n { font-size: 28px; font-weight: 600; }
+  .brand .n b { background: linear-gradient(90deg, #1f6bff, #7a3cf0, #e83e8c); -webkit-background-clip: text; color: transparent; }
+  .ntp .search { width: min(640px, 80%); }
+  .ntp .search .form-control { height: 52px; border-radius: 26px 0 0 26px; padding-left: 22px; font-size: 16px; }
+  .ntp .search .btn { border-radius: 0 26px 26px 0; width: 64px; }
+  .tiles { display: grid; grid-template-columns: repeat(5, 108px); gap: 14px; margin-top: 34px; }
+  .tile { height: 100px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 12px; }
+  .tile .ic { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-size: 19px; }
+  /* dropdowns as Edge flyouts */
+  .form-check-input:checked { background-color: var(--bs-primary); border-color: var(--bs-primary); }
+  .form-check-input:focus { box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .2); }
+  .btn-outline-primary { --bs-btn-color: var(--bs-primary); --bs-btn-border-color: var(--bs-primary); --bs-btn-hover-bg: var(--bs-primary); --bs-btn-hover-border-color: var(--bs-primary); }
+  .progress-bar { background: linear-gradient(90deg, #1f6bff, #7a3cf0); }
+  .text-bg-primary { background-color: var(--bs-primary) !important; }
+  .flyout, .flyout .dropdown-item, .flyout .list-group-item, .card, .form-control, .btn { font-size: 13.5px; }
+  .flyout { position: absolute; z-index: 10; width: 330px; border-radius: 10px; box-shadow: 0 10px 34px rgba(0,0,0,.22); }
+  .flyout .dropdown-item { padding: .45rem 1rem; display: flex; align-items: center; gap: 12px; }
+  .flyout .dropdown-item i { width: 18px; text-align: center; color: var(--ac-muted); }
+  .flyout .kbd { margin-left: auto; color: var(--ac-muted); font-size: 12px; }
+  /* fake site */
+  .site { max-width: 760px; margin: 0 auto; padding: 32px 28px; }
+  .ph { background: var(--ac-hover); border-radius: 6px; height: 12px; margin: 10px 0; }
+  .grad { background: linear-gradient(135deg, #1f6bff, #7a3cf0 55%, #e83e8c); }
+  /* settings */
+  .set-nav .nav-link { color: var(--bs-body-color); display: flex; gap: 12px; align-items: center; border-radius: 7px; padding: .55rem .8rem; }
+  .set-nav .nav-link i { width: 18px; text-align: center; }
+  .set-nav .nav-link.active { background: var(--ac-hover); color: var(--bs-body-color); font-weight: 600; box-shadow: inset 3px 0 0 var(--bs-primary); }
+  .form-switch .form-check-input { width: 2.4em; height: 1.25em; }
+  .form-switch.d-flex .form-check-input { margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="win" id="win"></div>
+<script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script>
+const P = new URLSearchParams(location.search);
+const scene = P.get('scene') || 'newtab';
+const dark = P.get('theme') === 'dark';
+const vertical = P.get('tabs') !== 'h';
+const priv = scene === 'private';
+document.documentElement.dataset.bsTheme = dark || priv ? 'dark' : 'light';
+
+const tabs = [
+  { t: 'ArtCore Browser — GitHub', ic: 'fab fa-github', c: '#24292f', pinned: true },
+  { t: 'YouTube', ic: 'fab fa-youtube', c: '#ff0000', pinned: true },
+  { t: 'Веб-браузер — Википедия', ic: 'fab fa-wikipedia-w', c: '#6b7280' },
+  { t: 'ArtCore Client — Releases', ic: 'fas fa-magnet', c: '#7a3cf0' },
+  { t: 'Погода в Плевене', ic: 'fas fa-cloud-sun', c: '#f59e0b', sound: false },
+  { t: 'Музыка — радио онлайн', ic: 'fas fa-music', c: '#e83e8c', sound: true },
+  { t: 'Новая вкладка', ic: 'fas fa-globe', c: 'url', ac: true },
+];
+let active = scene === 'newtab' || scene === 'private' ? 6 : scene === 'settings' ? -1 : 2;
+if (priv) { tabs.length = 0; tabs.push({ t: 'Новая вкладка', ac: true }); active = 0; }
+if (scene === 'settings') tabs.push({ t: 'Настройки', ic: 'fas fa-gear', c: '#4f5bd5' }), active = tabs.length - 1;
+
+function fav(t) {
+  if (t.ac) return `<img src="logo.png" style="width:16px;height:16px">`;
+  return `<span class="fav" style="background:${t.c}"><i class="${t.ic}"></i></span>`;
+}
+const vtabs = () => `
+  <div class="vpane">
+    <div class="d-flex gap-1 mb-1">
+      <button class="tb-btn flex-grow-1 justify-content-start px-2 newtab-row" style="display:flex;align-items:center;gap:12px">
+        <i class="fas fa-plus"></i><span>Новая вкладка</span></button>
+      <button class="tb-btn" title="Свернуть"><i class="fas fa-angles-left fa-sm"></i></button>
+    </div>
+    ${tabs.some(t => t.pinned) ? `<div class="pinned">${tabs.filter(t => t.pinned).map(t => `<div class="p">${fav(t)}</div>`).join('')}</div>` : ''}
+    ${tabs.map((t, i) => t.pinned ? '' : `
+      <div class="vtab ${i === active ? 'active' : ''}">${fav(t)}<span class="t">${t.t}</span>
+        ${t.sound ? '<i class="fas fa-volume-high fa-xs text-body-secondary"></i>' : ''}
+        <span class="x"><i class="fas fa-xmark"></i></span></div>`).join('')}
+  </div>`;
+const htabs = () => `
+  <div class="htabs">
+    ${tabs.map((t, i) => t.pinned
+      ? `<div class="htab ${i === active ? 'active' : ''}" style="width:44px;padding:0;justify-content:center">${fav(t)}</div>`
+      : `<div class="htab ${i === active ? 'active' : ''}" style="width:${i === active ? 200 : 168}px">${fav(t)}<span class="t">${t.t}</span>
+          ${t.sound ? '<i class="fas fa-volume-high fa-xs text-body-secondary"></i>' : ''}<span class="x"><i class="fas fa-xmark"></i></span></div>`).join('')}
+    <button class="tb-btn mb-1"><i class="fas fa-plus"></i></button>
+  </div>`;
+
+const url = { newtab: '', private: '', menu: ['ru.wikipedia.org', '/wiki/Браузер'], downloads: ['ru.wikipedia.org', '/wiki/Браузер'],
+              settings: ['artcore://', 'settings/adblock'], page: ['ru.wikipedia.org', '/wiki/Браузер'] }[scene];
+
+const toolbar = () => `
+  <div class="toolbar">
+    <button class="tb-btn"><i class="fas fa-arrow-left"></i></button>
+    <button class="tb-btn text-body-tertiary"><i class="fas fa-arrow-right"></i></button>
+    <button class="tb-btn"><i class="fas fa-rotate-right"></i></button>
+    <button class="tb-btn"><i class="fas fa-house"></i></button>
+    <div class="addr ${url ? '' : 'focus'}">
+      ${url ? (url[0].startsWith('artcore') ? '<i class="fas fa-gear text-body-secondary"></i>' : '<i class="fas fa-lock text-body-secondary"></i>')
+            : '<i class="fas fa-magnifying-glass text-body-secondary"></i>'}
+      <span class="u">${url ? `<span class="h">${url[0]}</span><span class="p">${url[1]}</span>` : '<span class="text-body-secondary">Поиск в Google или введите адрес</span>'}</span>
+      ${url && !url[0].startsWith('artcore') ? `<span class="badge rounded-pill text-bg-primary shield"><i class="fas fa-shield-halved me-1"></i>23</span>
+        <button class="tb-btn" style="width:30px;height:28px"><i class="fas fa-star text-warning"></i></button>` : ''}
+    </div>
+    <button class="tb-btn"><i class="far fa-bookmark"></i></button>
+    <button class="tb-btn"><i class="fas fa-clock-rotate-left"></i></button>
+    <button class="tb-btn position-relative ${scene === 'downloads' ? 'on' : ''}"><i class="fas fa-download"></i><span class="dl-dot"></span></button>
+    <button class="tb-btn ${scene === 'menu' ? 'on' : ''}"><i class="fas fa-ellipsis"></i></button>
+  </div>`;
+
+const favbar = () => `
+  <div class="favbar">
+    <a href="#"><i class="fab fa-github"></i>GitHub</a>
+    <a href="#"><i class="fab fa-youtube text-danger"></i>YouTube</a>
+    <a href="#"><i class="fas fa-folder text-warning"></i>ArtCore</a>
+    <a href="#"><i class="fab fa-wikipedia-w"></i>Википедия</a>
+    <a href="#"><i class="fas fa-folder text-warning"></i>Музыка</a>
+    <a href="#" class="ms-auto"><i class="fas fa-folder text-warning"></i>Другое избранное</a>
+  </div>`;
+
+const tile = (n, ic, c) => `<a href="#" class="tile card text-decoration-none text-body"><span class="ic" style="background:${c}"><i class="${ic}"></i></span>${n}</a>`;
+const newtab = () => `
+  <div class="ntp">
+    <button class="tb-btn position-absolute" style="top:12px;right:14px"><i class="fas fa-sliders"></i></button>
+    <div class="brand"><img src="logo.png"><div class="n">ArtCore <b>Browser</b></div></div>
+    <div class="input-group search shadow-sm rounded-pill">
+      <input class="form-control" placeholder="${priv ? 'Поиск в InPrivate' : 'Поиск в Google или адрес'}">
+      <button class="btn btn-primary"><i class="fas fa-magnifying-glass"></i></button>
+    </div>
+    ${priv ? `
+    <div class="card mt-5 border-0" style="max-width:560px;background:rgba(124,77,255,.12)">
+      <div class="card-body text-center p-4">
+        <i class="fas fa-user-secret fa-2x mb-3" style="color:#a78bfa"></i>
+        <h5 class="card-title">Вы в режиме InPrivate</h5>
+        <p class="card-text text-body-secondary mb-0">Журнал, файлы cookie и данные форм этого окна удалятся, когда вы закроете все окна InPrivate. Скачанные файлы и избранное останутся.</p>
+      </div></div>` : `
+    <div class="tiles">
+      ${tile('YouTube', 'fab fa-youtube', '#ff0000')}${tile('GitHub', 'fab fa-github', '#24292f')}${tile('Википедия', 'fab fa-wikipedia-w', '#6b7280')}
+      ${tile('Погода', 'fas fa-cloud-sun', '#f59e0b')}${tile('ArtCore', 'fas fa-magnet', '#7a3cf0')}
+      ${tile('Почта', 'fas fa-envelope', '#0ea5e9')}${tile('Карты', 'fas fa-map-location-dot', '#10b981')}${tile('Новости', 'fas fa-newspaper', '#ef4444')}
+      ${tile('Переводчик', 'fas fa-language', '#3b82f6')}
+      <a href="#" class="tile card text-decoration-none text-body-secondary border-dashed" style="border-style:dashed"><span class="ic text-body-secondary" style="border:1px dashed currentColor"><i class="fas fa-plus"></i></span>Добавить</a>
+    </div>`}
+  </div>`;
+
+const site = () => `
+  <div class="site">
+    <div class="d-flex align-items-center gap-3 mb-3"><span class="fav" style="width:40px;height:40px;font-size:20px;background:#6b7280"><i class="fab fa-wikipedia-w"></i></span>
+      <div><div class="fs-4 fw-semibold">Браузер</div><div class="text-body-secondary small">Материал из Википедии — свободной энциклопедии</div></div></div>
+    <p><b>Браузер</b>, или <b>веб-обозреватель</b> — прикладное программное обеспечение для просмотра страниц, содержания веб-документов, компьютерных файлов и их каталогов; управления веб-приложениями; а также для решения других задач.</p>
+    <div class="row g-4"><div class="col-8">
+      <div class="ph" style="width:96%"></div><div class="ph" style="width:88%"></div><div class="ph" style="width:92%"></div><div class="ph" style="width:70%"></div>
+      <h5 class="mt-4">История</h5>
+      <div class="ph" style="width:94%"></div><div class="ph" style="width:85%"></div><div class="ph" style="width:90%"></div><div class="ph" style="width:60%"></div>
+      <div class="alert alert-secondary d-flex align-items-center gap-2 mt-4 py-2 small"><i class="fas fa-shield-halved text-primary"></i>Здесь была реклама — ArtCore Browser скрыл её.</div>
+    </div><div class="col-4"><div class="card"><div class="grad rounded-top" style="height:130px"></div><div class="card-body small text-body-secondary">Иллюстрация к статье</div></div></div></div>
+  </div>`;
+
+const menu = () => `
+  <div class="dropdown-menu show flyout py-2" style="right:10px;top:0">
+    <a class="dropdown-item" href="#"><i class="fas fa-plus"></i>Новая вкладка<span class="kbd">Ctrl+T</span></a>
+    <a class="dropdown-item" href="#"><i class="far fa-window-maximize"></i>Новое окно<span class="kbd">Ctrl+N</span></a>
+    <a class="dropdown-item" href="#"><i class="fas fa-user-secret"></i>Новое окно InPrivate<span class="kbd">Ctrl+Shift+N</span></a>
+    <div class="dropdown-divider"></div>
+    <div class="px-3 py-1 d-flex align-items-center gap-2"><i class="fas fa-magnifying-glass-plus text-body-secondary" style="width:18px"></i>Масштаб
+      <div class="btn-group btn-group-sm ms-auto"><button class="btn btn-outline-secondary"><i class="fas fa-minus"></i></button>
+      <button class="btn btn-outline-secondary" disabled style="width:58px">100%</button><button class="btn btn-outline-secondary"><i class="fas fa-plus"></i></button></div>
+      <button class="btn btn-sm btn-outline-secondary"><i class="fas fa-expand"></i></button></div>
+    <div class="dropdown-divider"></div>
+    <a class="dropdown-item" href="#"><i class="far fa-bookmark"></i>Избранное<span class="kbd">Ctrl+Shift+O</span></a>
+    <a class="dropdown-item" href="#"><i class="fas fa-clock-rotate-left"></i>Журнал<span class="kbd">Ctrl+H</span></a>
+    <a class="dropdown-item" href="#"><i class="fas fa-download"></i>Загрузки<span class="kbd">Ctrl+J</span></a>
+    <div class="dropdown-divider"></div>
+    <a class="dropdown-item" href="#"><i class="fas fa-print"></i>Печать<span class="kbd">Ctrl+P</span></a>
+    <a class="dropdown-item" href="#"><i class="fas fa-magnifying-glass"></i>Найти на странице<span class="kbd">Ctrl+F</span></a>
+    <a class="dropdown-item" href="#"><i class="fas fa-code"></i>Средства разработчика<span class="kbd">F12</span></a>
+    <div class="dropdown-divider"></div>
+    <a class="dropdown-item" href="#"><i class="fas fa-gear"></i>Настройки</a>
+    <a class="dropdown-item" href="#"><i class="fas fa-circle-info"></i>О программе ArtCore Browser</a>
+    <div class="dropdown-divider"></div>
+    <a class="dropdown-item" href="#"><i class="fas fa-power-off"></i>Закрыть ArtCore Browser</a>
+  </div>`;
+
+const downloads = () => `
+  <div class="dropdown-menu show flyout p-0" style="right:52px;top:0;width:380px">
+    <div class="d-flex align-items-center px-3 py-2 border-bottom"><span class="fw-semibold fs-6">Загрузки</span>
+      <button class="tb-btn ms-auto"><i class="far fa-folder-open"></i></button><button class="tb-btn"><i class="far fa-trash-can"></i></button></div>
+    <div class="list-group list-group-flush">
+      <div class="list-group-item d-flex gap-3 py-3"><i class="fas fa-file-zipper fa-lg mt-2 text-primary"></i>
+        <div class="flex-grow-1"><div>ArtCoreSound-Setup-3.1.0.exe</div>
+          <div class="progress my-1" style="height:4px"><div class="progress-bar" style="width:64%"></div></div>
+          <div class="small text-body-secondary">54,2 МБ из 84,7 МБ · 11,3 МБ/с · осталось 3 с</div></div>
+        <div class="d-flex align-items-center"><button class="tb-btn"><i class="fas fa-pause"></i></button><button class="tb-btn"><i class="fas fa-xmark"></i></button></div></div>
+      <div class="list-group-item d-flex gap-3 py-3"><i class="fas fa-magnet fa-lg mt-2" style="color:#7a3cf0"></i>
+        <div class="flex-grow-1"><div>Movie.2026.1080p.torrent</div><div class="small text-success"><i class="fas fa-check me-1"></i>Открыт в ArtCore Client</div></div>
+        <div class="d-flex align-items-center"><button class="tb-btn"><i class="far fa-folder"></i></button></div></div>
+      <div class="list-group-item d-flex gap-3 py-3"><i class="fas fa-file-pdf fa-lg mt-2 text-danger"></i>
+        <div class="flex-grow-1"><div>manual.pdf</div><div class="small text-body-secondary">2,4 МБ</div></div>
+        <div class="d-flex align-items-center"><button class="tb-btn"><i class="far fa-folder"></i></button></div></div>
+      <div class="list-group-item d-flex gap-3 py-3"><i class="fas fa-file-audio fa-lg mt-2 text-warning"></i>
+        <div class="flex-grow-1"><div>hardcore-mix.flac</div><div class="small text-danger"><i class="fas fa-triangle-exclamation me-1"></i>Ошибка сети</div></div>
+        <div class="d-flex align-items-center"><button class="tb-btn"><i class="fas fa-rotate-right"></i></button></div></div>
+    </div></div>`;
+
+const settings = () => `
+  <div class="d-flex h-100">
+    <div class="p-3 border-end" style="width:250px">
+      <div class="fs-4 fw-semibold mb-3 px-2">Настройки</div>
+      <div class="input-group input-group-sm mb-3"><span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span><input class="form-control" placeholder="Поиск в настройках"></div>
+      <nav class="nav flex-column set-nav">
+        <a class="nav-link" href="#"><i class="fas fa-palette"></i>Внешний вид</a>
+        <a class="nav-link" href="#"><i class="fas fa-power-off"></i>Запуск</a>
+        <a class="nav-link" href="#"><i class="fas fa-magnifying-glass"></i>Поиск</a>
+        <a class="nav-link active" href="#"><i class="fas fa-shield-halved"></i>Блокировка рекламы</a>
+        <a class="nav-link" href="#"><i class="fas fa-user-shield"></i>Конфиденциальность</a>
+        <a class="nav-link" href="#"><i class="fas fa-key"></i>Пароли</a>
+        <a class="nav-link" href="#"><i class="fas fa-download"></i>Загрузки</a>
+        <a class="nav-link" href="#"><i class="fas fa-globe"></i>Браузер по умолчанию</a>
+        <a class="nav-link" href="#"><i class="fas fa-circle-info"></i>О программе</a>
+      </nav>
+    </div>
+    <div class="flex-grow-1 p-4 overflow-hidden" style="max-width:780px">
+      <h4 class="mb-3">Блокировка рекламы</h4>
+      <div class="card mb-3"><div class="card-body">
+        <div class="form-check form-switch d-flex align-items-center ps-0"><label class="form-check-label fw-semibold">Блокировать рекламу и трекеры</label><input class="form-check-input" type="checkbox" checked></div>
+        <div class="small text-body-secondary mt-1">Правил загружено: 98 412 сетевых, 41 207 для скрытия элементов · заблокировано сегодня: 1 284</div>
+      </div></div>
+      <div class="card mb-3"><div class="card-header d-flex align-items-center bg-transparent"><span class="fw-semibold">Списки фильтров</span>
+        <button class="btn btn-sm btn-outline-primary ms-auto"><i class="fas fa-rotate me-1"></i>Обновить сейчас</button></div>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item d-flex align-items-center gap-3"><input class="form-check-input mt-0" type="checkbox" checked><div><div>EasyList</div><div class="small text-body-secondary">74 803 правила · обновлён сегодня</div></div><span class="badge text-bg-success ms-auto">активен</span></li>
+          <li class="list-group-item d-flex align-items-center gap-3"><input class="form-check-input mt-0" type="checkbox" checked><div><div>AdGuard Russian</div><div class="small text-body-secondary">23 609 правил · обновлён сегодня</div></div><span class="badge text-bg-success ms-auto">активен</span></li>
+          <li class="list-group-item d-flex align-items-center gap-3"><input class="form-check-input mt-0" type="checkbox"><div><div>EasyPrivacy</div><div class="small text-body-secondary">трекеры и счётчики</div></div><span class="badge text-bg-secondary ms-auto">выключен</span></li>
+        </ul>
+        <div class="card-body"><div class="input-group"><input class="form-control" placeholder="Адрес своего списка фильтров"><button class="btn btn-primary"><i class="fas fa-plus me-1"></i>Добавить</button></div></div>
+      </div>
+      <div class="card"><div class="card-header bg-transparent fw-semibold">Сайты без блокировки</div>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item d-flex align-items-center"><i class="fas fa-globe me-2 text-body-secondary"></i>artcore-gangsta.eu<button class="btn btn-sm btn-link text-danger ms-auto"><i class="far fa-trash-can"></i></button></li>
+        </ul></div>
+    </div>
+  </div>`;
+
+let html = `
+  <div class="titlebar">
+    <button class="tb-btn mb-1" title="Действия с вкладками"><i class="fas fa-table-columns"></i></button>
+    ${vertical ? `<div class="wintitle">${active >= 0 ? fav(tabs[active]) : ''}<span>${active >= 0 ? tabs[active].t : ''}</span></div>` : htabs()}
+    <div class="caps">${priv ? '<span class="badge badge-private rounded-pill"><i class="fas fa-user-secret me-1"></i>InPrivate</span>' : ''}
+      <button><i class="fas fa-minus"></i></button><button><i class="far fa-square"></i></button><button class="x"><i class="fas fa-xmark"></i></button></div>
+  </div>
+  ${toolbar()}
+  ${scene === 'newtab' || scene === 'menu' || scene === 'downloads' ? favbar() : ''}
+  <div class="main">
+    ${vertical ? vtabs() : ''}
+    <div class="page">
+      ${scene === 'newtab' || scene === 'private' ? newtab() : scene === 'settings' ? settings() : site()}
+      ${scene === 'menu' ? menu() : ''}
+      ${scene === 'downloads' ? downloads() : ''}
+    </div>
+  </div>`;
+document.getElementById('win').innerHTML = html;
+</script>
+</body>
+</html>

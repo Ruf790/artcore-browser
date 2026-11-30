@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title>ArtCore Browser</title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: auto; overflow: hidden; background: var(--ac-bar) !important; }
+  body { padding: 0; }
+  #dlg { padding: 22px 26px 20px; }
+  .ttl { font-size: 18px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; cursor: default; }
+  .notes { max-height: 280px; overflow-y: auto; white-space: pre-wrap; font-size: 13px; }
+  .logo { width: 64px; height: 64px; }
+</style>
+</head>
+<body data-page="dialog">
+<div id="dlg"></div>
+<script src="bridge.js"></script>
+<script>
+(function () {
+  'use strict';
+  const dlg = document.getElementById('dlg');
+  const send = acb.send, t = acb.t, esc = acb.esc;
+  let kind = '';
+
+  function size() {
+    requestAnimationFrame(function () { send('size', { w: 0, h: Math.ceil(dlg.getBoundingClientRect().height) }); });
+  }
+  function buttons(list) {
+    return '<div class="d-flex justify-content-end gap-2 mt-4">' + list.map(function (b) {
+      return '<button class="btn ' + (b.primary ? 'btn-primary' : 'btn-outline-secondary') + '" data-b="' + b.id + '"' + (b.dis ? ' disabled' : '') + '>' + esc(b.text) + '</button>';
+    }).join('') + '</div>';
+  }
+  function result(button) {
+    const values = Array.prototype.map.call(dlg.querySelectorAll('[data-field]'), function (i) { return i.value; });
+    const ch = dlg.querySelector('#check');
+    send('result', { button: button, values: values, check: !!(ch && ch.checked) });
+  }
+
+  acb.on('show', function (m) {
+    kind = m.kind;
+    const d = m.data || {};
+    let h = '';
+    if (kind === 'about') {
+      h = '<div class="d-flex gap-3 align-items-center mb-3"><img class="logo" src="logo.png"><div><div class="fs-4 fw-semibold">ArtCore Browser</div>' +
+          '<div>' + esc(t('about.version', d.version)) + '</div><div class="small text-body-secondary">' + esc(t('about.engine', d.engine)) + '</div></div></div>' +
+          '<p>' + esc(t('about.text')) + '</p><p class="small text-body-secondary mb-1">' + esc(t('about.license')) + '</p>' +
+          '<a href="#" data-b="repo">' + esc(d.repo) + '</a><div class="small text-body-secondary mt-3" id="status"></div>' +
+          buttons([{ id: 'check', text: t('about.check') }, { id: 'close', text: t('btn.close'), primary: true }]);
+    } else if (kind === 'update') {
+      h = '<div class="ttl"><i class="fas fa-circle-arrow-up text-primary"></i>' + esc(t('update.title', d.version)) + '</div>' +
+          '<p class="text-body-secondary">' + esc(t('update.text', d.current, d.version)) + '</p>' +
+          '<div class="card"><div class="card-body notes">' + esc(d.notes || t('update.noNotes')) + '</div></div>' +
+          '<div class="progress mt-3 d-none" id="bar" style="height:6px"><div class="progress-bar" style="width:0%"></div></div>' +
+          '<div class="small text-body-secondary mt-2" id="status"></div>' +
+          buttons([{ id: 'skip', text: t('update.skip') }, { id: 'later', text: t('update.later') },
+                   { id: 'install', text: t(d.canSelf ? 'update.install' : 'update.open'), primary: true }]);
+    } else if (kind === 'input') {
+      h = '<div class="ttl">' + esc(d.title) + '</div>' + (d.fields || []).map(function (f, i) {
+        return '<label class="form-label small text-body-secondary mb-1' + (i ? ' mt-2' : '') + '">' + esc(f.label) + '</label>' +
+               '<input class="form-control" data-field="' + i + '" value="' + esc(f.value || '') + '" spellcheck="false">';
+      }).join('') + buttons([{ id: 'cancel', text: t('btn.cancel') }, { id: 'ok', text: d.ok || t('btn.save'), primary: true }]);
+    } else {
+      h = '<div class="ttl">' + (d.icon ? '<i class="fas ' + esc(d.icon) + ' text-primary"></i>' : '') + esc(d.title) + '</div>' +
+          '<p class="mb-0" style="white-space:pre-wrap">' + esc(d.text) + '</p>' +
+          (d.check ? '<div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="check"><label class="form-check-label" for="check">' + esc(d.check) + '</label></div>' : '') +
+          buttons((d.no ? [{ id: 'no', text: d.no }] : []).concat([{ id: 'yes', text: d.yes || t('btn.ok'), primary: true }]));
+    }
+    dlg.innerHTML = h;
+    const first = dlg.querySelector('[data-field]');
+    if (first) { first.focus(); first.select(); }
+    else { const p = dlg.querySelector('.btn-primary'); if (p) p.focus(); }
+    size();
+  });
+
+  acb.on('status', function (m) {
+    const s = document.getElementById('status');
+    if (s) s.textContent = m.text || '';
+    const bar = document.getElementById('bar');
+    if (bar && typeof m.progress === 'number') {
+      bar.classList.remove('d-none');
+      bar.firstChild.style.width = Math.round(m.progress * 100) + '%';
+    }
+    if (m.disable) dlg.querySelectorAll('[data-b="' + m.disable + '"]').forEach(function (b) { b.disabled = true; });
+    if (m.enable) dlg.querySelectorAll('[data-b="' + m.enable + '"]').forEach(function (b) { b.disabled = false; });
+    size();
+  });
+
+  dlg.addEventListener('click', function (e) {
+    const b = e.target.closest('[data-b]');
+    if (!b) return;
+    e.preventDefault();
+    result(b.dataset.b);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') result(kind === 'confirm' || kind === '' ? 'no' : 'cancel');
+    if (e.key === 'Enter' && kind === 'input') result('ok');
+  });
+  dlg.addEventListener('mousedown', function (e) {
+    if (e.target.closest('.ttl')) send('drag');
+  });
+})();
+</script>
+</body>
+</html>

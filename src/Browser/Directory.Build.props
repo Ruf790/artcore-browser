@@ -1,0 +1,6 @@
+<Project>
+  <!-- The Chromium version: CefSharp follows CEF, which follows Chrome. Updated with every release of the browser. -->
+  <PropertyGroup>
+    <CefSharpVersion>*</CefSharpVersion>
+  </PropertyGroup>
+</Project>

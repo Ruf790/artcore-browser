@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title>ArtCore Browser</title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  body { user-select: none; }
+  .titlebar { position: relative; }
+  .titlebar .drag { flex: 1; align-self: stretch; min-width: 40px; }
+  .htabs { flex: 0 1 auto; overflow: hidden; }
+  .htab { flex: 0 1 auto; min-width: 56px; cursor: default; }
+  .htab.pinned { width: 44px !important; min-width: 44px; padding: 0; justify-content: center; }
+  .htab.pinned .t, .htab.pinned .x, .htab.pinned .snd { display: none; }
+  .htab .fav-img, .vtab .fav-img, .wintitle .fav-img { border-radius: 3px; }
+  .x:hover { background: var(--ac-hover); }
+  .snd { font-size: 11px; color: var(--ac-muted); cursor: pointer; }
+  .spin { width: 16px; height: 16px; border-width: 2px; color: var(--bs-primary); flex: none; }
+  .vpane { overflow-y: auto; overflow-x: hidden; position: relative; }
+  .vpane.collapsed { width: 54px !important; }
+  .vpane.collapsed .t, .vpane.collapsed .x, .vpane.collapsed .snd, .vpane.collapsed .lbl { display: none; }
+  .vpane.collapsed .vtab { justify-content: center; padding: 0; }
+  .vpane.collapsed .pinned { flex-direction: column; align-items: center; }
+  .vpane.collapsed .pinned .p { width: 36px; }
+  .vtab { cursor: default; flex: none; }
+  .vtab:hover .x { opacity: .7; }
+  .vtab.dragging, .htab.dragging { opacity: .6; }
+  .splitter { width: 5px; margin-left: -3px; cursor: col-resize; flex: none; z-index: 2; }
+  .addr input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--bs-body-color); min-width: 0; font-size: 14px; }
+  .addr input::placeholder { color: var(--ac-muted); }
+  .addr .site-btn { width: 26px; height: 26px; border: 0; background: transparent; border-radius: 50%; color: var(--ac-muted); display: grid; place-items: center; }
+  .addr .site-btn:hover { background: var(--ac-hover); }
+  .addr .site-btn.insecure { color: var(--bs-danger); }
+  .shield { cursor: pointer; }
+  .shield.off { background: var(--ac-hover) !important; color: var(--ac-muted) !important; }
+  .tb-btn:disabled { opacity: .35; }
+  .zoom-pill { font-size: 11px; cursor: pointer; }
+  .favbar a { white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  .favbar .items { display: flex; gap: 2px; overflow: hidden; flex: 1; min-width: 0; }
+  .favbar .empty { color: var(--ac-muted); padding-left: 6px; }
+  .strip { background: var(--ac-bar); border-bottom: 1px solid var(--ac-line); display: flex; align-items: center; gap: 8px; padding: 6px 12px; flex: none; }
+  .strip .form-control { max-width: 320px; }
+  .page { background: transparent; }
+  .page-ph { position: absolute; inset: 0; background: var(--ac-page); }
+  .win.fullscreen .titlebar, .win.fullscreen .toolbar, .win.fullscreen .favbar, .win.fullscreen .vpane, .win.fullscreen .splitter,
+  .win.fullscreen .strip { display: none !important; }
+  .private .toolbar { border-bottom-color: #7c4dff; }
+</style>
+</head>
+<body data-page="shell">
+<div class="win" id="win">
+  <div class="titlebar" id="titlebar">
+    <button class="tb-btn mb-1" id="tabActions" data-tt="tabs.actions"><i class="fas fa-table-columns"></i></button>
+    <div class="htabs" id="htabs"></div>
+    <button class="tb-btn mb-1" id="hNew" data-tt="tab.newShortcut"><i class="fas fa-plus"></i></button>
+    <div class="wintitle d-none" id="wintitle"><span id="wtIcon"></span><span id="wtText"></span></div>
+    <div class="drag" id="drag"></div>
+    <span class="badge badge-private rounded-pill d-none" id="privBadge"><i class="fas fa-user-secret me-1"></i><span data-t="private.badge"></span></span>
+    <div class="caps">
+      <button id="bMin"><i class="fas fa-minus"></i></button>
+      <button id="bMax"><i class="far fa-square" id="maxIcon"></i></button>
+      <button id="bClose" class="x"><i class="fas fa-xmark"></i></button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tb-btn" id="bBack" data-tt="nav.back" disabled><i class="fas fa-arrow-left"></i></button>
+    <button class="tb-btn" id="bFwd" data-tt="nav.forward" disabled><i class="fas fa-arrow-right"></i></button>
+    <button class="tb-btn" id="bReload" data-tt="nav.refresh"><i class="fas fa-rotate-right" id="reloadIcon"></i></button>
+    <button class="tb-btn d-none" id="bHome" data-tt="nav.home"><i class="fas fa-house"></i></button>
+    <div class="addr" id="addr">
+      <button class="site-btn" id="bSite" data-tt="site.info"><i class="fas fa-magnifying-glass" id="siteIcon"></i></button>
+      <input id="addrInput" spellcheck="false" autocomplete="off">
+      <span class="badge rounded-pill text-bg-secondary zoom-pill d-none" id="zoomPill"></span>
+      <span class="badge rounded-pill text-bg-primary shield d-none" id="shield" data-tt="shield.tip"><i class="fas fa-shield-halved me-1"></i><span id="shieldCount">0</span></span>
+      <button class="tb-btn d-none" id="bStar" style="width:30px;height:28px" data-tt="fav.addTip"><i class="far fa-star" id="starIcon"></i></button>
+    </div>
+    <button class="tb-btn" id="bFav" data-tt="fav.tip"><i class="far fa-bookmark"></i></button>
+    <button class="tb-btn" id="bHist" data-tt="hist.tip"><i class="fas fa-clock-rotate-left"></i></button>
+    <button class="tb-btn position-relative" id="bDl" data-tt="dl.tip"><i class="fas fa-download"></i><span class="dl-dot d-none" id="dlDot"></span></button>
+    <button class="tb-btn" id="bMenu" data-tt="menu.tip"><i class="fas fa-ellipsis"></i></button>
+  </div>
+
+  <div class="favbar d-none" id="favbar"><div class="items" id="favItems"></div><a href="#" id="otherFav" class="d-none"><i class="fas fa-folder text-warning"></i><span data-t="fav.other"></span></a></div>
+
+  <div class="strip d-none" id="infobar">
+    <i class="fas fa-key text-primary" id="infoIcon"></i><span id="infoText" class="flex-grow-1"></span>
+    <button class="btn btn-sm btn-primary" id="infoYes"></button>
+    <button class="btn btn-sm btn-outline-secondary" id="infoNo"></button>
+    <button class="tb-btn" id="infoClose"><i class="fas fa-xmark"></i></button>
+  </div>
+
+  <div class="strip d-none" id="findbar">
+    <i class="fas fa-magnifying-glass text-body-secondary"></i>
+    <input class="form-control form-control-sm" id="findInput" data-tp="find.placeholder" spellcheck="false">
+    <span class="small text-body-secondary" id="findCount"></span>
+    <button class="tb-btn" id="findPrev" data-tt="find.prev"><i class="fas fa-chevron-up"></i></button>
+    <button class="tb-btn" id="findNext" data-tt="find.next"><i class="fas fa-chevron-down"></i></button>
+    <span class="flex-grow-1"></span>
+    <button class="tb-btn" id="findClose" data-tt="btn.close"><i class="fas fa-xmark"></i></button>
+  </div>
+
+  <div class="main">
+    <div class="vpane d-none" id="vpane">
+      <div class="d-flex gap-1 mb-1" id="vtop">
+        <button class="tb-btn flex-grow-1 justify-content-start px-2" id="vNew" style="display:flex;align-items:center;gap:12px" data-tt="tab.newShortcut">
+          <i class="fas fa-plus"></i><span class="lbl" data-t="tab.new"></span></button>
+        <button class="tb-btn" id="vCollapse"><i class="fas fa-angles-left fa-sm" id="collapseIcon"></i></button>
+      </div>
+      <div class="pinned d-none" id="vpinned"></div>
+      <div id="vtabs" class="d-flex flex-column gap-1"></div>
+    </div>
+    <div class="splitter d-none" id="splitter"></div>
+    <div class="page" id="page"><div class="page-ph"></div></div>
+  </div>
+</div>
+<script src="bridge.js"></script>
+<script src="shell.js"></script>
+</body>
+</html>

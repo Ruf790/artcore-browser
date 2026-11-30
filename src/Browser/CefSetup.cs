@@ -1,0 +1,80 @@
+using System;
+using System.IO;
+using System.Net;
+using ArtCore.Browser.Core;
+using CefSharp;
+
+namespace ArtCore.Browser
+{
+    /// <summary>Starts Chromium: the profile folder, the language, the artcore:// scheme of the browser's own pages.</summary>
+    public static class CefSetup
+    {
+        public static bool Initialize()
+        {
+            Directory.CreateDirectory(AppPaths.ProfileDir);
+            var s = new CefSharp.Wpf.CefSettings
+            {
+                RootCachePath = AppPaths.ProfileDir,
+                CachePath = Path.Combine(AppPaths.ProfileDir, "Default"),
+                Locale = Loc.Lang == "en" ? "en-US" : "ru",
+                AcceptLanguageList = Loc.Lang == "en" ? "en-US,en,ru" : "ru-RU,ru,en-US,en",
+                PersistSessionCookies = true,
+                LogSeverity = LogSeverity.Error,
+                LogFile = Path.Combine(AppPaths.DataDir, "chromium.log"),
+            };
+            s.RegisterScheme(new CefCustomScheme
+            {
+                SchemeName = AppInfo.Scheme,
+                SchemeHandlerFactory = new ArtCoreSchemeFactory(),
+                IsStandard = true,
+                IsSecure = true,
+                IsCorsEnabled = true,
+                IsFetchEnabled = true,
+            });
+            // smooth video in the windowed pages, no Google services, no "Chrome is being controlled" bars
+            s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
+            s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
+            CefSharpSettings.ShutdownOnExit = false;
+            return Cef.Initialize(s, performDependencyCheck: true, browserProcessHandler: null);
+        }
+
+        public static string EngineVersion
+        {
+            get
+            {
+                try { return "Chromium " + Cef.ChromiumVersion + " · CEF " + Cef.CefVersion; }
+                catch (Exception) { return ""; }
+            }
+        }
+    }
+
+    /// <summary>artcore://newtab/ and artcore://settings/… → ui\newtab.html, ui\settings.html; artcore://ui/x → ui\x.
+    /// The assets (Bootstrap, Font Awesome, logo) are found the same way from every page.</summary>
+    public sealed class ArtCoreSchemeFactory : ISchemeHandlerFactory
+    {
+        static readonly string[] SettingsSections =
+            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about" };
+
+        public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
+        {
+            if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var u))
+                return ResourceHandler.ForErrorMessage("Bad address", HttpStatusCode.BadRequest);
+            var host = u.Host.ToLowerInvariant();
+            var path = Uri.UnescapeDataString(u.AbsolutePath).Trim('/');
+            string file;
+            if (host == "newtab" && path.Length == 0) file = "newtab.html";
+            else if (host == "settings" && Array.IndexOf(SettingsSections, path.ToLowerInvariant()) >= 0) file = "settings.html";
+            else if (host == "error" && path.Length == 0) file = "error.html";
+            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error") file = path;
+            else return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
+
+            var root = Path.GetFullPath(AppPaths.UiDir);
+            var full = Path.GetFullPath(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)));
+            if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+                return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
+            var mime = Cef.GetMimeType(Path.GetExtension(full).TrimStart('.'));
+            if (string.IsNullOrEmpty(mime)) mime = "application/octet-stream";
+            return ResourceHandler.FromFilePath(full, mime, autoDisposeStream: true);
+        }
+    }
+}

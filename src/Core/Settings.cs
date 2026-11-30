@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+
+namespace ArtCore.Browser.Core
+{
+    public class FilterListInfo
+    {
+        public string Name { get; set; } = "";
+        public string Url { get; set; } = "";
+        public bool Enabled { get; set; } = true;
+        public DateTime Updated { get; set; }
+        public int Rules { get; set; }
+    }
+
+    public class Tile
+    {
+        public string Title { get; set; } = "";
+        public string Url { get; set; } = "";
+        public string Icon { get; set; } = "";
+    }
+
+    /// <summary>Everything the user can change, stored in settings.json.</summary>
+    public class Settings
+    {
+        // appearance
+        public string Language { get; set; } = "ru";
+        public string Theme { get; set; } = "system";            // system | light | dark
+        public bool VerticalTabs { get; set; } = true;
+        public bool VerticalTabsCollapsed { get; set; }
+        public double VerticalTabsWidth { get; set; } = 260;
+        public string FavoritesBar { get; set; } = "newtab";     // always | newtab | never
+        public bool ShowHomeButton { get; set; }
+        public string HomePage { get; set; } = "";               // empty: the new tab page
+        public bool ShowFavoritesButton { get; set; } = true;
+        public bool ShowHistoryButton { get; set; }
+        public bool ShowDownloadsButton { get; set; } = true;
+
+        // start
+        public string Startup { get; set; } = "restore";         // newtab | restore | pages
+        public List<string> StartupPages { get; set; } = new List<string>();
+
+        // search
+        public string SearchEngine { get; set; } = "google";
+        public string CustomSearchUrl { get; set; } = "";
+        public bool SearchSuggestions { get; set; } = true;
+
+        // new tab page
+        public List<Tile> PinnedTiles { get; set; } = new List<Tile>();
+        public List<string> HiddenTiles { get; set; } = new List<string>();
+        public bool NewTabShowTiles { get; set; } = true;
+
+        // privacy
+        public bool AdBlock { get; set; } = true;
+        public List<FilterListInfo> FilterLists { get; set; } = FilterLists_Default();
+        public List<string> AdBlockAllowSites { get; set; } = new List<string>();
+        public bool DoNotTrack { get; set; } = true;               // DNT and Sec-GPC headers
+        public bool BlockThirdPartyCookies { get; set; }
+        public bool SavePasswords { get; set; } = true;
+        public bool Autofill { get; set; } = true;                 // fill saved logins on the sign-in forms
+        public bool ClearOnExit { get; set; }
+
+        // downloads
+        public string DownloadFolder { get; set; } = "";         // empty: the Windows Downloads folder
+        public bool AskWhereToSave { get; set; }
+        public bool OpenDownloadsPanel { get; set; } = true;
+
+        // ArtCore apps
+        public bool TorrentsToClient { get; set; } = true;
+        public bool MagnetsToClient { get; set; } = true;
+        public string ClientPath { get; set; } = "";             // empty: found by the installer's record
+
+        // updates
+        public bool CheckUpdates { get; set; } = true;
+        public DateTime LastUpdateCheck { get; set; }
+        public string SkippedVersion { get; set; } = "";
+
+        // window
+        public double WinLeft { get; set; } = double.NaN;
+        public double WinTop { get; set; } = double.NaN;
+        public double WinWidth { get; set; } = 1280;
+        public double WinHeight { get; set; } = 820;
+        public bool WinMaximized { get; set; }
+        public bool ConfirmCloseTabs { get; set; } = true;
+
+        public static List<FilterListInfo> FilterLists_Default() => new List<FilterListInfo>
+        {
+            new FilterListInfo { Name = "EasyList", Url = "https://easylist.to/easylist/easylist.txt" },
+            new FilterListInfo { Name = "AdGuard Russian", Url = "https://filters.adtidy.org/extension/ublock/filters/1.txt" },
+            new FilterListInfo { Name = "EasyPrivacy", Url = "https://easylist.to/easylist/easyprivacy.txt", Enabled = false },
+        };
+
+        public static string FilePath => AppPaths.DataFile("settings.json");
+
+        public static Settings Load()
+        {
+            var s = JsonFile.Load<Settings>(FilePath);
+            s.Normalize();
+            return s;
+        }
+
+        public void Save() => JsonFile.Save(FilePath, this);
+
+        /// <summary>Values from an older or hand-edited file brought back into range.</summary>
+        public void Normalize()
+        {
+            if (Language != "ru" && Language != "en") Language = "ru";
+            if (Theme != "light" && Theme != "dark") Theme = "system";
+            if (FavoritesBar != "always" && FavoritesBar != "never") FavoritesBar = "newtab";
+            if (Startup != "newtab" && Startup != "pages") Startup = "restore";
+            if (SearchEngines.Find(SearchEngine) == null && SearchEngine != "custom") SearchEngine = "google";
+            if (double.IsNaN(VerticalTabsWidth) || VerticalTabsWidth < 180 || VerticalTabsWidth > 520) VerticalTabsWidth = 260;
+            if (double.IsNaN(WinWidth) || WinWidth < 500) WinWidth = 1280;
+            if (double.IsNaN(WinHeight) || WinHeight < 400) WinHeight = 820;
+            if (FilterLists == null || FilterLists.Count == 0) FilterLists = FilterLists_Default();
+            if (StartupPages == null) StartupPages = new List<string>();
+            if (PinnedTiles == null) PinnedTiles = new List<Tile>();
+            if (HiddenTiles == null) HiddenTiles = new List<string>();
+            if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
+        }
+
+        public SearchEngine Engine()
+        {
+            if (SearchEngine == "custom" && SearchEngines.IsValidTemplate(CustomSearchUrl))
+                return SearchEngines.Custom(CustomSearchUrl);
+            return SearchEngines.Find(SearchEngine) ?? SearchEngines.All[0];
+        }
+
+        public bool IsAdBlockAllowed(string host)
+        {
+            host = (host ?? "").ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host.Substring(4);
+            foreach (var s in AdBlockAllowSites)
+            {
+                var a = s.ToLowerInvariant();
+                if (host == a || host.EndsWith("." + a)) return true;
+            }
+            return false;
+        }
+
+        public void SetAdBlockAllowed(string host, bool allowed)
+        {
+            host = (host ?? "").ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host.Substring(4);
+            if (host.Length == 0) return;
+            AdBlockAllowSites.RemoveAll(s => string.Equals(s, host, StringComparison.OrdinalIgnoreCase));
+            if (allowed) AdBlockAllowSites.Add(host);
+        }
+    }
+}
