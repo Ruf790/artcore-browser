@@ -21,8 +21,32 @@ namespace ArtCore.Browser
         [STAThread]
         public static int Main(string[] args)
         {
-            var app = new App();
-            return app.Start(args);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
+            try
+            {
+                var app = new App();
+                return app.Start(args);
+            }
+            catch (Exception ex)
+            {
+                Crash(ex);
+                return 2;
+            }
+        }
+
+        /// <summary>A crash before the window exists: the reason goes to %TEMP%\artcore_browser_crash.txt.</summary>
+        public static void Crash(Exception? ex)
+        {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_crash.txt"), DateTime.Now + " " + ex + Environment.NewLine); }
+            catch (Exception) { }
+        }
+
+        /// <summary>Steps of the start (self-test only), to see where a start stops.</summary>
+        public static void Trace(string step)
+        {
+            if (!App.SelfTestMode) return;
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_start.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + step + Environment.NewLine); }
+            catch (Exception) { }
         }
     }
 
@@ -75,10 +99,16 @@ namespace ArtCore.Browser
                 _appMutex = new Mutex(false, "ArtCoreBrowserMutex");    // setup.iss closes the browser before updating
             }
 
+            Program.Trace("start");
             Settings = Settings.Load();
             Loc.SetLanguage(Settings.Language);
             ClearProfileIfAsked();
-            if (!CefSetup.Initialize())
+            Program.Trace("settings loaded, starting Chromium " + Cef.ChromiumVersion);
+            bool cefOk;
+            try { cefOk = CefSetup.Initialize(); }
+            catch (Exception ex) { Program.Crash(ex); Program.Trace("Chromium failed: " + ex.Message); throw; }
+            Program.Trace("Chromium started: " + cefOk);
+            if (!cefOk)
             {
                 MessageBox.Show(Loc.T("cef.failed"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
@@ -103,8 +133,10 @@ namespace ArtCore.Browser
             _sessionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _sessionTimer.Tick += (s, a) => { _sessionTimer!.Stop(); SaveSession(null); };
 
+            Program.Trace("stores loaded");
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                Program.Trace("dispatcher running");
                 if (SelfTestMode) { SelfTest.Run(shots); return; }
                 StartWindows(args);
                 _ = UpdateFiltersLater();
@@ -119,6 +151,7 @@ namespace ArtCore.Browser
 
         void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
+            Program.Crash(e.Exception);
             try { File.AppendAllText(AppPaths.DataFile("errors.log"), DateTime.Now + " " + e.Exception + Environment.NewLine + Environment.NewLine); }
             catch (Exception) { }
             e.Handled = true;

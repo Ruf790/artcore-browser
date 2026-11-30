@@ -85,9 +85,12 @@ jobs:
       - name: Self-test the built exe (Chromium, frame, new tab, ad blocking, download, tabs, settings, panels, InPrivate) + screenshots
         shell: pwsh
         run: |
-          Remove-Item "$env:TEMP\artcore_browser_selftest.txt" -ErrorAction SilentlyContinue
+          Remove-Item "$env:TEMP\artcore_browser_*.txt" -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath "dist\ArtCoreBrowser\ArtCoreBrowser.exe" -ArgumentList "--screenshot", "$pwd\shots" -Wait -PassThru
-          Get-Content "$env:TEMP\artcore_browser_selftest.txt"
+          Write-Host "exit code: $($p.ExitCode)"
+          Get-Content "$env:TEMP\artcore_browser_start.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\artcore_browser_crash.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\artcore_browser_selftest.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { Write-Error "self-test failed (exit $($p.ExitCode))"; exit 1 }
 
       - name: Logs of the self-test run
@@ -95,6 +98,7 @@ jobs:
         shell: pwsh
         run: |
           Get-Content "$env:TEMP\artcore_browser_selftest_data\errors.log" -ErrorAction SilentlyContinue
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-15)} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
           Get-Content "$env:TEMP\artcore_browser_selftest_data\chromium.log" -Tail 60 -ErrorAction SilentlyContinue
 
       - name: Screenshots to the "screenshots" branch
