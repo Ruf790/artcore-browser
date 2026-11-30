@@ -62,23 +62,44 @@ namespace ArtCore.Browser
                     foreach (var s in sites)
                     {
                         var url = "https://" + s.Host + "/";
-                        Set(c, url, ContentSettingTypes.Javascript, s.JavaScript);
-                        Set(c, url, ContentSettingTypes.Images, s.Images);
-                        Set(c, url, ContentSettingTypes.Popups, s.Popups);
-                        Set(c, url.Replace("https:", "http:"), ContentSettingTypes.Javascript, s.JavaScript);
-                        Set(c, url.Replace("https:", "http:"), ContentSettingTypes.Images, s.Images);
+                        Set(c, url, "Javascript", s.JavaScript);
+                        Set(c, url, "Images", s.Images);
+                        Set(c, url, "Popups", s.Popups);
+                        Set(c, url.Replace("https:", "http:"), "Javascript", s.JavaScript);
+                        Set(c, url.Replace("https:", "http:"), "Images", s.Images);
                     }
             });
         }
 
-        static void Set(IRequestContext c, string url, ContentSettingTypes type, string value)
+        static System.Reflection.MethodInfo? _setContent;
+        static bool _lookedUp;
+
+        /// <summary>IRequestContext.SetContentSetting by reflection: the enum names moved between CefSharp versions.</summary>
+        static void Set(IRequestContext c, string url, string type, string value)
         {
             try
             {
-                var v = value == "allow" ? ContentSettingValues.Allow : value == "block" ? ContentSettingValues.Block : ContentSettingValues.Default;
-                c.SetContentSetting(url, url, type, v);
+                if (!_lookedUp)
+                {
+                    _lookedUp = true;
+                    _setContent = typeof(IRequestContext).GetMethod("SetContentSetting");
+                    if (_setContent == null) Program.Trace("content settings: not in this CefSharp");
+                }
+                if (_setContent == null) return;
+                var ps = _setContent.GetParameters();
+                if (ps.Length != 4) return;
+                object Enum(Type t, params string[] names)
+                {
+                    foreach (var n in names)
+                        foreach (var f in System.Enum.GetNames(t))
+                            if (string.Equals(f, n, StringComparison.OrdinalIgnoreCase)) return System.Enum.Parse(t, f);
+                    throw new ArgumentException(t.Name + " has no " + names[0]);
+                }
+                var tv = Enum(ps[2].ParameterType, type == "Javascript" ? new[] { "Javascript", "JavaScript" } : new[] { type });
+                var vv = Enum(ps[3].ParameterType, value == "allow" ? "Allow" : value == "block" ? "Block" : "Default");
+                _setContent.Invoke(c, new object[] { url, url, tv, vv });
             }
-            catch (Exception ex) { Program.Trace("content setting " + type + ": " + ex.Message); }
+            catch (Exception ex) { Program.Trace("content setting " + type + ": " + (ex.InnerException ?? ex).Message); }
         }
 
         /// <summary>DNS over HTTPS, the proxy and spelling (Chromium's own preferences, set while running). Returns what didn't work.</summary>

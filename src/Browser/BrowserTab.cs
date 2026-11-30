@@ -120,7 +120,6 @@ namespace ArtCore.Browser
                 FindHandler = new PageFindHandler(this),
                 MenuHandler = new PageMenuHandler(this),
                 PermissionHandler = new PagePermissionHandler(this),
-                FocusHandler = new PageFocusHandler(this),
                 DownloadHandler = App.Downloads,
             };
             b.BrowserSettings.BackgroundColor = Theme.IsDark || Window.IsPrivate ? Cef.ColorSetARGB(255, 31, 31, 37) : Cef.ColorSetARGB(255, 255, 255, 255);
@@ -305,6 +304,7 @@ namespace ArtCore.Browser
             {
                 if (WebEnv.DarkFor(UrlInput.HostOf(url))) e.Frame.ExecuteJavaScriptAsync(WebEnv.DarkScript(true));
                 if (App.Settings.MouseGestures) e.Frame.ExecuteJavaScriptAsync(WebEnv.GestureScript);
+                e.Frame.ExecuteJavaScriptAsync(WebEnv.FocusScript);
             }
         }
 
@@ -391,6 +391,7 @@ namespace ArtCore.Browser
                         // what any web page may tell us: sound playing, a sign-in to save
                         if (type == "acb-audio") { Audible = WebUi.Bool(m, "on"); Window.OnTabChanged(this); return; }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
+                        if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
                         if (type == "acb-gesture" && main) { Window.RunGesture(this, WebUi.Str(m, "g")); return; }
                         if (type == "acb-page" && main)
                         {

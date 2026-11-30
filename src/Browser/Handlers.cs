@@ -320,19 +320,6 @@ namespace ArtCore.Browser
     }
 
     /// <summary>The right-click menu of a page: Chromium's own items plus links / images in new tabs, search for the selection.</summary>
-    /// <summary>Which page has the keyboard (split screen: the side clicked becomes the active tab).</summary>
-    sealed class PageFocusHandler : CefSharp.WinForms.Handler.DefaultFocusHandler
-    {
-        readonly BrowserTab _t;
-        public PageFocusHandler(BrowserTab t) { _t = t; }
-
-        protected override void OnGotFocus(IWebBrowser chromiumWebBrowser, IBrowser browser)
-        {
-            base.OnGotFocus(chromiumWebBrowser, browser);
-            _t.Ui(() => _t.Window.OnPageFocused(_t));
-        }
-    }
-
     /// <summary>The page's right-click menu is the browser's own (like Edge's): Chromium only tells what was clicked.</summary>
     sealed class PageMenuHandler : IContextMenuHandler
     {

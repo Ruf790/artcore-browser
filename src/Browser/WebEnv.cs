@@ -84,6 +84,11 @@ namespace ArtCore.Browser
             "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();})(" + (on ? "true" : "false") + ");";
 
         /// <summary>Mouse gestures: the right button held and moved; the strokes (L R U D) go to the browser, the menu doesn't open then.</summary>
+        /// <summary>Split screen: the half clicked becomes the active tab.</summary>
+        public const string FocusScript =
+            "(function(){if(window.__acbFocus)return;window.__acbFocus=1;" +
+            "window.addEventListener('mousedown',function(){try{CefSharp.PostMessage(JSON.stringify({type:'acb-focus'}));}catch(e){}},true);})();";
+
         public const string GestureScript =
             "(function(){if(window.__acbGest)return;window.__acbGest=1;var on=false,x=0,y=0,g='',used=false;" +
             "addEventListener('mousedown',function(e){if(e.button===2){on=true;x=e.clientX;y=e.clientY;g='';used=false;}},true);" +
