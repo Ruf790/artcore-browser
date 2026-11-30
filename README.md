@@ -30,6 +30,12 @@
 - **Спящие вкладки** освобождают память, **наборы вкладок** сохраняют окно целиком, **поиск среди вкладок**, закрытие повторяющихся вкладок.
 - **Просмотр кода страницы** во вкладке — с номерами строк и подсветкой.
 - **Синхронизация** избранного и паролей между компьютерами через общую папку (Dropbox, OneDrive, флешка), файлы зашифрованы фразой-паролем (AES-256).
+- **Своё меню страницы** (правая кнопка, как в Edge): сохранить как HTML / MHTML / PDF, печать и предпросмотр, QR-код, чтение вслух, перевод, снимок, «Другие инструменты», проверка правописания, надёжный пароль, заполнение адреса.
+- **Разрешения сайтов** — камера, микрофон, местоположение, уведомления, всплывающие окна, JavaScript, картинки, звук; запоминаемый масштаб и тёмная тема для каждого сайта.
+- **Только HTTPS**, **DNS через HTTPS**, **прокси**; генератор паролей и проверка слабых и повторяющихся паролей; адреса для автозаполнения форм.
+- **Разделённый экран** (Ctrl+Shift+2), **боковая панель** с заметками, Telegram, ChatGPT и любыми сайтами (Ctrl+Shift+E), **список для чтения** с коллекциями, **чтение вслух** голосами Windows.
+- **Палитра команд** (Ctrl+Q), **жесты мышью**, свои сочетания клавиш, ключевые слова поиска («w запрос»), тёмная тема для любого сайта, скрытие окон про cookie.
+- **Страница журнала** с поиском, **диспетчер задач** (Shift+Esc), **несколько профилей** со своими cookie, избранным и паролями; загруженное видео и музыка — в ArtCore Player, Music и Convert прямо из панели загрузок.
 - **InPrivate**, «не отслеживать» (DNT / GPC), блокировка сторонних cookie, удаление данных, очистка при закрытии.
 - **Светлая и тёмная темы**, русский и английский интерфейс, браузер по умолчанию, автообновление, переносная версия.
 
@@ -53,7 +59,11 @@ An independent Windows browser with **its own Chromium** (CEF / CefSharp) — no
 (no ads, chosen quality), audio to ArtCore Music and videos to ArtCore Convert (via yt-dlp), tab groups with names and colors,
 reading view, page translation, screenshots, picture in picture, sync of favorites and passwords through a shared folder
 (AES-256 with your passphrase), import from every profile of Edge, Chrome, Firefox, Opera, Brave, Vivaldi and Yandex (favorites,
-history; passwords from CSV), sleeping tabs, tab sets, tab search, page source view, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
+history; passwords from CSV), sleeping tabs, tab sets, tab search, page source view, its own Edge-like page menu (save as HTML / MHTML / PDF, print preview, QR code,
+read aloud with Windows voices), site permissions and per-site zoom / dark mode, HTTPS-only, DNS over HTTPS, proxy, password generator
+and weak / reused check, address autofill, split screen, side panel (notes, Telegram, ChatGPT, any site), reading list with collections,
+command palette (Ctrl+Q), mouse gestures, custom shortcuts, search keywords, cookie-window hiding, history page, task manager,
+multiple profiles, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
 
 Limits of the bundled Chromium: no H.264 / AAC codecs, no Widevine DRM, no Chrome Web Store extensions.
 

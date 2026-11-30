@@ -110,10 +110,31 @@ namespace ArtCore.Browser
             {
                 var errors = new List<string>();
                 var ctx = Cef.GetGlobalRequestContext();
+                // DNS over HTTPS lives in Chromium's local state, which the global preference manager holds (newer CefSharp)
+                object? global = null;
+                try { global = typeof(Cef).GetMethod("GetGlobalPreferenceManager", Type.EmptyTypes)?.Invoke(null, null); } catch (Exception) { }
+                bool GlobalPref(string name, object? value)
+                {
+                    if (global == null) return false;
+                    try
+                    {
+                        var t = global.GetType();
+                        var can = t.GetMethod("CanSetPreference", new[] { typeof(string) });
+                        if (can != null && !(bool)can.Invoke(global, new object[] { name })) return false;
+                        var set = t.GetMethods().FirstOrDefault(x => x.Name == "SetPreference" && x.GetParameters().Length == 3);
+                        if (set == null) return false;
+                        var args = new object?[] { name, value, null };
+                        var ok = (bool)set.Invoke(global, args);
+                        if (!ok && args[2] is string e && e.Length > 0) errors.Add(name + ": " + e);
+                        return true;
+                    }
+                    catch (Exception ex) { errors.Add(name + ": " + (ex.InnerException ?? ex).Message); return true; }
+                }
                 void Pref(string name, object? value)
                 {
                     try
                     {
+                        if (name.StartsWith("dns_over_https.") && GlobalPref(name, value)) return;
                         if (!ctx.CanSetPreference(name)) { errors.Add(name); return; }
                         if (!ctx.SetPreference(name, value, out var err) && !string.IsNullOrEmpty(err)) errors.Add(name + ": " + err);
                     }

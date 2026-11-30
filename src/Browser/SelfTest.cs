@@ -326,6 +326,16 @@ namespace ArtCore.Browser
             Check("site permission saved", App.Sites.Get("www.example.org", "Camera") == "block");
             App.Sites.Reset("example.org");
 
+            // DNS over HTTPS / proxy preferences (logged: what this Chromium accepts)
+            s.DnsOverHttps = "automatic";
+            var netDone = new TaskCompletionSource<string>();
+            SitePolicy.ApplyNetwork(r => netDone.TrySetResult(r));
+            var netRes = await Task.WhenAny(netDone.Task, Task.Delay(5000)) == netDone.Task ? netDone.Task.Result : "timeout";
+            Program.Trace("network preferences: " + (netRes.Length == 0 ? "all applied" : netRes));
+            Check("network preferences applied", netRes.Length == 0, netRes);
+            s.DnsOverHttps = "";
+            SitePolicy.ApplyNetwork();
+
             // read aloud (voices of the machine; a server may have no sound device)
             Program.Trace("voices: " + string.Join(", ", ReadAloud.Voices().Select(v => v.name)));
             ReadAloud.Start(w, tab, "test");

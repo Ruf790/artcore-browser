@@ -310,7 +310,14 @@
     function b(cmd, icon, tip) { return '<button class="tb-btn" data-c="dl" data-cmd="' + cmd + '" data-id="' + d.id + '" title="' + esc(t(tip)) + '"><i class="' + icon + '"></i></button>'; }
     if (st === 'InProgress') acts = b('pause', 'fas fa-pause', 'dl.pause') + b('cancel', 'fas fa-xmark', 'dl.cancel');
     else if (st === 'Paused') acts = b('resume', 'fas fa-play', 'dl.resume') + b('cancel', 'fas fa-xmark', 'dl.cancel');
-    else if (st === 'Completed') acts = b('show', 'far fa-folder', 'dl.showInFolder') + b('remove', 'fas fa-xmark', 'dl.removeFromList');
+    else if (st === 'Completed') {
+      const ext = (d.name.split('.').pop() || '').toLowerCase();
+      const video = /^(mp4|mkv|avi|mov|webm|m4v|ts|wmv|flv|mpg|mpeg)$/.test(ext), audio = /^(mp3|flac|wav|ogg|m4a|aac|opus|wma|ape)$/.test(ext);
+      if (video) acts += b('player', 'fas fa-circle-play', 'dl.toPlayer');
+      if (audio) acts += b('music', 'fas fa-music', 'dl.toMusic');
+      if (video || audio) acts += b('convert', 'fas fa-arrows-rotate', 'dl.toConvert');
+      acts += b('show', 'far fa-folder', 'dl.showInFolder') + b('remove', 'fas fa-xmark', 'dl.removeFromList');
+    }
     else acts = b('retry', 'fas fa-rotate-right', 'dl.retry') + b('remove', 'fas fa-xmark', 'dl.removeFromList');
     const statusCls = st === 'Failed' ? 'text-danger' : d.sent ? 'text-success' : 'muted';
     const statusIcon = st === 'Failed' ? '<i class="fas fa-triangle-exclamation me-1"></i>' : d.sent ? '<i class="fas fa-check me-1"></i>' : '';

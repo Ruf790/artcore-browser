@@ -281,6 +281,12 @@ namespace ArtCore.Browser.Core
             Add("tm.go", "Перейти", "Go to");
             Add("tm.close", "Закрыть", "Close");
 
+            // downloads to the ArtCore apps
+            Add("dl.toPlayer", "Открыть в ArtCore Player", "Open in ArtCore Player");
+            Add("dl.toMusic", "Открыть в ArtCore Music", "Open in ArtCore Music");
+            Add("dl.missing", "Файла больше нет на месте", "The file isn't there anymore");
+            Add("dl.toConvert", "Открыть в ArtCore Convert", "Open in ArtCore Convert");
+
             // profiles
             Add("prof.title", "Профили", "Profiles");
             Add("prof.main", "Основной", "Main");
