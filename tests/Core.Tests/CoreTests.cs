@@ -267,7 +267,7 @@ namespace ArtCore.Browser.Tests
                 foreach (Match m in Regex.Matches(text, @"(?:Loc\.T|\bT)\(""([a-zA-Z0-9_.]+)""|\{l:T ([a-zA-Z0-9_.]+)\}"))
                 {
                     var key = m.Groups[1].Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : m.Groups[2].Value;
-                    if (key != "key" && !Loc.Has(key)) missing.Add(Path.GetFileName(f) + ": " + key);
+                    if (key != "key" && !Known(key)) missing.Add(Path.GetFileName(f) + ": " + key);
                 }
             }
             // and in the HTML interface: data-t / data-tp / data-tt attributes, t('key') calls
@@ -278,10 +278,17 @@ namespace ArtCore.Browser.Tests
                 foreach (Match m in Regex.Matches(text, @"data-t[pt]?=""([a-zA-Z0-9_.]+)""|\bt\('([a-zA-Z0-9_.]+)'"))
                 {
                     var key = m.Groups[1].Success && m.Groups[1].Value.Length > 0 ? m.Groups[1].Value : m.Groups[2].Value;
-                    if (key != "key" && !Loc.Has(key)) missing.Add(Path.GetFileName(f) + ": " + key);
+                    if (key != "key" && !Known(key)) missing.Add(Path.GetFileName(f) + ": " + key);
                 }
             }
             A.Eq("", string.Join(", ", missing.Distinct()), "missing strings");
+            // keys made in code from a prefix: every value has its text
+            foreach (var l in PageTranslate.Languages) A.True(Loc.Has("lang." + l.Replace("-", "")), "lang." + l);
+            foreach (var c in GroupColors.Names) A.True(Loc.Has("grp.color." + c), "grp.color." + c);
         }
+
+        /// <summary>A key, or a prefix ("lang.") that keys are made from in code.</summary>
+        static bool Known(string key) =>
+            Loc.Has(key) || (key.EndsWith(".") && Loc.All().Any(kv => kv.Key.StartsWith(key, StringComparison.Ordinal)));
     }
 }

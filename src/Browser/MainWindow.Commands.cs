@@ -80,6 +80,8 @@ namespace ArtCore.Browser
                     return;
                 }
                 case "info": OnInfoAnswer(WebUi.Str(m, "id"), WebUi.Str(m, "answer")); return;
+                case "editMenu": ShowEditMenu(m); return;
+                case "editMenuClose": if (Suggest.Kind == "edit") Suggest.Hide(); return;
                 case "find": Find(WebUi.Str(m, "text"), WebUi.Bool(m, "forward"), WebUi.Bool(m, "next")); return;
                 case "findClose": CloseFind(); return;
                 default: Command(type, m); return;
@@ -116,7 +118,7 @@ namespace ArtCore.Browser
                 case "toggleVertical": Flyout.Hide(); ToggleVertical(); break;
                 case "reopen": Flyout.Hide(); ReopenClosed(WebUi.Int(m, "i", -1)); break;
                 case "addAllFav": Flyout.Hide(); AddAllToFavorites(); break;
-                case "tabCmd": Flyout.Hide(); TabCommand(TabById(m), WebUi.Str(m, "cmd")); break;
+                case "tabCmd": Flyout.Hide(); TabCommand(TabById(m), WebUi.Str(m, "cmd"), WebUi.Str(m, "gid")); break;
                 case "open": Open(m); break;
                 case "favAddCurrent":
                     if (t != null && !t.IsInternal && !App.Bookmarks.IsBookmarked(t.DisplayUrl)) App.Bookmarks.Add(t.DisplayTitle, t.DisplayUrl);
@@ -171,6 +173,114 @@ namespace ArtCore.Browser
                     _starNode = null;
                     break;
                 case "closeFlyout": Flyout.Hide(); break;
+                case "edit": Suggest.Hide(); EditCommand(WebUi.Str(m, "cmd")); break;
+                case "groupCmd": GroupCommand(WebUi.Str(m, "gid"), WebUi.Str(m, "cmd"), m); break;
+                case "reader": Flyout.Hide(); t?.ToggleReader(); break;
+                case "translate": Flyout.Hide(); TranslatePage(WebUi.Str(m, "to")); break;
+                case "translateOffer":
+                    App.Settings.OfferTranslate = WebUi.Bool(m, "on");
+                    App.SaveSettings();
+                    SendNav();
+                    break;
+                case "media": Flyout.Hide(); MediaAction(WebUi.Str(m, "cmd")); break;
+                case "mediaQuality":
+                    App.Settings.PlayerQuality = WebUi.Int(m, "q", 1080);
+                    App.Settings.Normalize();
+                    App.SaveSettings();
+                    break;
+                case "getApp":
+                {
+                    Flyout.Hide();
+                    var app = MediaTools.AppByKey(WebUi.Str(m, "app"));
+                    if (app != null) AddTab(app.Releases, true, Active);
+                    break;
+                }
+                case "capture": Flyout.Hide(); CaptureCommand(WebUi.Str(m, "mode")); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ 2.1: edit menu, translation, video, screenshots
+
+        void ShowEditMenu(JsonElement m)
+        {
+            Flyout.Hide();
+            string clip = "";
+            try { if (Clipboard.ContainsText()) clip = Clipboard.GetText().Trim(); } catch (Exception) { }
+            var data = new
+            {
+                addr = WebUi.Bool(m, "addr"), sel = WebUi.Bool(m, "sel"), text = WebUi.Bool(m, "text"),
+                paste = clip.Length > 0, pasteSearch = clip.Length > 0 && !UrlInput.TryAsAddress(clip, out _),
+            };
+            Suggest.Show("edit", data, WebUi.Rect(m), false, true);
+        }
+
+        /// <summary>The edit menu's commands act on the focused field of the frame (the address bar, the find box).</summary>
+        void EditCommand(string cmd)
+        {
+            IFrame? f = null;
+            try { f = ShellView.GetBrowser()?.FocusedFrame ?? ShellView.GetBrowser()?.MainFrame; } catch (Exception) { }
+            if (f == null) return;
+            switch (cmd)
+            {
+                case "undo": f.Undo(); break;
+                case "redo": f.Redo(); break;
+                case "cut": f.Cut(); break;
+                case "copy": f.Copy(); break;
+                case "paste": f.Paste(); break;
+                case "delete": f.Delete(); break;
+                case "selectAll": f.SelectAll(); break;
+                case "pasteGo":
+                {
+                    string clip = "";
+                    try { if (Clipboard.ContainsText()) clip = Clipboard.GetText().Trim(); } catch (Exception) { }
+                    if (clip.Length > 0) Navigate(UrlInput.Resolve(clip, App.Settings.Engine()), false);
+                    break;
+                }
+            }
+        }
+
+        void TranslatePage(string to)
+        {
+            var t = Active;
+            if (t == null) return;
+            if (PageTranslate.IsTranslated(t.DisplayUrl)) { t.Navigate(PageTranslate.Original(t.DisplayUrl)); return; }
+            var s = App.Settings;
+            if (to.Length == 0 || Array.IndexOf(PageTranslate.Languages, to) < 0) to = s.TranslateTarget();
+            var u = t.IsWeb ? PageTranslate.Translated(t.DisplayUrl, to) : "";
+            if (u.Length == 0) { Toast(Loc.T("tr.cant"), "fa-language"); return; }
+            var remember = to == s.Language ? "" : to;
+            if (remember != s.TranslateTo) { s.TranslateTo = remember; App.SaveSettings(); }
+            t.Navigate(u);
+        }
+
+        void MediaAction(string cmd)
+        {
+            var t = Active;
+            if (t == null || !t.IsWeb) return;
+            var url = t.DisplayUrl;
+            switch (cmd)
+            {
+                case "player": _ = MediaTools.Play(this, t, url); break;
+                case "pip": t.EnterPip(); break;
+                case "music": _ = MediaTools.Audio(this, t, url); break;
+                case "convert": _ = MediaTools.ToConvert(this, t, url); break;
+                case "video": _ = MediaTools.DownloadVideo(this, t, url); break;
+            }
+        }
+
+        void CaptureCommand(string mode)
+        {
+            var t = Active;
+            if (t?.View == null || !t.View.IsBrowserInitialized) return;
+            switch (mode)
+            {
+                case "area":
+                    t.AwaitingCapture = true;
+                    t.View.ExecuteScriptAsync(WebEnv.CaptureAreaScript(Loc.T("cap.areaHint")));
+                    FocusPage();
+                    break;
+                case "visible": _ = Capture.Visible(t); break;
+                case "full": _ = Capture.Full(t); break;
             }
         }
 
@@ -191,6 +301,8 @@ namespace ArtCore.Browser
                 case "focusAddress": FocusAddress(""); break;
                 case "focusSearch": FocusAddress("?"); break;
                 case "star": OpenFlyout("star", default(JsonElement)); break;
+                case "capture": OpenFlyout("capture", default(JsonElement)); break;
+                case "reader": t?.ToggleReader(); break;
                 case "favorites": OpenFlyout("favorites", default(JsonElement)); break;
                 case "history": OpenFlyout("history", default(JsonElement)); break;
                 case "downloads": OpenFlyout("downloads", default(JsonElement)); break;
@@ -232,7 +344,7 @@ namespace ArtCore.Browser
 
         public void Go(string text, bool newTab)
         {
-            var sel = Suggest.IsOpen && _suggSel > 0 && _suggSel < _sugg.Count ? _sugg[_suggSel].url : null;
+            var sel = Suggest.IsOpen && Suggest.Kind == "suggest" && _suggSel > 0 && _suggSel < _sugg.Count ? _sugg[_suggSel].url : null;
             Suggest.Hide();
             var url = sel ?? UrlInput.Resolve(text, App.Settings.Engine());
             Navigate(url, newTab);
@@ -286,11 +398,19 @@ namespace ArtCore.Browser
             App.ApplySettingsEverywhere();
         }
 
-        void TabCommand(BrowserTab? x, string cmd)
+        void TabCommand(BrowserTab? x, string cmd, string gid = "")
         {
             if (x == null) return;
             switch (cmd)
             {
+                case "newGroup":
+                {
+                    var g = NewGroup(x);
+                    Shell.Send(new { type = "editGroup", gid = g.Id });
+                    break;
+                }
+                case "toGroup": { var g = GroupById(gid); if (g != null) JoinGroup(x, g); break; }
+                case "ungroupTab": LeaveGroup(x); break;
                 case "newRight": AddTab(null, true, x); break;
                 case "reload": x.Reload(); break;
                 case "duplicate": AddTab(x.DisplayUrl, true, x); break;
@@ -366,13 +486,13 @@ namespace ArtCore.Browser
             var t = Active;
             if (kind == "star")
             {
-                if (t == null || t.IsInternal) return;
+                if (t == null || (t.IsInternal && !t.IsReader)) return;
                 bool isNew = !App.Bookmarks.IsBookmarked(t.DisplayUrl);
                 _starNode = App.Bookmarks.FindByUrl(t.DisplayUrl) ?? App.Bookmarks.Add(t.DisplayTitle, t.DisplayUrl);
                 m = JsonDocument.Parse(JsonSerializer.Serialize(new { isNew })).RootElement;
             }
             var rect = m.ValueKind == JsonValueKind.Object ? WebUi.Rect(m) : Rect.Empty;
-            bool atPoint = kind == "tabmenu" || kind == "favmenu";
+            bool atPoint = kind == "tabmenu" || kind == "favmenu" || kind == "groupmenu";
             if (rect.IsEmpty) rect = new Rect(ActualWidth - 60, 44, 36, 32);
             Flyout.Show(kind, FlyoutData(kind, m), rect, alignRight: !atPoint && rect.X > ActualWidth / 2, atPoint: atPoint);
         }
@@ -383,7 +503,37 @@ namespace ArtCore.Browser
             var s = App.Settings;
             switch (kind)
             {
-                case "menu": return new { zoom = t?.Zoom ?? 100 };
+                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader) };
+                case "groupmenu":
+                {
+                    var g = GroupById(WebUi.Str(m, "gid"));
+                    if (g == null) return new { };
+                    return new
+                    {
+                        id = g.Id, title = g.Title, color = g.Color, collapsed = g.Collapsed,
+                        colors = GroupColors.Names.Select(c => new { name = c, hex = GroupColors.Hex(c), title = Loc.T("grp.color." + c) }).ToList(),
+                    };
+                }
+                case "media":
+                {
+                    object App_(ArtCoreApp a, string path) => new { found = ArtCoreApps.Find(a, path).Length > 0, name = a.Name };
+                    return new
+                    {
+                        title = t?.IsWeb == true ? t.DisplayTitle : "", web = t?.IsWeb == true, quality = s.PlayerQuality, qualities = YtDlp.Qualities,
+                        player = App_(ArtCoreApps.Player, s.PlayerPath), music = App_(ArtCoreApps.Music, s.MusicPath), convert = App_(ArtCoreApps.Convert, s.ConvertPath),
+                    };
+                }
+                case "translate":
+                {
+                    var to = s.TranslateTarget();
+                    return new
+                    {
+                        translated = t != null && PageTranslate.IsTranslated(t.DisplayUrl), to, toName = Loc.T("lang." + to.Replace("-", "")),
+                        offer = s.OfferTranslate, can = t?.IsWeb == true,
+                        langs = PageTranslate.Languages.Select(l => new { code = l, name = Loc.T("lang." + l.Replace("-", "")) }).ToList(),
+                    };
+                }
+                case "capture": return new { web = t?.View != null && (t.IsPage || t.IsReader) };
                 case "tabactions":
                     return new
                     {
@@ -397,7 +547,8 @@ namespace ArtCore.Browser
                     return new
                     {
                         id = x.Id, pinned = x.Pinned, muted = x.Muted, count = Tabs.Count, index = Tabs.IndexOf(x), closedCount = App.Session.Closed.Count,
-                        @internal = x.IsInternal, vertical = s.VerticalTabs,
+                        @internal = x.IsInternal, vertical = s.VerticalTabs, group = x.Group?.Id ?? "",
+                        groups = Groups.Where(g => g != x.Group).Select(g => new { id = g.Id, title = g.Title, color = GroupColors.Hex(g.Color) }).ToList(),
                     };
                 }
                 case "favorites":
@@ -502,7 +653,7 @@ namespace ArtCore.Browser
             try
             {
                 var json = await SuggestHttp.GetStringAsync(engine.SuggestUrlFor(q));
-                if (no != _suggNo || !Suggest.IsOpen) return;
+                if (no != _suggNo || !Suggest.IsOpen || Suggest.Kind != "suggest") return;
                 int added = 0;
                 foreach (var s in SearchEngines.ParseSuggestions(json, 8))
                 {
@@ -520,14 +671,14 @@ namespace ArtCore.Browser
         void ShowSuggest()
         {
             var data = new { items = _sugg.Select(x => new { x.kind, x.text, x.detail, x.url, x.icon }).ToList(), sel = _suggSel, width = Math.Max(320, _addrRect.Width) };
-            if (Suggest.IsOpen) Suggest.Update(data);
+            if (Suggest.IsOpen && Suggest.Kind == "suggest") Suggest.Update(data);
             else Suggest.Show("suggest", data, new Rect(_addrRect.X, _addrRect.Y, _addrRect.Width, _addrRect.Height), false, false);
         }
 
         void SuggestKey(string key)
         {
             if (key == "Escape") { Suggest.Hide(); return; }
-            if (!Suggest.IsOpen || _sugg.Count == 0) return;
+            if (!Suggest.IsOpen || Suggest.Kind != "suggest" || _sugg.Count == 0) return;
             _suggSel = (_suggSel + (key == "ArrowDown" ? 1 : -1) + _sugg.Count) % _sugg.Count;
             var s = _sugg[_suggSel];
             Shell.Send(new { type = "setAddress", text = s.kind == "search" ? s.text : s.url });

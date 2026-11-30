@@ -30,6 +30,16 @@ namespace ArtCore.Browser
         /// <summary>The failed address while the error page is shown (the address bar keeps it).</summary>
         public string ErrorUrl { get; private set; } = "";
         public string PendingUrl { get; private set; }
+        public TabGroup? Group { get; set; }
+
+        // what the page script reported (main frame): language, an article to read, a video
+        public string PageLang { get; private set; } = "";
+        public string PageScript { get; private set; } = "";
+        public bool Readerable { get; private set; }
+        public bool HasVideo { get; private set; }
+        /// <summary>The article for the reading view (JSON from Readability), kept while the tab shows it.</summary>
+        public string ReaderArticle { get; set; } = "";
+        public bool AwaitingCapture { get; set; }
 
         int _blocked, _popups;
         volatile string _pageUrl;
@@ -49,8 +59,12 @@ namespace ArtCore.Browser
         public bool IsNewTab => UrlInput.IsNewTab(Url);
         public bool IsSettings => UrlInput.IsSettings(Url);
         public bool IsInternal => UrlInput.IsInternal(Url) && ErrorUrl.Length == 0;
+        public bool IsReader => UrlInput.IsReader(Url) && ErrorUrl.Length == 0;
+        public bool IsWeb => !IsInternal && DisplayUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+        /// <summary>A web page or a local HTML file (the reading view and screenshots work for both).</summary>
+        public bool IsPage => IsWeb || (!IsInternal && DisplayUrl.StartsWith("file:", StringComparison.OrdinalIgnoreCase));
         public string Host => UrlInput.HostOf(DisplayUrl);
-        public string DisplayUrl => ErrorUrl.Length > 0 ? ErrorUrl : Url;
+        public string DisplayUrl => ErrorUrl.Length > 0 ? ErrorUrl : IsReader ? UrlInput.ReaderSource(Url) : Url;
         public bool IsSecure => DisplayUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && ErrorUrl.Length == 0;
         public int Blocked => _blocked;
         public int Popups => _popups;
@@ -112,6 +126,7 @@ namespace ArtCore.Browser
 
         public void Dispose()
         {
+            ClosePip();
             var v = View;
             View = null;
             if (v == null) return;
@@ -238,6 +253,8 @@ namespace ArtCore.Browser
             if (e.Frame.IsMain)
             {
                 _pageUrl = url;
+                PageLang = PageScript = "";
+                Readerable = HasVideo = false;
                 if (url.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase)) PageUi?.Reset();
                 Audible = false;
                 if (Favicon.Length > 0 && UrlInput.HostOf(url) != UrlInput.HostOf(Url)) Ui(() => { Favicon = ""; Window.OnTabChanged(this); });
@@ -256,8 +273,11 @@ namespace ArtCore.Browser
         {
             if (e.Frame == null || !e.Frame.IsValid || !e.Frame.IsMain) return;
             var url = e.Frame.Url ?? "";
-            if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return;
+            bool http = url.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+            if (!http && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
             e.Frame.ExecuteJavaScriptAsync(WebEnv.AudioWatchScript);
+            e.Frame.ExecuteJavaScriptAsync(WebEnv.PageInfoScript);
+            if (!http) return;
             var s = App.Settings;
             if (Window.IsPrivate) return;
             if (s.SavePasswords) e.Frame.ExecuteJavaScriptAsync(WebEnv.PasswordWatchScript);
@@ -304,6 +324,8 @@ namespace ArtCore.Browser
             try { if (e.Frame != null && e.Frame.IsValid) frameUrl = e.Frame.Url ?? frameUrl; } catch (Exception) { }
             bool own = _pageUrl.StartsWith(AppInfo.Scheme + "://", StringComparison.OrdinalIgnoreCase)
                        && frameUrl.StartsWith(AppInfo.Scheme + "://", StringComparison.OrdinalIgnoreCase);
+            bool main = true;
+            try { main = e.Frame == null || !e.Frame.IsValid || e.Frame.IsMain; } catch (Exception) { }
             Ui(() =>
             {
                 try
@@ -315,6 +337,21 @@ namespace ArtCore.Browser
                         // what any web page may tell us: sound playing, a sign-in to save
                         if (type == "acb-audio") { Audible = WebUi.Bool(m, "on"); Window.OnTabChanged(this); return; }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
+                        if (type == "acb-page" && main)
+                        {
+                            PageLang = WebUi.Str(m, "lang");
+                            PageScript = WebUi.Str(m, "script");
+                            Readerable = WebUi.Bool(m, "reader");
+                            HasVideo = WebUi.Bool(m, "video");
+                            Window.OnTabChanged(this);
+                            return;
+                        }
+                        if (type == "acb-shot" && main && AwaitingCapture)
+                        {
+                            AwaitingCapture = false;
+                            _ = Capture.Area(this, WebUi.Num(m, "x"), WebUi.Num(m, "y"), WebUi.Num(m, "w"), WebUi.Num(m, "h"));
+                            return;
+                        }
                         if (own) Window.Pages.Handle(this, type, m);
                     }
                 }
@@ -340,6 +377,96 @@ namespace ArtCore.Browser
             _pwPass = _pwUser = _pwUrl = "";
         }
 
-        public SessionTab ToSession() => new SessionTab { Url = IsCreated ? DisplayUrl : PendingUrl, Title = DisplayTitle, Pinned = Pinned };
+        public SessionTab ToSession() => new SessionTab
+        {
+            Url = IsCreated ? DisplayUrl : PendingUrl, Title = DisplayTitle, Pinned = Pinned, Group = Group?.Id ?? "",
+        };
+
+        // ------------------------------------------------------------------ reading view
+
+        /// <summary>F9 / the book button: the article of the page in the reading view (or back to the page).</summary>
+        public async void ToggleReader()
+        {
+            if (IsReader)
+            {
+                var src = DisplayUrl;
+                if (CanBack) GoBack(); else Navigate(src);
+                return;
+            }
+            if (View == null || !View.IsBrowserInitialized || !IsPage) return;
+            string json = "";
+            try
+            {
+                var r = await View.EvaluateScriptAsync(WebEnv.ReaderScript(), TimeSpan.FromSeconds(15));
+                if (r.Success) json = r.Result as string ?? "";
+            }
+            catch (Exception) { }
+            if (json.Length < 20) { Window.Toast(Loc.T("reader.failed"), "fa-book-open"); return; }
+            ReaderArticle = json;
+            Navigate(UrlInput.ReaderOf(DisplayUrl));
+        }
+
+        // ------------------------------------------------------------------ picture in picture
+
+        PipWindow? _pip;
+        bool _pipClosing;
+        public bool InPip => _pip != null;
+        /// <summary>The page's full screen was asked for by picture in picture (not by the user): the browser window must not follow it.</summary>
+        public bool PipFullscreen { get; set; }
+
+        /// <summary>The page itself moves into a small window on top of everything, its biggest video shown full size there.
+        /// Playback doesn't stop: it is the same page.</summary>
+        public async void EnterPip()
+        {
+            if (View == null || !View.IsBrowserInitialized || _pip != null) return;
+            object? found = null;
+            try
+            {
+                var r = await View.EvaluateScriptAsync(WebEnv.PipPickScript, TimeSpan.FromSeconds(5));
+                if (r.Success) found = r.Result;
+            }
+            catch (Exception) { }
+            if (!(found is bool b && b)) { Window.Toast(Loc.T("media.noVideo"), "fa-circle-play"); return; }
+            _pip = new PipWindow(this);
+            View.Parent = _pip;
+            View.Visible = true;
+            _pip.Show();
+            Window.OnPipChanged(this);
+            await System.Threading.Tasks.Task.Delay(400);
+            if (_pip == null || View == null) return;
+            PipFullscreen = true;
+            await WebEnv.RunWithUserGesture(View, "window.__acbPipVideo&&window.__acbPipVideo.requestFullscreen&&window.__acbPipVideo.requestFullscreen()");
+        }
+
+        /// <summary>Back into the browser window (the PiP window closed or "Back to the page").</summary>
+        public void ExitPip()
+        {
+            if (_pip == null || _pipClosing) return;
+            _pipClosing = true;
+            var p = _pip;
+            _pip = null;
+            try { View?.ExecuteScriptAsync("document.fullscreenElement&&document.exitFullscreen()"); } catch (Exception) { }
+            // a late "full screen" from the PiP window is still ignored for a moment, then the user's own full screen works again
+            var clear = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            clear.Tick += (o, a) => { clear.Stop(); PipFullscreen = false; };
+            clear.Start();
+            if (View != null)
+            {
+                p.Controls.Remove(View);
+                Window.AttachView(this);
+            }
+            try { if (!p.IsDisposed) p.Close(); } catch (Exception) { }
+            _pipClosing = false;
+            Window.OnPipChanged(this);
+        }
+
+        void ClosePip()
+        {
+            if (_pip == null) return;
+            var p = _pip;
+            _pip = null;
+            _pipClosing = true;
+            try { p.Close(); } catch (Exception) { }
+        }
     }
 }

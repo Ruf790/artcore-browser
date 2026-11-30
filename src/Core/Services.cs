@@ -260,12 +260,53 @@ namespace ArtCore.Browser.Core
         public string Url { get; set; } = "";
         public string Title { get; set; } = "";
         public bool Pinned { get; set; }
+        /// <summary>The tab group's id ("" — not in a group).</summary>
+        public string Group { get; set; } = "";
+    }
+
+    public class SessionGroup
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Color { get; set; } = "blue";
+        public bool Collapsed { get; set; }
     }
 
     public class SessionWindow
     {
         public List<SessionTab> Tabs { get; set; } = new List<SessionTab>();
+        public List<SessionGroup> Groups { get; set; } = new List<SessionGroup>();
         public int Active { get; set; }
+    }
+
+    /// <summary>Tab group colors (as in Chrome and Edge).</summary>
+    public static class GroupColors
+    {
+        public static readonly string[] Names = { "grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange" };
+
+        public static string Hex(string name)
+        {
+            switch (name)
+            {
+                case "grey": return "#5f6368";
+                case "red": return "#d93025";
+                case "yellow": return "#e8a500";
+                case "green": return "#188038";
+                case "pink": return "#d01884";
+                case "purple": return "#a142f4";
+                case "cyan": return "#007b83";
+                case "orange": return "#f0700a";
+                default: return "#1a73e8";
+            }
+        }
+
+        /// <summary>The next color for a new group: one not used yet in the window, if there is one.</summary>
+        public static string Next(IEnumerable<string> used)
+        {
+            var u = new HashSet<string>(used);
+            foreach (var n in Names.Skip(1).Concat(new[] { "grey" })) if (!u.Contains(n)) return n;
+            return Names[1 + u.Count % (Names.Length - 1)];
+        }
     }
 
     /// <summary>The open windows and their tabs (restored at the next start), plus recently closed tabs.</summary>
@@ -284,18 +325,47 @@ namespace ArtCore.Browser.Core
 
     // ------------------------------------------------------------------ the other ArtCore programs
 
+    /// <summary>One of the ArtCore programs: its exe, its installer's AppId, where to get it.</summary>
+    public sealed class ArtCoreApp
+    {
+        public string Exe { get; }
+        public string AppId { get; }
+        public string Name { get; }
+        public string Releases { get; }
+        /// <summary>Environment variable that overrides the search (tests): "" = not installed.</summary>
+        public string EnvVar { get; }
+
+        public ArtCoreApp(string exe, string appId, string name, string repo, string envVar)
+        {
+            Exe = exe;
+            AppId = appId;
+            Name = name;
+            Releases = "https://github.com/Ruf790/" + repo + "/releases/latest";
+            EnvVar = envVar;
+        }
+    }
+
     public static class ArtCoreApps
     {
+        public static readonly ArtCoreApp Client = new ArtCoreApp("ArtCoreClient.exe", "{EDD638BA-DFA8-4290-AE9C-56E7089265B2}_is1", "ArtCore Client",
+                                                                  "artcore-torrent-client", "ARTCORE_CLIENT");
+        public static readonly ArtCoreApp Player = new ArtCoreApp("ArtCorePlayer.exe", "{CC3B3D27-0C3A-4387-AF84-F55A8919C074}_is1", "ArtCore Player",
+                                                                  "artcore-player", "ARTCORE_PLAYER");
+        public static readonly ArtCoreApp Music = new ArtCoreApp("ArtCoreMusic.exe", "{713130CD-51C0-4789-A4C1-FF81BED0DAE9}_is1", "ArtCore Music",
+                                                                 "artcore-music", "ARTCORE_MUSIC");
+        public static readonly ArtCoreApp Convert = new ArtCoreApp("ArtCoreConvert.exe", "{12DF62CC-D565-46D0-9EC7-F876FE9E351F}_is1", "ArtCore Convert",
+                                                                   "artcore-convert", "ARTCORE_CONVERT");
+
         public const string ClientExe = "ArtCoreClient.exe";
-        public const string ClientAppId = "{EDD638BA-DFA8-4290-AE9C-56E7089265B2}_is1";
-        public const string ClientName = "ArtCore Client";
         public const string ClientReleases = "https://github.com/Ruf790/artcore-torrent-client/releases/latest";
 
-        /// <summary>ArtCoreClient.exe when ArtCore Client is installed ("" otherwise): the path from Settings, its «Open with»
-        /// entry, its installer record (per user or for all users), the usual folders. ARTCORE_CLIENT overrides it (tests).</summary>
-        public static string FindClient(string overridePath = "")
+        public static string FindClient(string overridePath = "") => Find(Client, overridePath);
+
+        /// <summary>The program's exe when it is installed ("" otherwise): the path from Settings, its «Open with» entry,
+        /// its installer record (per user or for all users), the usual folders. The app's environment variable overrides it (tests).</summary>
+        public static string Find(ArtCoreApp app, string overridePath = "")
         {
-            var env = Environment.GetEnvironmentVariable("ARTCORE_CLIENT");
+            var env = Environment.GetEnvironmentVariable(app.EnvVar);
             if (env != null) return env.Length > 0 && File.Exists(env) ? env : "";
             if (!string.IsNullOrEmpty(overridePath) && File.Exists(overridePath)) return overridePath;
             if (Environment.OSVersion.Platform != PlatformID.Win32NT) return "";
@@ -304,7 +374,7 @@ namespace ArtCore.Browser.Core
             {
                 foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
                 {
-                    using (var k = root.OpenSubKey(@"Software\Classes\Applications\" + ClientExe + @"\shell\open\command"))
+                    using (var k = root.OpenSubKey(@"Software\Classes\Applications\" + app.Exe + @"\shell\open\command"))
                     {
                         var cmd = k?.GetValue("") as string;
                         if (!string.IsNullOrEmpty(cmd)) found.Add(ExeFromCommand(cmd!));
@@ -312,10 +382,10 @@ namespace ArtCore.Browser.Core
                     foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
                     {
                         using (var b = RegistryKey.OpenBaseKey(root == Registry.CurrentUser ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, view))
-                        using (var k = b.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + ClientAppId))
+                        using (var k = b.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\" + app.AppId))
                         {
                             var loc = k?.GetValue("InstallLocation") as string;
-                            if (!string.IsNullOrEmpty(loc)) found.Add(Path.Combine(loc!, ClientExe));
+                            if (!string.IsNullOrEmpty(loc)) found.Add(Path.Combine(loc!, app.Exe));
                         }
                     }
                 }
@@ -324,11 +394,19 @@ namespace ArtCore.Browser.Core
             foreach (var pair in new[] { new[] { "LOCALAPPDATA", "Programs" }, new[] { "ProgramFiles", "" }, new[] { "ProgramFiles(x86)", "" } })
             {
                 var b = Environment.GetEnvironmentVariable(pair[0]);
-                if (!string.IsNullOrEmpty(b)) found.Add(Path.Combine(b, pair[1], ClientName, ClientExe));
+                if (!string.IsNullOrEmpty(b)) found.Add(Path.Combine(b, pair[1], app.Name, app.Exe));
             }
             foreach (var p in found)
                 if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
             return "";
+        }
+
+        /// <summary>Starts an ArtCore program with these arguments (each one quoted).</summary>
+        public static void Start(string exe, params string[] args)
+        {
+            var psi = new ProcessStartInfo(exe, string.Join(" ", args.Select(a => "\"" + a.Replace("\"", "%22") + "\""))) { UseShellExecute = false };
+            psi.WorkingDirectory = Path.GetDirectoryName(exe) ?? "";
+            Process.Start(psi);
         }
 
         public static string ExeFromCommand(string cmd)

@@ -60,20 +60,20 @@ namespace ArtCore.Browser
         }
 
         public static string Str(JsonElement m, string name) =>
-            m.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString() : "";
+            m.ValueKind == JsonValueKind.Object && m.TryGetProperty(name, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString() : "";
 
         public static int Int(JsonElement m, string name, int def = 0) =>
-            m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : def;
+            m.ValueKind == JsonValueKind.Object && m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : def;
 
         public static double Num(JsonElement m, string name) =>
-            m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+            m.ValueKind == JsonValueKind.Object && m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
 
         public static bool Bool(JsonElement m, string name) =>
-            m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+            m.ValueKind == JsonValueKind.Object && m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
         public static System.Windows.Rect Rect(JsonElement m)
         {
-            if (!m.TryGetProperty("rect", out var r) || r.ValueKind != JsonValueKind.Object) return System.Windows.Rect.Empty;
+            if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("rect", out var r) || r.ValueKind != JsonValueKind.Object) return System.Windows.Rect.Empty;
             return new System.Windows.Rect(Num(r, "x"), Num(r, "y"), Math.Max(0, Num(r, "w")), Math.Max(0, Num(r, "h")));
         }
     }

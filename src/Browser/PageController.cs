@@ -15,11 +15,23 @@ namespace ArtCore.Browser
     public sealed class PageController
     {
         readonly MainWindow _w;
-        public PageController(MainWindow w) { _w = w; }
+        public PageController(MainWindow w)
+        {
+            _w = w;
+            SyncService.Changed += OnSyncChanged;
+        }
+
+        public void Detach() => SyncService.Changed -= OnSyncChanged;
+
+        void OnSyncChanged()
+        {
+            foreach (var t in _w.Tabs.Where(x => x.IsSettings && x.PageUi?.Ready == true)) Reply(t);
+        }
 
         static string Kind(BrowserTab t)
         {
             if (t.ErrorUrl.Length > 0) return "error";
+            if (t.IsReader) return "reader";
             if (t.IsNewTab) return "newtab";
             if (t.IsSettings) return "settings";
             if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
@@ -42,6 +54,7 @@ namespace ArtCore.Browser
                 case "error":
                     if (type == "retry") t.Navigate(WebUi.Str(m, "url"));
                     break;
+                case "reader": Reader(t, type, m); break;
             }
         }
 
@@ -59,8 +72,43 @@ namespace ArtCore.Browser
                 case "settings":
                     var section = t.Url.Length > AppInfo.SettingsUrl.Length ? t.Url.Substring(AppInfo.SettingsUrl.Length).Trim('/') : "";
                     return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark, settings = Values(), extra = Extra(), section };
+                case "reader":
+                {
+                    object? article = null;
+                    if (t.ReaderArticle.Length > 0)
+                    {
+                        try { using (var doc = JsonDocument.Parse(t.ReaderArticle)) article = doc.RootElement.Clone(); } catch (Exception) { }
+                    }
+                    return new
+                    {
+                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, article, source = t.DisplayUrl,
+                        prefs = new { size = s.ReaderFontSize, theme = s.ReaderTheme, serif = s.ReaderSerif, width = s.ReaderWidth },
+                    };
+                }
                 default:
                     return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+            }
+        }
+
+        // ------------------------------------------------------------------ reading view
+
+        void Reader(BrowserTab t, string type, JsonElement m)
+        {
+            var s = App.Settings;
+            switch (type)
+            {
+                case "readerPrefs":
+                    s.ReaderFontSize = WebUi.Int(m, "size", s.ReaderFontSize);
+                    s.ReaderTheme = WebUi.Str(m, "theme");
+                    s.ReaderSerif = WebUi.Bool(m, "serif");
+                    s.ReaderWidth = WebUi.Int(m, "width", s.ReaderWidth);
+                    s.Normalize();
+                    App.SaveSettings();
+                    break;
+                case "original":
+                    var src = t.DisplayUrl;
+                    if (src.StartsWith("http", StringComparison.OrdinalIgnoreCase)) t.Navigate(src);
+                    break;
             }
         }
 
@@ -153,6 +201,8 @@ namespace ArtCore.Browser
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
                 ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
+                ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
+                ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
             };
         }
 
@@ -181,6 +231,19 @@ namespace ArtCore.Browser
                     id = l.Id, origin = l.Origin, user = l.User, favicon = App.History.FaviconForHost(UrlInput.HostOf(l.Origin)), shown = "",
                 }).ToList(),
                 ["never"] = App.Passwords.Data.Never.ToList(),
+                ["apps"] = new[] { ("player", ArtCoreApps.Player), ("music", ArtCoreApps.Music), ("convert", ArtCoreApps.Convert) }
+                    .Select(a => new { key = a.Item1, name = a.Item2.Name, path = MediaTools.Exe(a.Item2) }).ToList(),
+                ["qualities"] = YtDlp.Qualities.Select(q => new { value = q.ToString(), name = q == 0 ? Loc.T("media.best") : q + "p" }).ToList(),
+                ["ytdlp"] = MediaTools.HasYtDlp,
+                ["musicFolder"] = MediaTools.MusicFolder(),
+                ["captureFolder"] = Capture.Folder(),
+                ["langs"] = PageTranslate.Languages.Select(l => new { code = l, name = Loc.T("lang." + l.Replace("-", "")) }).ToList(),
+                ["uiLang"] = Loc.T("lang." + s.Language),
+                ["sync"] = new
+                {
+                    folder = s.SyncFolder, hasKey = s.SyncKey.Length > 0, machines = SyncService.Machines, status = SyncService.Status, error = SyncService.Error,
+                    last = s.LastSync > DateTime.MinValue.AddDays(1) ? s.LastSync.ToLocalTime().ToString("g", Loc.Culture) : "",
+                },
             };
         }
 
@@ -236,6 +299,11 @@ namespace ArtCore.Browser
                 case "TorrentsToClient": s.TorrentsToClient = b; break;
                 case "MagnetsToClient": s.MagnetsToClient = b; break;
                 case "CheckUpdates": s.CheckUpdates = b; break;
+                case "MediaButton": s.MediaButton = b; break;
+                case "PlayerQuality": s.PlayerQuality = int.TryParse(str, out var q) ? q : 1080; break;
+                case "TranslateTo": s.TranslateTo = str; break;
+                case "OfferTranslate": s.OfferTranslate = b; break;
+                case "SyncPasswords": s.SyncPasswords = b; break;
                 default: return;
             }
             s.Normalize();
@@ -353,6 +421,64 @@ namespace ArtCore.Browser
                     break;
                 }
                 case "getClient": _w.AddTab(ArtCoreApps.ClientReleases, true, t); break;
+                case "getApp":
+                {
+                    var app = MediaTools.AppByKey(WebUi.Str(m, "app"));
+                    if (app != null) _w.AddTab(app.Releases, true, t);
+                    break;
+                }
+                case "pickApp":
+                {
+                    var app = MediaTools.AppByKey(WebUi.Str(m, "app"));
+                    if (app == null) break;
+                    var dlg = new Microsoft.Win32.OpenFileDialog { Filter = app.Exe + "|" + app.Exe + "|*.exe|*.exe", FileName = app.Exe };
+                    if (dlg.ShowDialog(_w) == true)
+                    {
+                        if (app == ArtCoreApps.Player) s.PlayerPath = dlg.FileName;
+                        else if (app == ArtCoreApps.Music) s.MusicPath = dlg.FileName;
+                        else if (app == ArtCoreApps.Convert) s.ConvertPath = dlg.FileName;
+                        App.SaveSettings();
+                    }
+                    Reply(t);
+                    break;
+                }
+                case "pickMusicFolder":
+                case "pickCaptureFolder":
+                case "pickSyncFolder":
+                {
+                    var cur = a == "pickMusicFolder" ? MediaTools.MusicFolder() : a == "pickCaptureFolder" ? Capture.Folder() : s.SyncFolder;
+                    using (var dlg = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = Directory.Exists(cur) ? cur : "", ShowNewFolderButton = true })
+                    {
+                        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                        {
+                            if (a == "pickMusicFolder") s.MusicFolder = dlg.SelectedPath;
+                            else if (a == "pickCaptureFolder") s.CaptureFolder = dlg.SelectedPath;
+                            else s.SyncFolder = dlg.SelectedPath;
+                            App.SaveSettings();
+                        }
+                    }
+                    Reply(t);
+                    if (a == "pickSyncFolder" && SyncService.Configured) await SyncService.RunAsync(true);
+                    break;
+                }
+                case "setSyncKey":
+                {
+                    var key = WebUi.Str(m, "key");
+                    if (key.Length < 8) { Status(t, "sync", Loc.T("set.syncKeyShort")); break; }
+                    SyncService.SetPassphrase(key);
+                    Reply(t);
+                    if (SyncService.Configured) { Status(t, "sync", Loc.T("set.syncRunning")); await SyncService.RunAsync(true); }
+                    break;
+                }
+                case "syncNow":
+                    Status(t, "sync", Loc.T("set.syncRunning"));
+                    await SyncService.RunAsync(true);
+                    break;
+                case "syncOff":
+                    s.SyncFolder = "";
+                    SyncService.SetPassphrase("");
+                    Reply(t);
+                    break;
                 case "makeDefault":
                     try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(AppInfo.Name)) { UseShellExecute = true }); }
                     catch (Exception)

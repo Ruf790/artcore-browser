@@ -18,6 +18,7 @@
       + (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
   }
   const hr = '<div class="dropdown-divider"></div>';
+  const dis = ' style="opacity:.45;pointer-events:none"';
 
   // ------------------------------------------------------------------ "…" menu
 
@@ -37,6 +38,10 @@
       item('fas fa-clock-rotate-left', t('menu.history'), 'data-c="flyout" data-k="history"', 'Ctrl+H') +
       item('fas fa-download', t('menu.downloads'), 'data-c="flyout" data-k="downloads"', 'Ctrl+J') + hr +
       item('fas fa-print', t('menu.print'), 'data-c="print"', 'Ctrl+P') +
+      item('fas fa-camera', t('menu.capture'), 'data-c="flyout" data-k="capture"', 'Ctrl+Shift+S') +
+      item('fas fa-book-open', t('menu.reader'), 'data-c="reader"' + (data.canRead ? '' : dis), 'F9') +
+      item('fas fa-language', t('menu.translate'), 'data-c="flyout" data-k="translate"' + (data.web ? '' : dis)) +
+      item('fas fa-circle-play', t('menu.media'), 'data-c="flyout" data-k="media"' + (data.web ? '' : dis)) +
       item('fas fa-magnifying-glass', t('menu.find'), 'data-c="find"', 'Ctrl+F') +
       item('fas fa-code', t('menu.devtools'), 'data-c="devtools"', 'F12') + hr +
       item('fas fa-key', t('menu.passwords'), 'data-c="settings" data-s="passwords"') +
@@ -75,6 +80,12 @@
       c('duplicate', 'far fa-copy', 'tabm.duplicate') +
       c('pin', d.pinned ? 'fas fa-thumbtack-slash' : 'fas fa-thumbtack', d.pinned ? 'tabm.unpin' : 'tabm.pin') +
       c('mute', d.muted ? 'fas fa-volume-high' : 'fas fa-volume-xmark', d.muted ? 'tabm.unmute' : 'tabm.mute') + hr +
+      (d.pinned ? '' : c('newGroup', 'fas fa-layer-group', 'grp.newGroup') +
+        (d.groups || []).map(function (g) {
+          return '<a class="dropdown-item" href="#" data-c="tabCmd" data-cmd="toGroup" data-gid="' + esc(g.id) + '"><span class="gsw-dot" style="background:' + g.color + '"></span>' +
+            esc(t('grp.addTo', g.title || t('grp.unnamed'))) + '</a>';
+        }).join('') +
+        (d.group ? c('ungroupTab', 'fas fa-right-from-bracket', 'grp.remove') : '') + hr) +
       c('close', 'fas fa-xmark', 'tab.close', true, 'Ctrl+W') +
       c('closeOthers', 'fas fa-xmarks-lines', 'tabm.closeOthers', d.count > 1) +
       c('closeRight', 'fas fa-arrow-right-to-bracket', 'tabm.closeRight', d.index < d.count - 1) + hr +
@@ -301,11 +312,121 @@
     }).join('');
   }
 
+
+  // ------------------------------------------------------------------ right click in the address bar: edit menu
+
+  function edit() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '250px';
+    const d = data;
+    function e(cmd, key, on, kbd) {
+      return '<a class="dropdown-item" href="#" data-c="edit" data-cmd="' + cmd + '"' + (on === false ? dis : '') + '>' + esc(t(key)) +
+        (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
+    }
+    box.innerHTML =
+      e('undo', 'edit.undo', true, 'Ctrl+Z') + e('redo', 'edit.redo', true, 'Ctrl+Y') + hr +
+      e('cut', 'edit.cut', d.sel, 'Ctrl+X') + e('copy', 'edit.copy', d.sel, 'Ctrl+C') + e('paste', 'edit.paste', d.paste, 'Ctrl+V') +
+      (d.addr ? e('pasteGo', d.pasteSearch ? 'edit.pasteSearch' : 'edit.pasteGo', d.paste) : '') +
+      e('delete', 'edit.delete', d.sel) + hr +
+      e('selectAll', 'edit.selectAll', d.text, 'Ctrl+A');
+  }
+
+  // ------------------------------------------------------------------ tab group: name, color, actions
+
+  function groupmenu() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '300px';
+    const d = data;
+    box.innerHTML =
+      '<div class="px-3 pt-1 pb-2"><input class="form-control form-control-sm" id="gname" spellcheck="false" placeholder="' + esc(t('grp.name')) + '" value="' + esc(d.title || '') + '"></div>' +
+      '<div class="px-3 pb-2 d-flex gap-2 flex-wrap">' + (d.colors || []).map(function (c) {
+        return '<button class="gsw' + (c.name === d.color ? ' on' : '') + '" data-c="groupCmd" data-cmd="color" data-color="' + esc(c.name) + '" title="' + esc(c.title) +
+          '" style="background:' + c.hex + '"></button>';
+      }).join('') + '</div>' + hr +
+      item('fas fa-plus', t('grp.newTab'), 'data-c="groupCmd" data-cmd="newTab"') +
+      item(d.collapsed ? 'fas fa-angles-down' : 'fas fa-angles-up', t(d.collapsed ? 'grp.expand' : 'grp.collapse'), 'data-c="groupCmd" data-cmd="collapse"') +
+      item('far fa-star', t('grp.toFav'), 'data-c="groupCmd" data-cmd="fav"') + hr +
+      item('fas fa-object-ungroup', t('grp.ungroup'), 'data-c="groupCmd" data-cmd="ungroup"') +
+      item('fas fa-xmark', t('grp.close'), 'data-c="groupCmd" data-cmd="close"');
+    const n = document.getElementById('gname');
+    setTimeout(function () { n.focus(); n.select(); }, 30);
+    n.addEventListener('input', function () { send('groupCmd', { gid: d.id, cmd: 'rename', title: n.value }); });
+    n.addEventListener('keydown', function (e) { if (e.key === 'Enter') send('closeFlyout'); });
+  }
+
+  // ------------------------------------------------------------------ video: ArtCore Player, Music, Convert
+
+  function media() {
+    box.className = 'dropdown-menu show flyout p-0 menu';
+    box.style.width = '370px';
+    const d = data;
+    function app(cmd, icon, key, hint, a) {
+      const missing = a && !a.found;
+      return '<a class="dropdown-item py-2" href="#" data-c="media" data-cmd="' + cmd + '"' + (d.web ? '' : dis) + '><i class="' + icon + '"></i>' +
+        '<div class="flex-grow-1 overflow-hidden"><div>' + esc(t(key)) + '</div>' +
+        (missing ? '<div class="small muted">' + esc(t('media.notInstalled', a.name)) + '</div>' : hint ? '<div class="small muted">' + esc(hint) + '</div>' : '') +
+        '</div></a>';
+    }
+    const q = (d.qualities || []).map(function (v) {
+      return '<option value="' + v + '"' + (v === d.quality ? ' selected' : '') + '>' + (v ? v + 'p' : esc(t('media.best'))) + '</option>';
+    }).join('');
+    box.innerHTML =
+      '<div class="head border-bottom"><i class="fas fa-circle-play fa-lg" style="color:#7a3cf0"></i><span class="ttl text-truncate">' + esc(d.title || t('media.title')) + '</span></div>' +
+      '<div class="py-1">' +
+      app('player', 'fas fa-circle-play', 'media.player', t('media.playerHint'), d.player) +
+      '<div class="d-flex align-items-center gap-2 px-3 pb-2" style="padding-left:46px!important"><span class="small muted">' + esc(t('media.quality')) + '</span>' +
+      '<select class="form-select form-select-sm" style="width:auto" id="mq">' + q + '</select></div>' +
+      app('pip', 'far fa-window-restore', 'media.pip', t('media.pipHint'), null) + hr +
+      app('music', 'fas fa-music', 'media.music', '', d.music) +
+      app('convert', 'fas fa-film', 'media.convert', '', d.convert) +
+      app('video', 'fas fa-download', 'media.video', '', null) +
+      ['player', 'music', 'convert'].filter(function (k) { return d[k] && !d[k].found; }).map(function (k) {
+        return '<a class="dropdown-item small" href="#" data-c="getApp" data-app="' + k + '"><i class="fas fa-arrow-up-right-from-square"></i>' + esc(t('media.get', d[k].name)) + '</a>';
+      }).join('') + '</div>';
+    document.getElementById('mq').onchange = function (e) { send('mediaQuality', { q: +e.target.value }); };
+  }
+
+  // ------------------------------------------------------------------ translate
+
+  function translate() {
+    box.className = 'dropdown-menu show flyout p-3';
+    box.style.width = '360px';
+    const d = data;
+    if (d.translated) {
+      box.innerHTML = '<div class="d-flex gap-2 align-items-center mb-3"><i class="fas fa-language fa-lg text-primary"></i><span>' + esc(t('tr.done', d.toName)) + '</span></div>' +
+        '<div class="d-flex justify-content-end"><button class="btn btn-outline-secondary" data-c="translate">' + esc(t('tr.original')) + '</button></div>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="fw-semibold fs-6 mb-3"><i class="fas fa-language text-primary me-2"></i>' + esc(t('tr.tip')) + '</div>' +
+      '<label class="form-label small muted mb-1">' + esc(t('tr.to')) + '</label>' +
+      '<select class="form-select mb-3" id="trTo">' + (d.langs || []).map(function (l) {
+        return '<option value="' + esc(l.code) + '"' + (l.code === d.to ? ' selected' : '') + '>' + esc(l.name) + '</option>';
+      }).join('') + '</select>' +
+      '<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="trOffer"' + (d.offer ? ' checked' : '') + '>' +
+      '<label class="form-check-label small" for="trOffer">' + esc(t('tr.offer')) + '</label></div>' +
+      '<div class="small muted mb-3">' + esc(t('tr.hint')) + '</div>' +
+      '<div class="d-flex justify-content-end"><button class="btn btn-primary" data-c="translate"' + (d.can ? '' : ' disabled') + '>' + esc(t('tr.go')) + '</button></div>';
+    document.getElementById('trOffer').onchange = function (e) { send('translateOffer', { on: e.target.checked }); };
+  }
+
+  // ------------------------------------------------------------------ screenshot
+
+  function capture() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '300px';
+    const off = data.web ? '' : dis;
+    box.innerHTML =
+      item('far fa-square', t('cap.area'), 'data-c="capture" data-mode="area"' + off) +
+      item('fas fa-desktop', t('cap.visible'), 'data-c="capture" data-mode="visible"' + off) +
+      item('fas fa-arrows-up-down', t('cap.full'), 'data-c="capture" data-mode="full"' + off);
+  }
+
   // ------------------------------------------------------------------ clicks
 
   box.addEventListener('mousedown', function (e) {
     // keep the address bar's focus when a suggestion is clicked
-    if (kind === 'suggest') e.preventDefault();
+    if (kind === 'suggest' || kind === 'edit') e.preventDefault();
   });
   box.addEventListener('click', function (e) {
     const el = e.target.closest('[data-c]');
@@ -325,7 +446,13 @@
       case 'flyout': send('flyout', { kind: ds.k }); return;
       case 'settings': send('settings', { section: ds.s || '' }); return;
       case 'reopen': send('reopen', { i: ds.i === undefined ? -1 : +ds.i }); return;
-      case 'tabCmd': send('tabCmd', { id: data.id, cmd: ds.cmd }); return;
+      case 'tabCmd': send('tabCmd', { id: data.id, cmd: ds.cmd, gid: ds.gid || '' }); return;
+      case 'groupCmd': send('groupCmd', { gid: data.id, cmd: ds.cmd, color: ds.color || '' }); return;
+      case 'edit': send('edit', { cmd: ds.cmd }); return;
+      case 'media': send('media', { cmd: ds.cmd }); return;
+      case 'getApp': send('getApp', { app: ds.app }); return;
+      case 'capture': send('capture', { mode: ds.mode }); return;
+      case 'translate': send('translate', { to: (document.getElementById('trTo') || {}).value || '' }); return;
       case 'favEdit': case 'favRemove': case 'favOpenAll': send(c, { id: ds.id }); return;
       case 'favAddFolder': send(c, { id: ds.id || '' }); return;
       case 'copy': send('copy', { text: ds.text }); return;
@@ -346,7 +473,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') send('closeFlyout'); });
 
   const kinds = { menu: menu, tabactions: tabactions, tabmenu: tabmenu, favorites: favorites, folder: folder, favmenu: favmenu,
-                  star: star, history: history, downloads: downloads, site: site, suggest: suggest };
+                  star: star, history: history, downloads: downloads, site: site, suggest: suggest,
+                  edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     kind = m.kind;

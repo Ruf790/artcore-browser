@@ -41,6 +41,9 @@
       <a class="nav-link" href="#" data-s="privacy"><i class="fas fa-user-shield"></i><span data-t="settings.privacy"></span></a>
       <a class="nav-link" href="#" data-s="passwords"><i class="fas fa-key"></i><span data-t="settings.passwords"></span></a>
       <a class="nav-link" href="#" data-s="downloads"><i class="fas fa-download"></i><span data-t="settings.downloads"></span></a>
+      <a class="nav-link" href="#" data-s="artcore"><i class="fas fa-circle-play"></i><span data-t="settings.artcore"></span></a>
+      <a class="nav-link" href="#" data-s="tools"><i class="fas fa-book-open"></i><span data-t="settings.tools"></span></a>
+      <a class="nav-link" href="#" data-s="sync"><i class="fas fa-arrows-rotate"></i><span data-t="settings.sync"></span></a>
       <a class="nav-link" href="#" data-s="browser"><i class="fas fa-globe"></i><span data-t="settings.browser"></span></a>
       <a class="nav-link" href="#" data-s="about"><i class="fas fa-circle-info"></i><span data-t="settings.about"></span></a>
     </nav>
@@ -184,6 +187,66 @@
         <div class="alert py-2 mt-2 mb-2 small" id="clientStatus"></div>
         <button class="btn btn-sm btn-outline-primary" data-a="pickClient" data-t="set.clientPick"></button>
         <button class="btn btn-sm btn-link" data-a="getClient" id="getClient" data-t="client.get"></button>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== ArtCore apps -->
+    <section id="artcore">
+      <h4 class="mb-3" data-t="settings.artcore"></h4>
+      <div class="card"><div class="card-header"><i class="fas fa-circle-play me-2" style="color:#7a3cf0"></i><span data-t="set.apps"></span></div>
+        <ul class="list-group list-group-flush" id="apps"></ul>
+        <div class="card-body">
+          <div class="hint mb-2" data-t="set.appsHint"></div>
+          <div class="sw"><label for="mb" data-t="set.mediaButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="mb" data-set="MediaButton"></div></div>
+          <div class="opt-row"><span data-t="set.quality"></span><select class="form-select" id="qualities" data-set="PlayerQuality"></select></div>
+        </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-music me-2" style="color:#7a3cf0"></i><span data-t="set.musicFolder"></span></div><div class="card-body">
+        <div class="input-group"><input class="form-control" id="musicFolder" readonly><button class="btn btn-outline-primary" data-a="pickMusicFolder"><i class="far fa-folder-open me-1"></i><span data-t="btn.browse"></span></button></div>
+      </div></div>
+      <div class="card"><div class="card-header">yt-dlp</div><div class="card-body">
+        <div class="hint mb-1" data-t="set.ytdlp"></div>
+        <div class="small" id="ytdlpState"></div>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== reading, translation, screenshots -->
+    <section id="tools">
+      <h4 class="mb-3" data-t="settings.tools"></h4>
+      <div class="card"><div class="card-header"><i class="fas fa-book-open me-2 text-primary"></i><span data-t="set.reader"></span></div><div class="card-body">
+        <div class="hint" data-t="set.readerHint"></div>
+      </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-language me-2 text-primary"></i><span data-t="set.translate"></span></div><div class="card-body">
+        <div class="opt-row"><span data-t="set.translateTo"></span><select class="form-select" id="langs" data-set="TranslateTo"></select></div>
+        <div class="sw"><label for="ot" data-t="tr.offer"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="ot" data-set="OfferTranslate"></div></div>
+        <div class="hint" data-t="tr.hint"></div>
+      </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-camera me-2 text-primary"></i><span data-t="set.capture"></span></div><div class="card-body">
+        <div class="opt-row"><span data-t="set.captureFolder"></span></div>
+        <div class="input-group"><input class="form-control" id="captureFolder" readonly><button class="btn btn-outline-primary" data-a="pickCaptureFolder"><i class="far fa-folder-open me-1"></i><span data-t="btn.browse"></span></button></div>
+        <div class="hint mt-2" data-t="set.captureHint"></div>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== sync -->
+    <section id="sync">
+      <h4 class="mb-3" data-t="settings.sync"></h4>
+      <div class="card"><div class="card-body">
+        <div class="hint mb-3" data-t="set.syncHint"></div>
+        <label class="form-label fw-semibold" data-t="set.syncFolder"></label>
+        <div class="input-group mb-3"><input class="form-control" id="syncFolder" readonly><button class="btn btn-outline-primary" data-a="pickSyncFolder"><i class="far fa-folder-open me-1"></i><span data-t="set.syncPick"></span></button></div>
+        <label class="form-label fw-semibold" data-t="set.syncKey"></label>
+        <div class="input-group mb-1"><input class="form-control" type="password" id="syncKey" autocomplete="new-password" data-tp="set.syncKeyNew">
+          <button class="btn btn-outline-primary" data-a="setSyncKey"><i class="fas fa-key me-1"></i><span data-t="btn.save"></span></button></div>
+        <div class="small mb-3" id="syncKeyState"></div>
+        <div class="sw"><label for="spw" data-t="set.syncPasswords"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="spw" data-set="SyncPasswords"></div></div>
+        <div class="d-flex align-items-center gap-2 mt-3">
+          <button class="btn btn-primary" data-a="syncNow" id="syncNow"><i class="fas fa-arrows-rotate me-1"></i><span data-t="set.syncNow"></span></button>
+          <button class="btn btn-outline-secondary" data-a="syncOff" id="syncOff" data-t="set.syncOff"></button>
+        </div>
+        <div class="hint mt-3" id="syncLast"></div>
+        <div class="hint" id="syncPcs"></div>
+        <div class="small mt-1" id="syncStatus"></div>
+        <div class="small text-danger mt-1" id="syncError"></div>
       </div></div>
     </section>
 
