@@ -11,7 +11,9 @@
   .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px; }
   td, th { vertical-align: middle; }
   .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tt { max-width: 360px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tt { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  td.name { max-width: 0; width: 100%; }
+  td.name .badge { flex: none; }
   .bar { height: 4px; border-radius: 2px; background: var(--bs-primary); opacity: .6; }
 </style>
 </head>

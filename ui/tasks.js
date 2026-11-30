@@ -8,7 +8,7 @@
     $('total').textContent = t('tm.total', d.mem, d.procs);
     const max = Math.max(1, Math.max.apply(null, (d.rows || []).map(function (r) { return r.js; })));
     $('rows').innerHTML = (d.rows || []).map(function (r) {
-      return '<tr><td><div class="d-flex align-items-center gap-2">' + acb.icon(r.favicon, r.title, r.url, 16) +
+      return '<tr><td class="name"><div class="d-flex align-items-center gap-2">' + acb.icon(r.favicon, r.title, r.url, 16) +
         '<div class="tt' + (r.active ? ' fw-semibold' : '') + '" title="' + esc(r.url) + '">' + esc(r.title) + '</div>' +
         (r.audible ? '<i class="fas fa-volume-high text-body-secondary"></i>' : '') + (r.asleep ? '<span class="badge text-bg-secondary">' + esc(t('sleep.asleep')) + '</span>' : '') +
         '</div>' + (r.asleep ? '' : '<div class="bar mt-1" style="width:' + Math.round(r.js / max * 100) + '%"></div>') + '</td>' +
