@@ -171,16 +171,16 @@ namespace ArtCore.Browser
                 index = Tabs.IndexOf(after) + 1;
                 while (index < Tabs.Count && Tabs[index].Opener == after) index++;
                 t.Opener = after;
+                // a tab opened from a grouped tab goes into the group (not past its end)
+                if (after.Group != null)
+                {
+                    index = Math.Min(index, Tabs.FindLastIndex(x => x.Group == after.Group) + 1);
+                    t.Group = after.Group;
+                }
             }
             else index = Tabs.Count;
             Tabs.Insert(Math.Max(pinned ? 0 : pinnedCount, Math.Min(index, Tabs.Count)), t);
-            // a tab opened from a grouped tab joins the group (when it lands inside it)
-            if (!pinned && after?.Group != null && Tabs.Contains(after))
-            {
-                int i = Tabs.IndexOf(t);
-                var next = i < Tabs.Count - 1 ? Tabs[i + 1].Group : null;
-                if (Tabs[i - 1].Group == after.Group || next == after.Group) t.Group = after.Group;
-            }
+            if (pinned) t.Group = null;
             if (activate) Activate(t);
             else SendTabs();
             App.SessionChanged();
@@ -334,7 +334,7 @@ namespace ArtCore.Browser
                     @internal = t.IsInternal, newTab = t.IsNewTab, secure = t.IsSecure, canBack = t.CanBack, canFwd = t.CanForward,
                     loading = t.Loading, blocked = t.Blocked, adOn, starred = (!t.IsInternal || t.IsReader) && App.Bookmarks.IsBookmarked(t.DisplayUrl),
                     zoom = t.Zoom, engine = s.Engine().Name, dlActive = App.Downloads.HasActive,
-                    reader = t.Readerable && t.IsWeb, readerOn = t.IsReader,
+                    reader = t.Readerable && t.IsPage, readerOn = t.IsReader,
                     media = s.MediaButton && t.IsWeb && (MediaSites.IsVideoPage(t.DisplayUrl) || t.HasVideo),
                     translate = translated || (s.OfferTranslate && t.IsWeb && PageTranslate.ShouldOffer(t.PageLang, t.PageScript, s.TranslateTarget())),
                     translated,

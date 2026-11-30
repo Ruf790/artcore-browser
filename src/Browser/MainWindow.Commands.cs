@@ -503,7 +503,7 @@ namespace ArtCore.Browser
             var s = App.Settings;
             switch (kind)
             {
-                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsWeb || t.IsReader) };
+                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader) };
                 case "groupmenu":
                 {
                     var g = GroupById(WebUi.Str(m, "gid"));
@@ -533,7 +533,7 @@ namespace ArtCore.Browser
                         langs = PageTranslate.Languages.Select(l => new { code = l, name = Loc.T("lang." + l.Replace("-", "")) }).ToList(),
                     };
                 }
-                case "capture": return new { web = t?.View != null && (t.IsWeb || t.IsReader) };
+                case "capture": return new { web = t?.View != null && (t.IsPage || t.IsReader) };
                 case "tabactions":
                     return new
                     {

@@ -139,7 +139,16 @@ namespace ArtCore.Browser
         protected override void OnFullscreenModeChange(IWebBrowser chromiumWebBrowser, IBrowser browser, bool fullscreen)
         {
             // in picture in picture the video fills the small window; the browser window stays as it is
-            _t.Ui(() => { if (!_t.InPip) _t.Window.SetFullScreen(_t, fullscreen); });
+            _t.Ui(() =>
+            {
+                if (_t.PipFullscreen)
+                {
+                    if (!fullscreen) _t.PipFullscreen = false;
+                    else if (!_t.InPip) _t.View?.ExecuteScriptAsync("document.fullscreenElement&&document.exitFullscreen()");
+                    return;
+                }
+                if (!_t.InPip) _t.Window.SetFullScreen(_t, fullscreen);
+            });
         }
     }
 
@@ -313,7 +322,7 @@ namespace ArtCore.Browser
                 model.InsertSeparatorAt(at++);
             }
             model.AddSeparator();
-            if (plain && sel.Length == 0 && (_t.IsWeb || _t.IsReader))
+            if (plain && sel.Length == 0 && (_t.IsPage || _t.IsReader))
             {
                 if (_t.IsWeb)
                 {

@@ -61,6 +61,8 @@ namespace ArtCore.Browser
         public bool IsInternal => UrlInput.IsInternal(Url) && ErrorUrl.Length == 0;
         public bool IsReader => UrlInput.IsReader(Url) && ErrorUrl.Length == 0;
         public bool IsWeb => !IsInternal && DisplayUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+        /// <summary>A web page or a local HTML file (the reading view and screenshots work for both).</summary>
+        public bool IsPage => IsWeb || (!IsInternal && DisplayUrl.StartsWith("file:", StringComparison.OrdinalIgnoreCase));
         public string Host => UrlInput.HostOf(DisplayUrl);
         public string DisplayUrl => ErrorUrl.Length > 0 ? ErrorUrl : IsReader ? UrlInput.ReaderSource(Url) : Url;
         public bool IsSecure => DisplayUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && ErrorUrl.Length == 0;
@@ -271,9 +273,11 @@ namespace ArtCore.Browser
         {
             if (e.Frame == null || !e.Frame.IsValid || !e.Frame.IsMain) return;
             var url = e.Frame.Url ?? "";
-            if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return;
+            bool http = url.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+            if (!http && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
             e.Frame.ExecuteJavaScriptAsync(WebEnv.AudioWatchScript);
             e.Frame.ExecuteJavaScriptAsync(WebEnv.PageInfoScript);
+            if (!http) return;
             var s = App.Settings;
             if (Window.IsPrivate) return;
             if (s.SavePasswords) e.Frame.ExecuteJavaScriptAsync(WebEnv.PasswordWatchScript);
@@ -389,7 +393,7 @@ namespace ArtCore.Browser
                 if (CanBack) GoBack(); else Navigate(src);
                 return;
             }
-            if (View == null || !View.IsBrowserInitialized || !IsWeb) return;
+            if (View == null || !View.IsBrowserInitialized || !IsPage) return;
             string json = "";
             try
             {
@@ -407,6 +411,8 @@ namespace ArtCore.Browser
         PipWindow? _pip;
         bool _pipClosing;
         public bool InPip => _pip != null;
+        /// <summary>The page's full screen was asked for by picture in picture (not by the user): the browser window must not follow it.</summary>
+        public bool PipFullscreen { get; set; }
 
         /// <summary>The page itself moves into a small window on top of everything, its biggest video shown full size there.
         /// Playback doesn't stop: it is the same page.</summary>
@@ -427,6 +433,8 @@ namespace ArtCore.Browser
             _pip.Show();
             Window.OnPipChanged(this);
             await System.Threading.Tasks.Task.Delay(400);
+            if (_pip == null || View == null) return;
+            PipFullscreen = true;
             await WebEnv.RunWithUserGesture(View, "window.__acbPipVideo&&window.__acbPipVideo.requestFullscreen&&window.__acbPipVideo.requestFullscreen()");
         }
 
