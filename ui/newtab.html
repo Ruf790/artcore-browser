@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Новая вкладка</title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: 100%; overflow: auto; }
+  body { background: var(--ac-page); }
+  .ntp { min-height: 100%; height: auto; padding-bottom: 40px; }
+  .tile { cursor: pointer; position: relative; transition: transform .12s; }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.08); }
+  .tile .x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 6px; display: none; place-items: center;
+             font-size: 11px; color: var(--ac-muted); }
+  .tile:hover .x { display: grid; }
+  .tile .x:hover { background: var(--ac-hover); color: var(--bs-body-color); }
+  .tile .ic.img { background: var(--ac-hover); }
+  [data-bs-theme=dark] .tile .ic.img { background: rgba(255,255,255,.92); }
+  .tile .t { max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .private-ntp { background: radial-gradient(900px 500px at 50% -10%, rgba(124,77,255,.35), transparent 65%), #17141f !important; }
+  .tiles { grid-template-columns: repeat(auto-fill, 108px); width: min(640px, 90%); justify-content: center; }
+  footer { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--ac-muted); }
+</style>
+</head>
+<body data-page="newtab">
+<div class="ntp" id="ntp">
+  <button class="tb-btn position-absolute" style="top:12px;right:14px" id="cust" data-tt="newtab.customize"><i class="fas fa-sliders"></i></button>
+  <div class="brand"><img src="logo.png"><div class="n">ArtCore <b>Browser</b></div></div>
+  <form class="input-group search shadow-sm rounded-pill" id="f" autocomplete="off">
+    <input class="form-control" id="q" spellcheck="false">
+    <button class="btn btn-primary" type="submit"><i class="fas fa-magnifying-glass"></i></button>
+  </form>
+  <div class="card mt-5 border-0 d-none" id="priv" style="max-width:560px;background:rgba(124,77,255,.12)">
+    <div class="card-body text-center p-4">
+      <i class="fas fa-user-secret fa-2x mb-3" style="color:#a78bfa"></i>
+      <h5 class="card-title" data-t="newtab.privateTitle"></h5>
+      <p class="card-text text-body-secondary mb-0" data-t="newtab.privateText"></p>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+</div>
+<script src="bridge.js"></script>
+<script>
+(function () {
+  'use strict';
+  const send = acb.send, t = acb.t, esc = acb.esc;
+  document.title = '';
+  acb.on('init', function (m) {
+    document.title = t('tab.new');
+    const p = !!m.priv;
+    document.getElementById('ntp').classList.toggle('private-ntp', p);
+    document.getElementById('priv').classList.toggle('d-none', !p);
+    document.getElementById('q').placeholder = p ? t('newtab.searchPrivate', m.engine) : t('newtab.search', m.engine);
+    const box = document.getElementById('tiles');
+    box.classList.toggle('d-none', p || !m.showTiles);
+    const tiles = m.tiles || [];
+    box.innerHTML = tiles.map(function (x) {
+      const ic = x.icon ? '<span class="ic img"><img src="' + esc(x.icon) + '" width="26" height="26" onerror="this.parentNode.outerHTML=\'<span class=&quot;ic&quot; style=&quot;background:' + acb.colorFor(x.url) + '&quot;>' + esc((x.title || '?').charAt(0).toUpperCase()) + '</span>\'"></span>'
+                        : '<span class="ic" style="background:' + acb.colorFor(x.url) + '">' + esc((x.title || '?').charAt(0).toUpperCase()) + '</span>';
+      return '<a class="tile card text-decoration-none text-body" href="' + esc(x.url) + '" title="' + esc(x.title + '\n' + x.url) + '">' + ic +
+             '<span class="t">' + esc(x.title) + '</span><span class="x" data-hide="' + esc(x.url) + '" title="' + esc(t('newtab.remove')) + '"><i class="fas fa-xmark"></i></span></a>';
+    }).join('') + (tiles.length < 10 ? '<a class="tile card text-decoration-none text-body-secondary" href="#" id="add" style="border-style:dashed"><span class="ic text-body-secondary" style="border:1px dashed currentColor"><i class="fas fa-plus"></i></span>' + esc(t('newtab.add')) + '</a>' : '');
+    setTimeout(function () { document.getElementById('q').focus(); }, 50);
+    window.__acbReady = true;
+  });
+  document.getElementById('tiles').addEventListener('click', function (e) {
+    const x = e.target.closest('[data-hide]');
+    if (x) { e.preventDefault(); send('hideTile', { url: x.dataset.hide }); return; }
+    if (e.target.closest('#add')) { e.preventDefault(); send('addTile'); }
+  });
+  document.getElementById('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const v = document.getElementById('q').value;
+    if (v.trim()) send('search', { q: v });
+  });
+  document.getElementById('cust').onclick = function () { send('settings', { section: 'appearance' }); };
+})();
+</script>
+</body>
+</html>

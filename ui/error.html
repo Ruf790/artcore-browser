@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: 100%; overflow: auto; }
+  body { background: var(--ac-page); display: flex; align-items: flex-start; justify-content: center; }
+  .box { max-width: 620px; margin-top: 14vh; padding: 0 24px; }
+  .big { font-size: 56px; color: var(--ac-muted); }
+  code { word-break: break-all; }
+</style>
+</head>
+<body data-page="error">
+<div class="box">
+  <i class="fas fa-plug-circle-exclamation big mb-3"></i>
+  <h3 class="mb-2" data-t="err.title"></h3>
+  <p class="text-body-secondary mb-1"><span data-t="err.text"></span> <code id="url"></code></p>
+  <ul class="text-body-secondary small mt-3">
+    <li data-t="err.hint1"></li>
+    <li data-t="err.hint2"></li>
+    <li data-t="err.hint3"></li>
+  </ul>
+  <p class="small text-body-tertiary" id="code"></p>
+  <button class="btn btn-primary" id="retry"><i class="fas fa-rotate-right me-1"></i><span data-t="err.retry"></span></button>
+</div>
+<script src="bridge.js"></script>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const u = q.get('u') || '';
+  document.getElementById('url').textContent = u;
+  document.getElementById('code').textContent = (q.get('c') || '') + (q.get('t') ? ' · ' + q.get('t') : '');
+  document.title = u.replace(/^https?:\/\//, '');
+  document.getElementById('retry').onclick = function () { acb.send('retry', { url: u }); };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using ArtCore.Browser.Core;
+using CefSharp;
+
+namespace ArtCore.Browser
+{
+    /// <summary>The browser's own pages inside tabs: the new tab page, settings, the error page.</summary>
+    public sealed class PageController
+    {
+        readonly MainWindow _w;
+        public PageController(MainWindow w) { _w = w; }
+
+        static string Kind(BrowserTab t)
+        {
+            if (t.ErrorUrl.Length > 0) return "error";
+            if (t.IsNewTab) return "newtab";
+            if (t.IsSettings) return "settings";
+            if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
+            return "";
+        }
+
+        public void OnActivated(BrowserTab t) { }
+
+        public void Handle(BrowserTab t, string type, JsonElement m)
+        {
+            var ui = t.PageUi;
+            if (ui == null) return;
+            var kind = Kind(t);
+            Program.Trace("page message " + type + " kind=" + kind + " url=" + t.Url);
+            if (type == "ready") { ui.Reset(); ui.OnReady(Init(t, kind)); return; }
+            switch (kind)
+            {
+                case "newtab": NewTab(t, type, m); break;
+                case "settings": Settings(t, type, m); break;
+                case "error":
+                    if (type == "retry") t.Navigate(WebUi.Str(m, "url"));
+                    break;
+            }
+        }
+
+        object Init(BrowserTab t, string kind)
+        {
+            var s = App.Settings;
+            switch (kind)
+            {
+                case "newtab":
+                    return new
+                    {
+                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, priv = _w.IsPrivate,
+                        engine = s.Engine().Name, showTiles = s.NewTabShowTiles && !_w.IsPrivate, tiles = Tiles(),
+                    };
+                case "settings":
+                    var section = t.Url.Length > AppInfo.SettingsUrl.Length ? t.Url.Substring(AppInfo.SettingsUrl.Length).Trim('/') : "";
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark, settings = Values(), extra = Extra(), section };
+                default:
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+            }
+        }
+
+        /// <summary>Theme, language, tiles changed: every open page of ours gets its data again.</summary>
+        public void BroadcastInit()
+        {
+            foreach (var t in _w.Tabs)
+            {
+                var kind = Kind(t);
+                if (kind.Length > 0 && t.PageUi?.Ready == true) t.PageUi.Send(Init(t, kind));
+            }
+            _w.Flyout.Reinit();
+            _w.Suggest.Reinit();
+        }
+
+        public void ShowSection(BrowserTab t, string section) => t.PageUi?.Send(new { type = "section", section });
+
+        // ------------------------------------------------------------------ new tab page
+
+        List<object> Tiles()
+        {
+            var s = App.Settings;
+            var tiles = new List<Tile>();
+            foreach (var p in s.PinnedTiles) tiles.Add(new Tile { Title = p.Title, Url = p.Url, Icon = App.History.FaviconForHost(UrlInput.HostOf(p.Url)) });
+            var hidden = new HashSet<string>(s.HiddenTiles);
+            foreach (var x in App.History.TopSites(20, hidden))
+            {
+                if (tiles.Count >= 9) break;
+                if (!tiles.Exists(y => DomainUtil.Registrable(UrlInput.HostOf(y.Url)) == DomainUtil.Registrable(UrlInput.HostOf(x.Url)))) tiles.Add(x);
+            }
+            if (tiles.Count == 0)
+                foreach (var d in DefaultTiles)
+                    if (!hidden.Contains(UrlInput.HostOf(d.Url))) tiles.Add(d);
+            return tiles.Select(x => (object)new { title = x.Title, url = x.Url, icon = x.Icon }).ToList();
+        }
+
+        static readonly Tile[] DefaultTiles =
+        {
+            new Tile { Title = "YouTube", Url = "https://www.youtube.com/" },
+            new Tile { Title = "Google", Url = "https://www.google.com/" },
+            new Tile { Title = "Wikipedia", Url = "https://www.wikipedia.org/" },
+            new Tile { Title = "GitHub", Url = "https://github.com/" },
+            new Tile { Title = "ArtCore", Url = "https://github.com/Ruf790" },
+        };
+
+        void NewTab(BrowserTab t, string type, JsonElement m)
+        {
+            var s = App.Settings;
+            switch (type)
+            {
+                case "search":
+                    var q = WebUi.Str(m, "q");
+                    if (q.Trim().Length > 0) _w.Navigate(UrlInput.Resolve(q, s.Engine()), false);
+                    break;
+                case "hideTile":
+                    var url = WebUi.Str(m, "url");
+                    s.PinnedTiles.RemoveAll(x => x.Url == url);
+                    var host = UrlInput.HostOf(url);
+                    if (host.Length > 0 && !s.HiddenTiles.Contains(host)) s.HiddenTiles.Add(host);
+                    App.SaveSettings();
+                    App.BroadcastPages();
+                    break;
+                case "addTile":
+                    var r = Dialogs.Input(_w, Loc.T("newtab.addTitle"), new[] { Loc.T("fav.name"), Loc.T("fav.url") }, new[] { "", "" });
+                    if (r == null || !UrlInput.TryAsAddress(r[1], out var u)) break;
+                    s.PinnedTiles.Add(new Tile { Title = r[0].Trim().Length > 0 ? r[0].Trim() : HistoryStore.SiteTitle(UrlInput.HostOf(u)), Url = u });
+                    s.HiddenTiles.Remove(UrlInput.HostOf(u));
+                    App.SaveSettings();
+                    App.BroadcastPages();
+                    break;
+                case "settings":
+                    _w.OpenSettings(WebUi.Str(m, "section"));
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ settings page
+
+        static Dictionary<string, object> Values()
+        {
+            var s = App.Settings;
+            return new Dictionary<string, object>
+            {
+                ["Theme"] = s.Theme, ["Language"] = s.Language, ["VerticalTabs"] = s.VerticalTabs, ["VerticalTabsCollapsed"] = s.VerticalTabsCollapsed,
+                ["ConfirmCloseTabs"] = s.ConfirmCloseTabs, ["FavoritesBar"] = s.FavoritesBar, ["ShowHomeButton"] = s.ShowHomeButton,
+                ["HomePage"] = s.HomePage, ["ShowFavoritesButton"] = s.ShowFavoritesButton, ["ShowHistoryButton"] = s.ShowHistoryButton,
+                ["ShowDownloadsButton"] = s.ShowDownloadsButton, ["NewTabShowTiles"] = s.NewTabShowTiles, ["Startup"] = s.Startup,
+                ["StartupPages"] = s.StartupPages, ["SearchEngine"] = s.SearchEngine, ["CustomSearchUrl"] = s.CustomSearchUrl,
+                ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
+                ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
+                ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
+                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
+            };
+        }
+
+        static Dictionary<string, object> Extra()
+        {
+            var s = App.Settings;
+            var f = WebEnv.Filters;
+            var builtIn = Core.Settings.FilterLists_Default().Select(x => x.Url).ToList();
+            return new Dictionary<string, object>
+            {
+                ["engines"] = SearchEngines.All.Select(e => new { id = e.Id, name = e.Name }).ToList(),
+                ["ad"] = new { network = f.NetworkRules, cosmetic = f.CosmeticRules },
+                ["lists"] = s.FilterLists.Select(l => new
+                {
+                    name = l.Name, url = l.Url, enabled = l.Enabled, rules = l.Rules, builtIn = builtIn.Contains(l.Url),
+                    updated = l.Updated > DateTime.MinValue.AddDays(1) ? l.Updated.ToLocalTime().ToString("g", Loc.Culture) : "",
+                }).ToList(),
+                ["myFilters"] = FilterLists.LoadCustomRules(),
+                ["allowed"] = s.AdBlockAllowSites.ToList(),
+                ["dlFolder"] = Downloads.Folder(),
+                ["client"] = ArtCoreApps.FindClient(s.ClientPath),
+                ["browsers"] = BookmarkStore.FindBrowserFiles().Select(kv => kv.Key).ToList(),
+                ["about"] = new { version = AppInfo.Version, engine = CefSetup.EngineVersion, data = AppPaths.DataDir, portable = AppPaths.IsPortable },
+                ["passwords"] = App.Passwords.Data.Logins.OrderBy(l => l.Origin).Select(l => new
+                {
+                    id = l.Id, origin = l.Origin, user = l.User, favicon = App.History.FaviconForHost(UrlInput.HostOf(l.Origin)), shown = "",
+                }).ToList(),
+                ["never"] = App.Passwords.Data.Never.ToList(),
+            };
+        }
+
+        void Reply(BrowserTab t, bool extra = true) =>
+            t.PageUi?.Send(extra ? (object)new { type = "settings", settings = Values(), extra = Extra() } : new { type = "settings", settings = Values() });
+
+        void Status(BrowserTab t, string key, string text)
+        {
+            var d = new Dictionary<string, object> { ["type"] = "status", [key] = text };
+            t.PageUi?.Send(d);
+        }
+
+        void Settings(BrowserTab t, string type, JsonElement m)
+        {
+            if (type == "set") { Set(t, WebUi.Str(m, "key"), m.GetProperty("value")); return; }
+            if (type == "action") { _ = Action(t, WebUi.Str(m, "a"), m); return; }
+        }
+
+        void Set(BrowserTab t, string key, JsonElement v)
+        {
+            var s = App.Settings;
+            string str = v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            bool b = v.ValueKind == JsonValueKind.True;
+            switch (key)
+            {
+                case "Theme": s.Theme = str; break;
+                case "Language": s.Language = str; break;
+                case "VerticalTabs": s.VerticalTabs = b; break;
+                case "VerticalTabsCollapsed": s.VerticalTabsCollapsed = b; break;
+                case "ConfirmCloseTabs": s.ConfirmCloseTabs = b; break;
+                case "FavoritesBar": s.FavoritesBar = str; break;
+                case "ShowHomeButton": s.ShowHomeButton = b; break;
+                case "HomePage": s.HomePage = str.Trim(); break;
+                case "ShowFavoritesButton": s.ShowFavoritesButton = b; break;
+                case "ShowHistoryButton": s.ShowHistoryButton = b; break;
+                case "ShowDownloadsButton": s.ShowDownloadsButton = b; break;
+                case "NewTabShowTiles": s.NewTabShowTiles = b; break;
+                case "Startup": s.Startup = str; break;
+                case "StartupPages":
+                    s.StartupPages = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : new List<string>();
+                    break;
+                case "SearchEngine": s.SearchEngine = str; break;
+                case "CustomSearchUrl": s.CustomSearchUrl = str.Trim(); break;
+                case "SearchSuggestions": s.SearchSuggestions = b; break;
+                case "AdBlock": s.AdBlock = b; break;
+                case "DoNotTrack": s.DoNotTrack = b; break;
+                case "BlockThirdPartyCookies": s.BlockThirdPartyCookies = b; break;
+                case "ClearOnExit": s.ClearOnExit = b; break;
+                case "SavePasswords": s.SavePasswords = b; break;
+                case "Autofill": s.Autofill = b; break;
+                case "AskWhereToSave": s.AskWhereToSave = b; break;
+                case "OpenDownloadsPanel": s.OpenDownloadsPanel = b; break;
+                case "TorrentsToClient": s.TorrentsToClient = b; break;
+                case "MagnetsToClient": s.MagnetsToClient = b; break;
+                case "CheckUpdates": s.CheckUpdates = b; break;
+                default: return;
+            }
+            s.Normalize();
+            App.SaveSettings();
+            switch (key)
+            {
+                case "Theme": App.ApplyTheme(); break;
+                case "Language": Loc.SetLanguage(s.Language); break;
+                case "AdBlock": App.RefreshAdBlockEverywhere(); break;
+                case "BlockThirdPartyCookies": App.ApplyCookiePolicy(); break;
+                case "SearchEngine": case "CustomSearchUrl": case "NewTabShowTiles": App.BroadcastPages(); break;
+                default: App.ApplySettingsEverywhere(); break;
+            }
+            Reply(t, key == "Language");
+        }
+
+        async Task Action(BrowserTab t, string a, JsonElement m)
+        {
+            var s = App.Settings;
+            switch (a)
+            {
+                case "resetTiles":
+                    s.PinnedTiles.Clear();
+                    s.HiddenTiles.Clear();
+                    App.SaveSettings();
+                    App.BroadcastPages();
+                    break;
+                case "useOpenPages":
+                    s.StartupPages = _w.Tabs.Where(x => !x.IsInternal).Select(x => x.DisplayUrl).ToList();
+                    s.Startup = "pages";
+                    App.SaveSettings();
+                    Reply(t, false);
+                    break;
+                case "updateLists":
+                    Status(t, "lists", Loc.T("set.listsUpdating"));
+                    try
+                    {
+                        var errors = await WebEnv.UpdateFiltersAsync(true);
+                        Status(t, "lists", errors.Count == 0 ? Loc.T("set.listsUpdated") : string.Join("; ", errors));
+                    }
+                    catch (Exception ex) { Status(t, "lists", ex.Message); }
+                    await Task.Delay(1500);
+                    Reply(t);
+                    break;
+                case "addList":
+                {
+                    var url = WebUi.Str(m, "url").Trim();
+                    if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http") || s.FilterLists.Any(l => l.Url == url)) break;
+                    var name = Path.GetFileNameWithoutExtension(u.LocalPath);
+                    s.FilterLists.Add(new FilterListInfo { Name = u.Host + (name.Length > 0 ? " · " + name : ""), Url = url });
+                    App.SaveSettings();
+                    Reply(t);
+                    await Action(t, "updateLists", m);
+                    break;
+                }
+                case "removeList":
+                {
+                    int i = WebUi.Int(m, "i", -1);
+                    if (i < 0 || i >= s.FilterLists.Count) break;
+                    s.FilterLists.RemoveAt(i);
+                    App.SaveSettings();
+                    WebEnv.RebuildFilters();
+                    Reply(t);
+                    break;
+                }
+                case "toggleList":
+                {
+                    int i = WebUi.Int(m, "i", -1);
+                    if (i < 0 || i >= s.FilterLists.Count) break;
+                    s.FilterLists[i].Enabled = WebUi.Bool(m, "on");
+                    App.SaveSettings();
+                    if (s.FilterLists[i].Enabled && !File.Exists(FilterLists.CacheFile(s.FilterLists[i]))) await Action(t, "updateLists", m);
+                    else { WebEnv.RebuildFilters(); await Task.Delay(1500); Reply(t); }
+                    break;
+                }
+                case "saveFilters":
+                    FilterLists.SaveCustomRules(WebUi.Str(m, "text"));
+                    WebEnv.RebuildFilters();
+                    Status(t, "lists", Loc.T("set.filtersSaved"));
+                    await Task.Delay(1000);
+                    Reply(t);
+                    break;
+                case "removeAllowed":
+                    s.SetAdBlockAllowed(WebUi.Str(m, "site"), false);
+                    App.SaveSettings();
+                    WebEnv.RebuildFilters();
+                    Reply(t);
+                    break;
+                case "clearData":
+                    await App.ClearData(WebUi.Int(m, "hours"), WebUi.Bool(m, "history"), WebUi.Bool(m, "cookies"), WebUi.Bool(m, "cache"),
+                                        WebUi.Bool(m, "downloads"), WebUi.Bool(m, "passwords"));
+                    Status(t, "clear", Loc.T("set.cleared"));
+                    Reply(t);
+                    break;
+                case "pickFolder":
+                    using (var dlg = new System.Windows.Forms.FolderBrowserDialog { SelectedPath = Downloads.Folder(), ShowNewFolderButton = true })
+                    {
+                        if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                        {
+                            s.DownloadFolder = dlg.SelectedPath;
+                            App.SaveSettings();
+                        }
+                    }
+                    Reply(t);
+                    break;
+                case "pickClient":
+                {
+                    var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "ArtCoreClient.exe|ArtCoreClient.exe|*.exe|*.exe", FileName = ArtCoreApps.ClientExe };
+                    if (dlg.ShowDialog(_w) == true)
+                    {
+                        s.ClientPath = dlg.FileName;
+                        App.SaveSettings();
+                    }
+                    Reply(t);
+                    break;
+                }
+                case "getClient": _w.AddTab(ArtCoreApps.ClientReleases, true, t); break;
+                case "makeDefault":
+                    try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString(AppInfo.Name)) { UseShellExecute = true }); }
+                    catch (Exception)
+                    {
+                        try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true }); } catch (Exception) { }
+                    }
+                    break;
+                case "importBrowser":
+                {
+                    var name = WebUi.Str(m, "name");
+                    var file = BookmarkStore.FindBrowserFiles().FirstOrDefault(kv => kv.Key == name).Value;
+                    if (file == null) break;
+                    try
+                    {
+                        int n = App.Bookmarks.ImportChromium(File.ReadAllText(file, Encoding.UTF8), Loc.T("set.importedFrom", name));
+                        Status(t, "import", Loc.T("set.imported", n));
+                    }
+                    catch (Exception ex) { Status(t, "import", ex.Message); }
+                    break;
+                }
+                case "importHtml":
+                {
+                    var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "HTML|*.html;*.htm" };
+                    if (dlg.ShowDialog(_w) != true) break;
+                    try
+                    {
+                        int n = App.Bookmarks.ImportHtml(File.ReadAllText(dlg.FileName, Encoding.UTF8), Loc.T("set.importedFile"));
+                        Status(t, "import", Loc.T("set.imported", n));
+                    }
+                    catch (Exception ex) { Status(t, "import", ex.Message); }
+                    break;
+                }
+                case "exportHtml":
+                {
+                    var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "HTML|*.html", FileName = "favorites_" + DateTime.Now.ToString("yyyy_MM_dd") + ".html" };
+                    if (dlg.ShowDialog(_w) != true) break;
+                    try
+                    {
+                        File.WriteAllText(dlg.FileName, App.Bookmarks.ExportHtml(), new UTF8Encoding(false));
+                        Status(t, "import", Loc.T("set.exported", dlg.FileName));
+                    }
+                    catch (Exception ex) { Status(t, "import", ex.Message); }
+                    break;
+                }
+                case "checkUpdate":
+                    Status(t, "update", Loc.T("update.checking"));
+                    try
+                    {
+                        var info = await Updater.CheckAsync();
+                        s.LastUpdateCheck = DateTime.UtcNow;
+                        App.SaveSettings();
+                        Status(t, "update", info == null ? Loc.T("update.none") : "");
+                        if (info != null) Dialogs.Update(_w, info);
+                    }
+                    catch (Exception ex) { Status(t, "update", Loc.T("update.failed", ex.Message)); }
+                    break;
+                case "revealPw":
+                {
+                    var l = App.Passwords.Data.Logins.FirstOrDefault(x => x.Id == WebUi.Str(m, "id"));
+                    if (l != null) t.PageUi?.Send(new { type = "password", id = l.Id, value = App.Passwords.Reveal(l) });
+                    break;
+                }
+                case "copyPw":
+                {
+                    var l = App.Passwords.Data.Logins.FirstOrDefault(x => x.Id == WebUi.Str(m, "id"));
+                    if (l != null) { App.Copy(App.Passwords.Reveal(l)); _w.Toast(Loc.T("set.pwCopied"), "fa-key"); }
+                    break;
+                }
+                case "removePw":
+                    App.Passwords.Remove(WebUi.Str(m, "id"));
+                    Reply(t);
+                    break;
+                case "removeNever":
+                    App.Passwords.RemoveNever(WebUi.Str(m, "origin"));
+                    Reply(t);
+                    break;
+            }
+        }
+    }
+}

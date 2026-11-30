@@ -1,0 +1,157 @@
+# Builds ArtCoreBrowser.exe (with its own Chromium) + Setup.exe on Windows; runs the core tests on Linux and Windows.
+# Every push / PR: installer and screenshots as artifacts, screenshots also on the "screenshots" branch.
+# Publishing a release (Releases → Draft a new release → tag 2.0.0 → Publish): the installer and a portable zip are attached.
+name: Build
+
+on:
+  push:
+    branches-ignore: [screenshots]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Core tests (addresses, search, favorites, history, ad blocker, passwords, updates, strings)
+        run: dotnet run -c Release --project tests/Core.Tests
+
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Check version matches the release tag
+        if: github.event_name == 'release'
+        shell: pwsh
+        run: |
+          $tag = "${{ github.event.release.tag_name }}".TrimStart("v", "V")
+          $code = (Select-String -Path src/Core/AppInfo.cs -Pattern 'Version = "([^"]+)"').Matches[0].Groups[1].Value
+          $iss = (Select-String -Path setup.iss -Pattern '#define AppVersion\s+"([^"]+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $code -or $tag -ne $iss) {
+            Write-Error "Release tag $tag does not match the code version (AppInfo.cs: $code, setup.iss: $iss)."
+            exit 1
+          }
+
+      - name: Core tests on Windows
+        run: dotnet run -c Release --project tests/Core.Tests
+
+      - name: Build (WPF on .NET Framework 4.8 + CefSharp / Chromium)
+        run: dotnet build src/Browser/ArtCoreBrowser.csproj -c Release -o dist/ArtCoreBrowser
+
+      - name: CefSharp API (printed when the build fails, to fix handler signatures)
+        if: failure()
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem "$env:USERPROFILE\.nuget\packages\cefsharp.common" -Recurse -Filter CefSharp.dll | Where-Object { $_.FullName -match 'net4' } | Select-Object -First 1
+          Write-Host "CefSharp.dll: $($dll.FullName)"
+          $a = [Reflection.Assembly]::LoadFrom($dll.FullName)
+          foreach ($n in 'CefSharp.Handler.RequestHandler','CefSharp.Handler.ResourceRequestHandler','CefSharp.Handler.LifeSpanHandler',
+                         'CefSharp.Handler.DisplayHandler','CefSharp.Handler.DownloadHandler','CefSharp.IKeyboardHandler','CefSharp.IFindHandler',
+                         'CefSharp.IContextMenuHandler','CefSharp.IDownloadItemCallback','CefSharp.DownloadItem') {
+            $t = $a.GetType($n)
+            if ($t -eq $null) { Write-Host "== $n : NOT FOUND"; continue }
+            Write-Host "== $n"
+            $t.GetMethods([Reflection.BindingFlags]'Instance,Public,NonPublic,DeclaredOnly') | Where-Object { $_.IsVirtual -or $t.IsInterface } |
+              ForEach-Object { Write-Host ("  " + $_.ToString()) }
+            $t.GetProperties() | ForEach-Object { Write-Host ("  prop " + $_.PropertyType.Name + " " + $_.Name) }
+          }
+
+      - name: Visual C++ runtime next to the exe, Chromium languages trimmed to Russian and English
+        shell: pwsh
+        run: |
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') { Copy-Item "$env:WINDIR\System32\$f" dist/ArtCoreBrowser/ }
+          Get-ChildItem dist/ArtCoreBrowser/locales -Filter *.pak | Where-Object { $_.Name -notin @('ru.pak','en-US.pak') } | Remove-Item
+          Get-ChildItem dist/ArtCoreBrowser -Include *.pdb,*.xml -Recurse | Remove-Item
+          Remove-Item dist/ArtCoreBrowser/ui/mockup.html -ErrorAction SilentlyContinue
+          $mb = [math]::Round(((Get-ChildItem dist/ArtCoreBrowser -Recurse | Measure-Object Length -Sum).Sum / 1MB), 1)
+          Write-Host "dist size: $mb MB"
+          Get-ChildItem dist/ArtCoreBrowser | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Self-test the built exe (Chromium, frame, new tab, ad blocking, download, tabs, settings, panels, InPrivate) + screenshots
+        shell: pwsh
+        run: |
+          Remove-Item "$env:TEMP\artcore_browser_*.txt" -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath "dist\ArtCoreBrowser\ArtCoreBrowser.exe" -ArgumentList "--screenshot", "$pwd\shots" -Wait -PassThru
+          Write-Host "exit code: $($p.ExitCode)"
+          Get-Content "$env:TEMP\artcore_browser_start.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\artcore_browser_crash.txt" -ErrorAction SilentlyContinue
+          Get-Content "$env:TEMP\artcore_browser_selftest.txt" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { Write-Error "self-test failed (exit $($p.ExitCode))"; exit 1 }
+
+      - name: Logs of the self-test run
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Content "$env:TEMP\artcore_browser_selftest_data\errors.log" -ErrorAction SilentlyContinue
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2; StartTime=(Get-Date).AddMinutes(-15)} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+          Get-Content "$env:TEMP\artcore_browser_selftest_data\chromium.log" -Tail 60 -ErrorAction SilentlyContinue
+
+      - name: Screenshots to the "screenshots" branch
+        if: always() && github.event_name == 'push'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path shots)) { exit 0 }
+          Set-Location shots
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b screenshots
+          git add .
+          git commit -q -m "Screenshots of ${{ github.sha }} (${{ github.ref_name }})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
+          Set-Location ..
+          Remove-Item -Recurse -Force shots/.git
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ github.sha }}
+          path: shots/*
+          if-no-files-found: ignore
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+                  Where-Object { Test-Path $_ } | Select-Object -First 1
+          & $iscc setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem installer | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE dist/ArtCoreBrowser/LICENSE.txt
+          Copy-Item THIRD-PARTY.md dist/ArtCoreBrowser/THIRD-PARTY.txt
+          Set-Content dist/ArtCoreBrowser/portable.ini "[ArtCore]`r`n; delete this file to keep the data in %APPDATA%\ArtCoreBrowser"
+          Compress-Archive -Path dist/ArtCoreBrowser -DestinationPath installer/ArtCoreBrowser-portable.zip -CompressionLevel Optimal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArtCoreBrowser-${{ github.sha }}
+          path: installer/*
+
+      - name: Attach to the published release
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" installer/* --clobber --repo "${{ github.repository }}"

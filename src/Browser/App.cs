@@ -1,0 +1,551 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+using ArtCore.Browser.Core;
+using CefSharp;
+using Microsoft.Win32;
+
+namespace ArtCore.Browser
+{
+    public static class Program
+    {
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
+            try
+            {
+                var app = new App();
+                return app.Start(args);
+            }
+            catch (Exception ex)
+            {
+                Crash(ex);
+                return 2;
+            }
+        }
+
+        /// <summary>A crash before the window exists: the reason goes to %TEMP%\artcore_browser_crash.txt.</summary>
+        public static void Crash(Exception? ex)
+        {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_crash.txt"), DateTime.Now + " " + ex + Environment.NewLine); }
+            catch (Exception) { }
+        }
+
+        /// <summary>Steps of the start (self-test only), to see where a start stops.</summary>
+        public static void Trace(string step)
+        {
+            if (!App.SelfTestMode) return;
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_start.txt"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + step + Environment.NewLine); }
+            catch (Exception) { }
+        }
+    }
+
+    public sealed class App : Application
+    {
+        public static Settings Settings { get; private set; } = new Settings();
+        public static HistoryStore History { get; private set; } = new HistoryStore();
+        public static BookmarkStore Bookmarks { get; private set; } = new BookmarkStore();
+        public static DownloadManager Downloads { get; private set; } = null!;
+        public static PasswordStore Passwords { get; private set; } = new PasswordStore(null, b => b, b => b);
+        public static SessionData Session { get; private set; } = new SessionData();
+        public static new readonly List<MainWindow> Windows = new List<MainWindow>();
+        public static MainWindow? LastActive;
+        public static bool SelfTestMode, ShuttingDown;
+        static readonly Dictionary<string, string> ClosedIcons = new Dictionary<string, string>();
+        static DispatcherTimer? _autosave, _sessionTimer;
+        static Mutex? _appMutex;
+        static IRequestContext? _private;
+
+        /// <summary>InPrivate windows: a Chromium profile in memory only, forgotten with the last InPrivate window.</summary>
+        public static IRequestContext PrivateContext
+        {
+            get
+            {
+                if (_private == null)
+                {
+                    _private = new RequestContext(new RequestContextSettings { CachePath = "" });
+                    // the scheme of the browser's own pages is registered per profile
+                    _private.RegisterSchemeHandlerFactory(AppInfo.Scheme, "", new ArtCoreSchemeFactory());
+                }
+                return _private;
+            }
+        }
+
+        public int Start(string[] argv)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            DispatcherUnhandledException += OnUnhandled;
+            var args = argv.ToList();
+            bool selftest = args.Remove("--selftest");
+            string? shots = null;
+            int si = args.IndexOf("--screenshot");
+            if (si >= 0 && si + 1 < args.Count) { shots = args[si + 1]; args.RemoveRange(si, 2); }
+            SelfTestMode = selftest || shots != null;
+
+            if (SelfTestMode)
+            {
+                var tmp = Path.Combine(Path.GetTempPath(), "artcore_browser_selftest_data");
+                try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch (Exception) { }
+                AppPaths.Override(tmp);
+            }
+            else
+            {
+                if (!SingleInstance.Start(args, Dispatcher, OnRemoteArgs)) return 0;
+                _appMutex = new Mutex(false, "ArtCoreBrowserMutex");    // setup.iss closes the browser before updating
+            }
+
+            Program.Trace("start");
+            Settings = Settings.Load();
+            Loc.SetLanguage(Settings.Language);
+            ClearProfileIfAsked();
+            Program.Trace("settings loaded, starting Chromium " + Cef.ChromiumVersion);
+            bool cefOk;
+            try { cefOk = CefSetup.Initialize(); }
+            catch (Exception ex) { Program.Crash(ex); Program.Trace("Chromium failed: " + ex.Message); throw; }
+            Program.Trace("Chromium started: " + cefOk);
+            if (!cefOk)
+            {
+                MessageBox.Show(Loc.T("cef.failed"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+                return 1;
+            }
+            Theme.Apply(Settings);
+            History = HistoryStore.Open();
+            Bookmarks = BookmarkStore.Open();
+            Passwords = new PasswordStore(AppPaths.DataFile("passwords.json"),
+                b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
+                b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+            Downloads = new DownloadManager();
+            Session = ArtCore.Browser.Core.Session.Load();
+            WebEnv.RebuildFilters();
+            ApplyCookiePolicy();
+            SystemEvents.UserPreferenceChanged += (s, a) =>
+            {
+                if (Settings.Theme == "system") Dispatcher.BeginInvoke(new Action(ApplyTheme));
+            };
+            _autosave = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _autosave.Tick += (s, a) => SaveData();
+            _autosave.Start();
+            _sessionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _sessionTimer.Tick += (s, a) => { _sessionTimer!.Stop(); SaveSession(null); };
+
+            Program.Trace("stores loaded");
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Program.Trace("dispatcher running");
+                if (SelfTestMode) { SelfTest.Run(shots); return; }
+                StartWindows(args);
+                _ = UpdateFiltersLater();
+                _ = CheckUpdatesLater();
+            }));
+            int code = Run();
+            SaveData();
+            Cef.Shutdown();
+            if (Settings.ClearOnExit && !SelfTestMode) DeleteProfile();
+            return code;
+        }
+
+        void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+        {
+            Program.Crash(e.Exception);
+            try { File.AppendAllText(AppPaths.DataFile("errors.log"), DateTime.Now + " " + e.Exception + Environment.NewLine + Environment.NewLine); }
+            catch (Exception) { }
+            e.Handled = true;
+        }
+
+        // ------------------------------------------------------------------ windows
+
+        static void StartWindows(List<string> args)
+        {
+            ParseArgs(args, out var urls, out var isPrivate, out _);
+            if (isPrivate) { OpenWindow(true, urls); return; }
+            var s = Settings;
+            MainWindow? first = null;
+            if (s.Startup == "restore" && Session.Windows.Count > 0)
+            {
+                foreach (var sw in Session.Windows.Where(x => x.Tabs.Count > 0))
+                    first = first ?? OpenWindow(false, null, sw);
+            }
+            else if (s.Startup == "pages" && s.StartupPages.Count > 0)
+                first = OpenWindow(false, s.StartupPages.Select(p => UrlInput.Resolve(p, s.Engine())).ToList());
+            if (first == null) first = OpenWindow(false, urls);
+            else foreach (var u in urls) first.AddTab(u);
+        }
+
+        static void ParseArgs(IEnumerable<string> args, out List<string> urls, out bool isPrivate, out bool newWindow)
+        {
+            urls = new List<string>();
+            isPrivate = newWindow = false;
+            foreach (var a0 in args)
+            {
+                var a = a0.Trim();
+                if (a.Length == 0) continue;
+                var l = a.ToLowerInvariant();
+                if (l == "--private" || l == "-inprivate" || l == "--inprivate") { isPrivate = true; continue; }
+                if (l == "--new-window") { newWindow = true; continue; }
+                if (l.StartsWith("--")) continue;
+                urls.Add(UrlInput.Resolve(a, Settings.Engine()));
+            }
+        }
+
+        static void OnRemoteArgs(string[] args)
+        {
+            ParseArgs(args, out var urls, out var isPrivate, out var newWindow);
+            if (isPrivate) { OpenWindow(true, urls); return; }
+            var target = LastActive != null && !LastActive.IsPrivate && Windows.Contains(LastActive) ? LastActive : Windows.FirstOrDefault(w => !w.IsPrivate);
+            if (target == null || newWindow || urls.Count == 0) { OpenWindow(false, urls); return; }
+            foreach (var u in urls) target.AddTab(u);
+            BringToFront(target);
+        }
+
+        public static void BringToFront(Window w)
+        {
+            if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+            w.Activate();
+            w.Topmost = true;
+            w.Topmost = false;
+            w.Focus();
+        }
+
+        public static MainWindow OpenWindow(bool isPrivate, IList<string>? urls, SessionWindow? restore = null)
+        {
+            var w = new MainWindow(isPrivate);
+            var s = Settings;
+            bool firstNormal = !isPrivate && !Windows.Any(x => !x.IsPrivate);
+            w.Width = s.WinWidth;
+            w.Height = s.WinHeight;
+            if (firstNormal && !double.IsNaN(s.WinLeft) && OnScreen(s.WinLeft, s.WinTop, s.WinWidth, s.WinHeight))
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = s.WinLeft;
+                w.Top = s.WinTop;
+            }
+            else if (LastActive != null && Windows.Contains(LastActive) && LastActive.WindowState == WindowState.Normal)
+            {
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = LastActive.Left + 32;
+                w.Top = LastActive.Top + 32;
+            }
+            else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Windows.Add(w);
+            w.Show();
+            if (firstNormal && s.WinMaximized && !SelfTestMode) w.WindowState = WindowState.Maximized;
+            if (restore != null)
+            {
+                foreach (var t in restore.Tabs) w.AddTab(t.Url, false, null, t.Pinned, t.Title);
+                if (w.Tabs.Count > 0) w.Activate(w.Tabs[Math.Max(0, Math.Min(restore.Active, w.Tabs.Count - 1))]);
+            }
+            if (urls != null) foreach (var u in urls) w.AddTab(u);
+            if (w.Tabs.Count == 0) w.AddTab(null);
+            LastActive = w;
+            return w;
+        }
+
+        static bool OnScreen(double left, double top, double width, double height)
+        {
+            var vl = SystemParameters.VirtualScreenLeft;
+            var vt = SystemParameters.VirtualScreenTop;
+            return left + width > vl + 80 && top >= vt - 10 && left < vl + SystemParameters.VirtualScreenWidth - 80
+                   && top < vt + SystemParameters.VirtualScreenHeight - 60;
+        }
+
+        public static MainWindow? WindowOf(IWebBrowser b)
+        {
+            foreach (var w in Windows)
+                foreach (var t in w.Tabs)
+                    if (ReferenceEquals(t.View, b)) return w;
+            return null;
+        }
+
+        public static void OnWindowClosing(MainWindow w)
+        {
+            if (w.IsPrivate) return;
+            bool last = Windows.Count(x => !x.IsPrivate) == 1;
+            var s = Settings;
+            if (w.WindowState == WindowState.Normal)
+            {
+                s.WinLeft = w.Left; s.WinTop = w.Top; s.WinWidth = w.Width; s.WinHeight = w.Height;
+            }
+            else
+            {
+                var b = w.RestoreBounds;
+                if (!b.IsEmpty) { s.WinLeft = b.Left; s.WinTop = b.Top; s.WinWidth = b.Width; s.WinHeight = b.Height; }
+            }
+            s.WinMaximized = w.WindowState == WindowState.Maximized;
+            SaveSettings();
+            SaveSession(last || ShuttingDown ? null : w);
+        }
+
+        public static void OnWindowClosed(MainWindow w)
+        {
+            Windows.Remove(w);
+            if (LastActive == w) LastActive = Windows.LastOrDefault();
+            if (w.IsPrivate && !Windows.Any(x => x.IsPrivate) && _private != null)
+            {
+                // the next InPrivate window starts with a clean profile
+                _private = null;
+            }
+            if (Windows.Count == 0 && !SelfTestMode) Current.Shutdown();
+        }
+
+        public static void ExitAll()
+        {
+            ShuttingDown = true;
+            SaveSession(null);
+            foreach (var w in Windows.ToList()) w.Close();
+            if (SelfTestMode) return;
+            if (Windows.Count == 0) Current.Shutdown();
+        }
+
+        // ------------------------------------------------------------------ session, data
+
+        public static void SessionChanged()
+        {
+            if (_sessionTimer == null || ShuttingDown) return;
+            _sessionTimer.Stop();
+            _sessionTimer.Start();
+        }
+
+        public static void SaveSession(MainWindow? except)
+        {
+            var normal = Windows.Where(w => !w.IsPrivate && w != except).ToList();
+            if (normal.Count == 0 && except == null) return;
+            Session.Windows = normal.Select(w => w.Snapshot()).Where(sw => sw.Tabs.Count > 0).ToList();
+            try { ArtCore.Browser.Core.Session.Save(Session); } catch (Exception) { }
+        }
+
+        public static void RememberClosed(SessionTab t, string favicon)
+        {
+            Session.Closed.RemoveAll(c => c.Url == t.Url);
+            Session.Closed.Insert(0, t);
+            if (Session.Closed.Count > 25) Session.Closed.RemoveRange(25, Session.Closed.Count - 25);
+            if (favicon.Length > 0) ClosedIcons[t.Url] = favicon;
+        }
+
+        public static string ClosedFavicon(string url) => ClosedIcons.TryGetValue(url, out var f) ? f : App.History.FaviconForHost(UrlInput.HostOf(url));
+
+        public static SessionTab? TakeClosed(int index = -1)
+        {
+            if (Session.Closed.Count == 0) return null;
+            if (index < 0 || index >= Session.Closed.Count) index = 0;
+            var t = Session.Closed[index];
+            Session.Closed.RemoveAt(index);
+            return t;
+        }
+
+        static void SaveData()
+        {
+            try { History.Save(); } catch (Exception) { }
+            try { Downloads?.Save(); } catch (Exception) { }
+        }
+
+        public static void SaveSettings()
+        {
+            try { Settings.Save(); } catch (Exception) { }
+        }
+
+        // ------------------------------------------------------------------ applying settings everywhere
+
+        public static void ApplyTheme()
+        {
+            Theme.Apply(Settings);
+            foreach (var w in Windows) w.ApplySettings();
+        }
+
+        public static void ApplySettingsEverywhere()
+        {
+            foreach (var w in Windows) w.ApplySettings();
+        }
+
+        public static void RefreshAdBlockEverywhere()
+        {
+            WebEnv.RebuildFilters();
+            foreach (var w in Windows) w.SendNav();
+        }
+
+        public static void BroadcastPages()
+        {
+            foreach (var w in Windows) w.Pages.BroadcastInit();
+        }
+
+        /// <summary>Third-party cookies on / off (Chromium's own preference).</summary>
+        public static void ApplyCookiePolicy()
+        {
+            int mode = Settings.BlockThirdPartyCookies ? 1 : 0;
+            Cef.UIThreadTaskFactory.StartNew(() =>
+            {
+                try
+                {
+                    Cef.GetGlobalRequestContext().SetPreference("profile.cookie_controls_mode", mode, out _);
+                    Cef.GetGlobalRequestContext().SetPreference("profile.block_third_party_cookies", mode == 1, out _);
+                }
+                catch (Exception) { }
+            });
+        }
+
+        public static async Task ClearData(int hours, bool history, bool cookies, bool cache, bool downloads, bool passwords)
+        {
+            DateTime? since = hours > 0 ? DateTime.UtcNow.AddHours(-hours) : (DateTime?)null;
+            if (history) { History.Clear(since); History.Save(); }
+            if (downloads) Downloads.ClearFinished();
+            if (passwords) Passwords.Clear();
+            if (cookies)
+            {
+                try { await Cef.GetGlobalCookieManager().DeleteCookiesAsync("", ""); } catch (Exception) { }
+            }
+            if (cache)
+            {
+                var browser = Windows.SelectMany(w => w.Tabs).Select(t => t.View).FirstOrDefault(v => v != null && v.IsBrowserInitialized)?.GetBrowser();
+                if (browser != null)
+                {
+                    try { await browser.ExecuteDevToolsMethodAsync(0, "Network.clearBrowserCache"); } catch (Exception) { }
+                }
+            }
+        }
+
+        /// <summary>"Clear on exit" or a request to wipe the profile: done before Chromium starts, when nothing holds the files.</summary>
+        static void ClearProfileIfAsked()
+        {
+            var marker = Path.Combine(AppPaths.DataDir, "clear-profile");
+            if (!File.Exists(marker)) return;
+            DeleteProfile();
+            try { File.Delete(marker); } catch (Exception) { }
+        }
+
+        static void DeleteProfile()
+        {
+            try
+            {
+                if (Directory.Exists(AppPaths.ProfileDir)) Directory.Delete(AppPaths.ProfileDir, true);
+                History.Clear();
+                History.Save();
+            }
+            catch (Exception)
+            {
+                try { File.WriteAllText(Path.Combine(AppPaths.DataDir, "clear-profile"), ""); } catch (Exception) { }
+            }
+        }
+
+        // ------------------------------------------------------------------ small helpers
+
+        public static void Copy(string text)
+        {
+            try { Clipboard.SetText(text ?? ""); } catch (Exception) { }
+        }
+
+        public static void OpenFolder(string path)
+        {
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception) { }
+        }
+
+        public static void OpenFile(string path)
+        {
+            try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception) { }
+        }
+
+        public static void ShowInFolder(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) Process.Start("explorer.exe", "/select,\"" + path + "\"");
+                else OpenFolder(Path.GetDirectoryName(path) ?? ArtCore.Browser.Downloads.Folder());
+            }
+            catch (Exception) { }
+        }
+
+        // ------------------------------------------------------------------ background work
+
+        static async Task UpdateFiltersLater()
+        {
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            if (!Settings.AdBlock || !FilterLists.NeedUpdate(Settings, DateTime.UtcNow)) return;
+            try { await WebEnv.UpdateFiltersAsync(false); } catch (Exception) { }
+        }
+
+        static async Task CheckUpdatesLater()
+        {
+            if (!Settings.CheckUpdates || DateTime.UtcNow - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
+            await Task.Delay(TimeSpan.FromSeconds(20));
+            try
+            {
+                var info = await Updater.CheckAsync();
+                Settings.LastUpdateCheck = DateTime.UtcNow;
+                SaveSettings();
+                if (info != null && info.Version != Settings.SkippedVersion && LastActive != null) Dialogs.Update(LastActive, info);
+            }
+            catch (Exception) { }
+        }
+    }
+
+    /// <summary>One browser process per user: later starts hand their arguments over a named pipe.</summary>
+    static class SingleInstance
+    {
+        static Mutex? _mutex;
+
+        static string Name
+        {
+            get
+            {
+                var user = new string(Environment.UserName.Where(char.IsLetterOrDigit).ToArray());
+                var name = "ArtCoreBrowser-" + user;
+                if (AppPaths.IsPortable) name += "-" + (AppPaths.AppDir.ToLowerInvariant().GetHashCode() & 0x7fffffff);
+                return name;
+            }
+        }
+
+        public static bool Start(List<string> args, Dispatcher dispatcher, Action<string[]> onRemote)
+        {
+            _mutex = new Mutex(true, "Local\\" + Name, out bool created);
+            if (!created)
+            {
+                Send(args);
+                return false;
+            }
+            var th = new Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        using (var server = new NamedPipeServerStream(Name, PipeDirection.In, 1, PipeTransmissionMode.Byte))
+                        {
+                            server.WaitForConnection();
+                            using (var r = new StreamReader(server, Encoding.UTF8))
+                            {
+                                var lines = r.ReadToEnd().Split('\n');
+                                dispatcher.BeginInvoke(new Action(() => onRemote(lines)));
+                            }
+                        }
+                    }
+                    catch (Exception) { Thread.Sleep(300); }
+                }
+            }) { IsBackground = true, Name = "single-instance pipe" };
+            th.Start();
+            return true;
+        }
+
+        static void Send(List<string> args)
+        {
+            try
+            {
+                using (var c = new NamedPipeClientStream(".", Name, PipeDirection.Out))
+                {
+                    c.Connect(4000);
+                    var bytes = Encoding.UTF8.GetBytes(string.Join("\n", args));
+                    c.Write(bytes, 0, bytes.Length);
+                    c.Flush();
+                }
+            }
+            catch (Exception) { }
+        }
+    }
+}

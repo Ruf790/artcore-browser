@@ -1,0 +1,74 @@
+using System;
+using System.IO;
+
+namespace ArtCore.Browser.Core
+{
+    /// <summary>Name, version and the places where the browser keeps its files.</summary>
+    public static class AppInfo
+    {
+        public const string Name = "ArtCore Browser";
+        public const string Version = "2.0.0";
+        public const string Repo = "Ruf790/artcore-browser";
+        public const string ExeName = "ArtCoreBrowser.exe";
+        public const string RepoUrl = "https://github.com/" + Repo;
+
+        /// <summary>The browser's own pages, served from the ui folder by the artcore:// scheme.</summary>
+        public const string Scheme = "artcore";
+        public const string NewTabUrl = "artcore://newtab/";
+        public const string SettingsUrl = "artcore://settings/";
+        public const string UiUrl = "artcore://ui/";
+
+        public static int[] VersionParts()
+        {
+            var parts = Version.Split('.');
+            var r = new int[parts.Length];
+            for (int i = 0; i < parts.Length; i++) r[i] = int.Parse(parts[i]);
+            return r;
+        }
+    }
+
+    /// <summary>Where settings, bookmarks, history and the WebView2 profile live.
+    /// portable.ini next to the exe keeps everything in .\Data; ARTCORE_BROWSER_DATA overrides (tests, self-test).</summary>
+    public static class AppPaths
+    {
+        static string? _override = Environment.GetEnvironmentVariable("ARTCORE_BROWSER_DATA");
+
+        public static void Override(string? dir) => _override = string.IsNullOrEmpty(dir) ? null : dir;
+
+        public static string AppDir => AppDomain.CurrentDomain.BaseDirectory;
+
+        public static bool IsPortable => _override == null && File.Exists(Path.Combine(AppDir, "portable.ini"));
+
+        public static string DataDir
+        {
+            get
+            {
+                if (_override != null) return _override;
+                if (IsPortable) return Path.Combine(AppDir, "Data");
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ArtCoreBrowser");
+            }
+        }
+
+        /// <summary>The Chromium profile (cookies, cache, local storage). Kept in Local AppData: it is big.</summary>
+        public static string ProfileDir
+        {
+            get
+            {
+                if (_override != null) return Path.Combine(_override, "Profile");
+                if (IsPortable) return Path.Combine(AppDir, "Data", "Profile");
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArtCoreBrowser", "Profile");
+            }
+        }
+
+        public static string FiltersDir => Path.Combine(DataDir, "Filters");
+
+        /// <summary>The interface (HTML, Bootstrap, Font Awesome) next to the exe.</summary>
+        public static string UiDir => Path.Combine(AppDir, "ui");
+
+        public static string DataFile(string name)
+        {
+            Directory.CreateDirectory(DataDir);
+            return Path.Combine(DataDir, name);
+        }
+    }
+}

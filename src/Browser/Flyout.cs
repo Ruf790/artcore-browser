@@ -1,0 +1,146 @@
+using System;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using ArtCore.Browser.Core;
+using CefSharp;
+using WpfBrowser = CefSharp.Wpf.ChromiumWebBrowser;
+
+namespace ArtCore.Browser
+{
+    /// <summary>A drop-down panel (flyout.html) in a pop-up window over the page: menus, favorites, history, downloads,
+    /// site information, address suggestions. The page reports its size, the pop-up follows.</summary>
+    public sealed class Flyout
+    {
+        readonly MainWindow _w;
+        readonly bool _suggest;
+        readonly Popup _popup;
+        readonly WpfBrowser _view;
+        readonly WebUi _ui;
+        Rect _anchor;
+        bool _alignRight, _atPoint;
+        string _closedKind = "";
+        DateTime _closedAt;
+
+        public string Kind { get; private set; } = "";
+        public bool IsOpen => _popup.IsOpen;
+
+        public Flyout(MainWindow w, bool suggest)
+        {
+            _w = w;
+            _suggest = suggest;
+            _view = new WpfBrowser(AppInfo.UiUrl + "flyout.html") { Width = 380, Height = 40 };
+            _view.BrowserSettings.BackgroundColor = Cef.ColorSetARGB(0, 0, 0, 0);
+            _view.MenuHandler = new NoMenuHandler();
+            if (suggest) _view.Focusable = false;
+            _ui = new WebUi(_view);
+            _view.JavascriptMessageReceived += OnMessage;
+            _popup = new Popup
+            {
+                AllowsTransparency = true, StaysOpen = suggest, Placement = PlacementMode.Relative, Child = _view,
+                Focusable = !suggest, PlacementTarget = w.ShellView,
+            };
+            _popup.Closed += (s, e) =>
+            {
+                _closedKind = Kind;
+                _closedAt = DateTime.UtcNow;
+                Kind = "";
+            };
+        }
+
+        void OnMessage(object? sender, JavascriptMessageReceivedEventArgs e)
+        {
+            var text = e.Message as string;
+            if (string.IsNullOrEmpty(text)) return;
+            _w.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    using (var doc = JsonDocument.Parse(text!))
+                    {
+                        var m = doc.RootElement;
+                        var type = WebUi.Str(m, "type");
+                        if (type == "ready") { _ui.OnReady(Init()); return; }
+                        if (type == "size") { Resize(WebUi.Num(m, "w"), WebUi.Num(m, "h")); return; }
+                        _w.Command(type, m);
+                    }
+                }
+                catch (JsonException) { }
+            }));
+        }
+
+        object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+
+        /// <summary>Theme or language changed.</summary>
+        public void Reinit()
+        {
+            if (_ui.Ready) _ui.Send(Init());
+        }
+
+        public void Show(string kind, object data, Rect anchor, bool alignRight, bool atPoint)
+        {
+            // a second click on the button that opened the panel closes it (the click itself already closed it)
+            if (!_suggest && kind == _closedKind && (DateTime.UtcNow - _closedAt).TotalMilliseconds < 350 && kind != "tabmenu" && kind != "favmenu")
+            {
+                _closedKind = "";
+                return;
+            }
+            Kind = kind;
+            _anchor = anchor;
+            _alignRight = alignRight;
+            _atPoint = atPoint;
+            _ui.Send(new { type = "show", kind, data });
+            Position();
+            if (!_popup.IsOpen) _popup.IsOpen = true;
+            if (!_suggest) _w.Dispatcher.BeginInvoke(new Action(() => _view.Focus()), DispatcherPriority.Input);
+        }
+
+        public void Update(object data)
+        {
+            if (!_popup.IsOpen || Kind.Length == 0) return;
+            _ui.Send(new { type = "update", kind = Kind, data });
+        }
+
+        public void RefreshFavorites()
+        {
+            if (Kind == "favorites" || Kind == "folder") Update(_w.FlyoutData(Kind, default(JsonElement)));
+        }
+
+        public void RefreshDownloads()
+        {
+            if (Kind == "downloads") Update(_w.FlyoutData("downloads", default(JsonElement)));
+        }
+
+        void Resize(double w, double h)
+        {
+            if (w > 0) _view.Width = w;
+            if (h > 0) _view.Height = Math.Min(h, Math.Max(200, _w.ActualHeight - _anchor.Bottom - 20));
+            Position();
+        }
+
+        void Position()
+        {
+            double width = _view.Width;
+            double x = _atPoint ? _anchor.X - 12 : _alignRight ? _anchor.Right - width + 12 : _anchor.X - 12;
+            double y = _atPoint ? _anchor.Y : _anchor.Bottom + 2;
+            double maxX = _w.ShellView.ActualWidth - width + 12;
+            if (x > maxX) x = maxX;
+            if (x < -12) x = -12;
+            if (_atPoint && y + _view.Height > _w.ShellView.ActualHeight) y = Math.Max(0, _w.ShellView.ActualHeight - _view.Height);
+            _popup.HorizontalOffset = x;
+            _popup.VerticalOffset = y;
+        }
+
+        public void Hide()
+        {
+            if (_popup.IsOpen) _popup.IsOpen = false;
+        }
+
+        public void Close()
+        {
+            Hide();
+            try { _view.Dispose(); } catch (Exception) { }
+        }
+    }
+}
