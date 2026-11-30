@@ -299,15 +299,11 @@ namespace ArtCore.Browser
             var text = e.Message as string;
             Program.Trace("message tab" + Id + " " + (e.Message?.GetType().Name ?? "null") + " " + (text ?? "").Substring(0, Math.Min(80, (text ?? "").Length)));
             if (string.IsNullOrEmpty(text)) return;
-            string frameUrl;
-            bool own;
-            try
-            {
-                if (e.Frame == null || !e.Frame.IsValid) return;
-                frameUrl = e.Frame.Url ?? "";
-                own = frameUrl.StartsWith(AppInfo.Scheme + ":", StringComparison.OrdinalIgnoreCase) && e.Frame.IsMain;
-            }
-            catch (Exception) { return; }
+            // the frame is not always usable here; the tab's address tells who speaks: no web page lives at artcore://
+            string frameUrl = _pageUrl;
+            try { if (e.Frame != null && e.Frame.IsValid) frameUrl = e.Frame.Url ?? frameUrl; } catch (Exception) { }
+            bool own = _pageUrl.StartsWith(AppInfo.Scheme + "://", StringComparison.OrdinalIgnoreCase)
+                       && frameUrl.StartsWith(AppInfo.Scheme + "://", StringComparison.OrdinalIgnoreCase);
             Ui(() =>
             {
                 try
