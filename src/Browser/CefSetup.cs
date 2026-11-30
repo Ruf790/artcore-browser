@@ -53,7 +53,7 @@ namespace ArtCore.Browser
     public sealed class ArtCoreSchemeFactory : ISchemeHandlerFactory
     {
         static readonly string[] SettingsSections =
-            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync" };
+            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import" };
 
         public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
         {
@@ -66,7 +66,8 @@ namespace ArtCore.Browser
             else if (host == "settings" && Array.IndexOf(SettingsSections, path.ToLowerInvariant()) >= 0) file = "settings.html";
             else if (host == "error" && path.Length == 0) file = "error.html";
             else if (host == "reader" && path.Length == 0) file = "reader.html";
-            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader") file = path;
+            else if (host == "source" && path.Length == 0) file = "source.html";
+            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source") file = path;
             else return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
 
             var root = Path.GetFullPath(AppPaths.UiDir);

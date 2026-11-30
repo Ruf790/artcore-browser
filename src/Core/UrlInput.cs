@@ -164,9 +164,25 @@ namespace ArtCore.Browser.Core
         public static string ReaderOf(string source) => AppInfo.ReaderUrl + "?src=" + Uri.EscapeDataString(source ?? "");
 
         /// <summary>The page shown in a reading view ("" when it is not one).</summary>
-        public static string ReaderSource(string url)
+        public static string ReaderSource(string url) => IsReader(url) ? SrcParam(url) : "";
+
+        public static bool IsSource(string url) =>
+            !string.IsNullOrEmpty(url) && url.StartsWith(AppInfo.SourceUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The source view of a page: artcore://source/?src=… (what "view-source:" becomes).</summary>
+        public static string SourceOf(string page) => AppInfo.SourceUrl + "?src=" + Uri.EscapeDataString(page ?? "");
+
+        public static string SourcePage(string url) => IsSource(url) ? SrcParam(url) : "";
+
+        /// <summary>Addresses the browser shows its own way: view-source:X opens the source view.</summary>
+        public static string Canonical(string url)
         {
-            if (!IsReader(url)) return "";
+            if (url != null && url.StartsWith("view-source:", StringComparison.OrdinalIgnoreCase)) return SourceOf(url.Substring(12));
+            return url ?? "";
+        }
+
+        static string SrcParam(string url)
+        {
             int q = url.IndexOf("?src=", StringComparison.Ordinal);
             if (q < 0) return "";
             var v = url.Substring(q + 5);

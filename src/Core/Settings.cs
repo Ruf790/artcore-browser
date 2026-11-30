@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ArtCore.Browser.Core
 {
@@ -104,6 +105,12 @@ namespace ArtCore.Browser.Core
         public bool WinMaximized { get; set; }
         public bool ConfirmCloseTabs { get; set; } = true;
 
+        // tabs and memory
+        public bool SleepTabs { get; set; } = true;
+        public int SleepAfterMinutes { get; set; } = 30;
+        public List<string> SleepExcept { get; set; } = new List<string>();
+        public bool ImportOffered { get; set; }
+
         public static List<FilterListInfo> FilterLists_Default() => new List<FilterListInfo>
         {
             new FilterListInfo { Name = "EasyList", Url = "https://easylist.to/easylist/easylist.txt" },
@@ -139,10 +146,18 @@ namespace ArtCore.Browser.Core
             if (HiddenTiles == null) HiddenTiles = new List<string>();
             if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
             if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
+            if (Array.IndexOf(TabTools.SleepChoices, SleepAfterMinutes) < 0) SleepAfterMinutes = 30;
+            if (SleepExcept == null) SleepExcept = new List<string>();
             if (ReaderFontSize < 12 || ReaderFontSize > 40) ReaderFontSize = 20;
             if (ReaderTheme != "sepia" && ReaderTheme != "dark") ReaderTheme = "light";
             if (ReaderWidth < 480 || ReaderWidth > 1400) ReaderWidth = 720;
             if (TranslateTo.Length > 0 && Array.IndexOf(PageTranslate.Languages, TranslateTo) < 0) TranslateTo = "";
+        }
+
+        public bool NeverSleeps(string host)
+        {
+            host = (host ?? "").ToLowerInvariant();
+            return SleepExcept.Any(s => { var a = s.Trim().ToLowerInvariant(); return a.Length > 0 && (host == a || host.EndsWith("." + a)); });
         }
 
         public string TranslateTarget() => TranslateTo.Length > 0 ? TranslateTo : Language;

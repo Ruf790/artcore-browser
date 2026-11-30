@@ -208,11 +208,91 @@ namespace ArtCore.Browser
             p.Close();
 
             await V21(w, pageUrl);
+            await V22(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.2
+
+        static void Sql(string file, params string[] commands)
+        {
+            using (var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + file + ";Pooling=False"))
+            {
+                c.Open();
+                foreach (var sql in commands)
+                    using (var cmd = c.CreateCommand()) { cmd.CommandText = sql; cmd.ExecuteNonQuery(); }
+            }
+        }
+
+        static async Task V22(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+
+            // sleeping tabs
+            var t2 = w.AddTab(pageUrl, true, tab);
+            await Loaded(t2);
+            w.Activate(tab);
+            int slept = w.SleepIdleTabs(true);
+            Check("tab put to sleep", slept >= 1 && t2.Asleep && t2.View == null && !tab.Asleep);
+            Check("sleeping tab drawn", await JsTrue(w.ShellView, "document.querySelectorAll('.vtab.asleep').length===1"));
+            w.Activate(t2);
+            await Loaded(t2);
+            Check("sleeping tab wakes up", !t2.Asleep && t2.View != null && t2.Url == pageUrl, t2.Url);
+
+            // duplicates, tab sets
+            w.AddTab(pageUrl, false, t2);
+            w.AddTab(pageUrl + "#again", false, t2);
+            int closed = w.CloseDuplicates();
+            Check("duplicate tabs closed", closed == 2 && w.Tabs.Count(x => x.DisplayUrl.StartsWith(pageUrl)) == 1, closed);
+            var set = w.SaveTabSet("Selftest set");
+            w.OpenTabSet(set.Id);
+            var sw = App.Windows.Last();
+            Check("tab set opens in a new window", sw != w && sw.Tabs.Count == w.Tabs.Count, sw.Tabs.Count + " / " + w.Tabs.Count);
+            sw.Close();
+            App.TabSets.Remove(set.Id);
+            w.Activate(tab);
+
+            // import: a Chromium profile (favorites + history), a Firefox profile, passwords from CSV
+            var dir = Path.Combine(AppPaths.DataDir, "import");
+            var chrome = Path.Combine(dir, "Chrome", "Default");
+            var fox = Path.Combine(dir, "Firefox", "x.default-release");
+            Directory.CreateDirectory(chrome);
+            Directory.CreateDirectory(fox);
+            File.WriteAllText(Path.Combine(chrome, "Bookmarks"),
+                "{\"roots\":{\"bookmark_bar\":{\"children\":[{\"type\":\"url\",\"name\":\"Chrome fav\",\"url\":\"https://selftest.artcore.invalid/chrome\"}]}}}");
+            long chromeNow = (DateTime.UtcNow - new DateTime(1601, 1, 1, 0, 0, 0, DateTimeKind.Utc)).Ticks / 10;
+            Sql(Path.Combine(chrome, "History"),
+                "CREATE TABLE urls(id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, typed_count INTEGER, last_visit_time INTEGER, hidden INTEGER)",
+                "INSERT INTO urls(url,title,visit_count,typed_count,last_visit_time,hidden) VALUES('https://selftest.artcore.invalid/chrome-history','From Chrome',3,0," + chromeNow + ",0)");
+            long foxNow = (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).Ticks / 10;
+            Sql(Path.Combine(fox, "places.sqlite"),
+                "CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT, title TEXT, visit_count INTEGER, hidden INTEGER, last_visit_date INTEGER)",
+                "CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, guid TEXT)",
+                "INSERT INTO moz_places VALUES(1,'https://selftest.artcore.invalid/firefox','Fox',2,0," + foxNow + ")",
+                "INSERT INTO moz_bookmarks VALUES(1,2,NULL,0,0,'','root________')",
+                "INSERT INTO moz_bookmarks VALUES(3,2,NULL,1,1,'toolbar','toolbar_____')",
+                "INSERT INTO moz_bookmarks VALUES(10,1,1,3,0,'Firefox fav','abcdefabcdef')");
+            var pc = new BrowserProfile { Id = "Chrome|Default", Browser = "Google Chrome", Dir = chrome };
+            var pf = new BrowserProfile { Id = "Firefox|x", Browser = "Firefox", Firefox = true, Dir = fox };
+            int favC = Importer.Favorites(pc), histC = Importer.History(pc), favF = Importer.Favorites(pf), histF = Importer.History(pf);
+            Check("import from Chrome", favC == 1 && histC == 1 && App.Bookmarks.IsBookmarked("https://selftest.artcore.invalid/chrome")
+                  && App.History.Get("https://selftest.artcore.invalid/chrome-history") != null, favC + " " + histC);
+            Check("import from Firefox", favF == 1 && histF == 1 && App.Bookmarks.IsBookmarked("https://selftest.artcore.invalid/firefox"), favF + " " + histF);
+            Check("import again doubles nothing", Importer.Favorites(pc) == 0);
+            var csv = Path.Combine(dir, "passwords.csv");
+            File.WriteAllText(csv, "name,url,username,password\nselftest,https://selftest.artcore.invalid/login,ruff,csv-secret\n");
+            int pw = Importer.Passwords(csv);
+            var got = App.Passwords.For("https://selftest.artcore.invalid/");
+            Check("passwords from CSV", pw == 1 && got.Count == 1 && App.Passwords.Reveal(got[0]) == "csv-secret", pw);
+            App.Passwords.Remove(got.FirstOrDefault()?.Id ?? "");
+            foreach (var u in new[] { "https://selftest.artcore.invalid/chrome", "https://selftest.artcore.invalid/firefox" }) App.Bookmarks.RemoveUrl(u);
+            foreach (var f in App.Bookmarks.Bar.Children!.Where(c => c.IsFolder && c.Children!.Count == 0).ToList()) App.Bookmarks.Remove(f);
+        }
 
         // ------------------------------------------------------------------ 2.1
 
@@ -234,10 +314,12 @@ namespace ArtCore.Browser
 
             // page source in a tab (not in Notepad)
             w.ViewSource(tab);
+            await WaitFor(() => w.Active != tab, 10000);
             var src = w.Active!;
             await Loaded(src);
-            Check("page source in a tab", src != tab && src.Url.StartsWith("view-source:") &&
-                  await JsTrue(src.View, "!!document.querySelector('.line-content')&&document.body.innerText.indexOf('selftest-ad')>=0"), src.Url);
+            Check("page source in a tab", src.IsSource && src.DisplayUrl == "view-source:" + pageUrl &&
+                  await JsTrue(src.View, "window.__acbReady===true&&document.querySelectorAll('#code .l').length>3&&document.body.innerText.indexOf('selftest-ad')>=0"),
+                  src.Url);
             w.CloseTab(src);
             w.Activate(tab);
 

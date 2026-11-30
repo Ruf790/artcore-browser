@@ -196,19 +196,11 @@ namespace ArtCore.Browser
                     break;
                 }
                 case "capture": Flyout.Hide(); CaptureCommand(WebUi.Str(m, "mode")); break;
+                case "tabs": TabsCommand(WebUi.Str(m, "cmd"), m); break;
             }
         }
 
         // ------------------------------------------------------------------ 2.1: edit menu, translation, video, screenshots
-
-        /// <summary>The page's source in a new tab (Chromium's view-source: page: line numbers, colors, wrapped lines).</summary>
-        public void ViewSource(BrowserTab t)
-        {
-            var url = t.DisplayUrl;
-            if (url.StartsWith("view-source:", StringComparison.OrdinalIgnoreCase)) return;
-            if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
-            AddTab("view-source:" + url, true, t);
-        }
 
         void ShowEditMenu(JsonElement m)
         {
@@ -420,6 +412,7 @@ namespace ArtCore.Browser
                 }
                 case "toGroup": { var g = GroupById(gid); if (g != null) JoinGroup(x, g); break; }
                 case "ungroupTab": LeaveGroup(x); break;
+                case "sleep": x.Sleep(); break;
                 case "newRight": AddTab(null, true, x); break;
                 case "reload": x.Reload(); break;
                 case "duplicate": AddTab(x.DisplayUrl, true, x); break;
@@ -546,7 +539,12 @@ namespace ArtCore.Browser
                 case "tabactions":
                     return new
                     {
-                        vertical = s.VerticalTabs,
+                        vertical = s.VerticalTabs, dupes = DuplicateCount(), asleep = Tabs.Count(x => x.Asleep || !x.IsCreated),
+                        awake = Tabs.Count(x => x.View != null && x != Active),
+                        tabs = Tabs.Select(x => new { id = x.Id, title = x.DisplayTitle, url = x.DisplayUrl, favicon = x.DisplayFavicon, active = x == Active,
+                                                      asleep = x.Asleep || !x.IsCreated }).ToList(),
+                        sets = App.TabSets.Data.Sets.Select(x => new { id = x.Id, name = x.Name, count = x.Window.Tabs.Count,
+                                                                      date = x.Saved.ToLocalTime().ToString("g", Loc.Culture) }).ToList(),
                         closed = App.Session.Closed.Take(8).Select(c => new { title = c.Title, url = c.Url, favicon = App.ClosedFavicon(c.Url) }).ToList(),
                     };
                 case "tabmenu":
@@ -557,6 +555,7 @@ namespace ArtCore.Browser
                     {
                         id = x.Id, pinned = x.Pinned, muted = x.Muted, count = Tabs.Count, index = Tabs.IndexOf(x), closedCount = App.Session.Closed.Count,
                         @internal = x.IsInternal, vertical = s.VerticalTabs, group = x.Group?.Id ?? "",
+                        canSleep = x != Active && x.View != null && !x.InPip && !x.Audible,
                         groups = Groups.Where(g => g != x.Group).Select(g => new { id = g.Id, title = g.Title, color = GroupColors.Hex(g.Color) }).ToList(),
                     };
                 }

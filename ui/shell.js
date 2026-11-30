@@ -55,12 +55,12 @@
   }
 
   function tabHtml(tb, vertical) {
-    const cls = (vertical ? 'vtab' : 'htab') + (tb.active ? ' active' : '') + (tb.pinned && !vertical ? ' pinned' : '')
+    const cls = (vertical ? 'vtab' : 'htab') + (tb.active ? ' active' : '') + (tb.pinned && !vertical ? ' pinned' : '') + (tb.asleep ? ' asleep' : '')
       + (tb.group && !vertical ? ' grouped' : '');
     const snd = tb.audible || tb.muted
       ? '<i class="snd fas ' + (tb.muted ? 'fa-volume-xmark' : 'fa-volume-high') + '" data-act="mute" title="' + esc(t('tab.mute')) + '"></i>' : '';
     const g = tb.group ? groups[tb.group] : null;
-    return '<div class="' + cls + '" data-id="' + tb.id + '" title="' + esc(tb.title) + '"' + (g && !vertical ? ' style="--gc:' + g.color + '"' : '') + '>' + tabIcon(tb)
+    return '<div class="' + cls + '" data-id="' + tb.id + '" title="' + esc(tb.title + (tb.asleep ? ' · ' + t('sleep.asleep') : '')) + '"' + (g && !vertical ? ' style="--gc:' + g.color + '"' : '') + '>' + tabIcon(tb)
       + '<span class="t">' + esc(tb.title) + '</span>' + snd
       + (tb.pinned ? '' : '<span class="x" data-act="close" title="' + esc(t('tab.close')) + '"><i class="fas fa-xmark"></i></span>') + '</div>';
   }
@@ -104,7 +104,7 @@
       const pinned = tabs.filter(function (x) { return x.pinned; });
       $('vpinned').classList.toggle('d-none', pinned.length === 0);
       $('vpinned').innerHTML = pinned.map(function (tb) {
-        return '<div class="p vtab' + (tb.active ? ' active' : '') + '" data-id="' + tb.id + '" title="' + esc(tb.title) + '">' + tabIcon(tb) + '</div>';
+        return '<div class="p vtab' + (tb.active ? ' active' : '') + (tb.asleep ? ' asleep' : '') + '" data-id="' + tb.id + '" title="' + esc(tb.title) + '">' + tabIcon(tb) + '</div>';
       }).join('');
       $('vtabs').innerHTML = tabsHtml(tabs.filter(function (x) { return !x.pinned; }), true);
       const a = tabs.find(function (x) { return x.active; });

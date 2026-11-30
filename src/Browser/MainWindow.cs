@@ -95,6 +95,7 @@ namespace ArtCore.Browser
             LocationChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); _status.IsOpen = false; };
             SizeChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); };
             Activated += (s, e) => { App.LastActive = this; SyncService.Look(); };
+            StartSleepTimer();
             Closing += OnClosing;
             App.Bookmarks.Changed += OnBookmarksChanged;
             Loc.Changed += OnLanguage;
@@ -191,7 +192,9 @@ namespace ArtCore.Browser
         {
             if (!Tabs.Contains(t)) return;
             if (Active != null && Active != t && Active.View != null && !Active.InPip) Active.View.Visible = false;
+            if (Active != null) Active.LastActive = DateTime.UtcNow;
             Active = t;
+            t.LastActive = DateTime.UtcNow;
             if (t.Group != null && t.Group.Collapsed) t.Group.Collapsed = false;
             t.EnsureCreated();
             t.View!.Visible = true;
@@ -314,6 +317,7 @@ namespace ArtCore.Browser
         {
             id = t.Id, title = t.DisplayTitle, url = t.DisplayUrl, favicon = t.DisplayFavicon, loading = t.Loading && !t.IsInternal,
             pinned = t.Pinned, active = t == Active, audible = t.Audible && !t.Muted, muted = t.Muted, group = t.Group?.Id ?? "", pip = t.InPip,
+            asleep = t.Asleep,
         };
 
         public void SendTabs() => Shell.Send(new { type = "tabs", tabs = Tabs.Select(TabInfo).ToList(), groups = Groups.Select(GroupInfo).ToList() });
@@ -567,6 +571,7 @@ namespace ArtCore.Browser
                 if (r.Check) { App.Settings.ConfirmCloseTabs = false; App.SaveSettings(); }
             }
             _closing = true;
+            _sleepTimer?.Stop();
             Flyout.Close();
             Suggest.Close();
             _status.IsOpen = false;

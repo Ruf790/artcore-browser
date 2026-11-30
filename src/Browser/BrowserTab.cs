@@ -49,22 +49,30 @@ namespace ArtCore.Browser
         public BrowserTab(MainWindow w, string url, string title = "")
         {
             Window = w;
-            PendingUrl = string.IsNullOrEmpty(url) ? AppInfo.NewTabUrl : url;
+            PendingUrl = string.IsNullOrEmpty(url) ? AppInfo.NewTabUrl : UrlInput.Canonical(url);
             Url = PendingUrl;
             _pageUrl = PendingUrl;
             Title = title;
         }
 
         public bool IsCreated => View != null;
+        /// <summary>A sleeping tab: its page was closed to free memory; it loads again when the tab is opened.</summary>
+        public bool Asleep { get; private set; }
+        public DateTime LastActive { get; set; } = DateTime.UtcNow;
+        bool _restoreState;
         public bool IsNewTab => UrlInput.IsNewTab(Url);
         public bool IsSettings => UrlInput.IsSettings(Url);
         public bool IsInternal => UrlInput.IsInternal(Url) && ErrorUrl.Length == 0;
         public bool IsReader => UrlInput.IsReader(Url) && ErrorUrl.Length == 0;
+        public bool IsSource => UrlInput.IsSource(Url) && ErrorUrl.Length == 0;
+        /// <summary>The page's source for the source view (kept while the tab shows it).</summary>
+        public string SourceText { get; set; } = "";
         public bool IsWeb => !IsInternal && DisplayUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase);
         /// <summary>A web page or a local HTML file (the reading view and screenshots work for both).</summary>
         public bool IsPage => IsWeb || (!IsInternal && DisplayUrl.StartsWith("file:", StringComparison.OrdinalIgnoreCase));
         public string Host => UrlInput.HostOf(DisplayUrl);
-        public string DisplayUrl => ErrorUrl.Length > 0 ? ErrorUrl : IsReader ? UrlInput.ReaderSource(Url) : Url;
+        public string DisplayUrl => ErrorUrl.Length > 0 ? ErrorUrl : IsReader ? UrlInput.ReaderSource(Url)
+                                    : IsSource ? "view-source:" + UrlInput.SourcePage(Url) : Url;
         public bool IsSecure => DisplayUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && ErrorUrl.Length == 0;
         public int Blocked => _blocked;
         public int Popups => _popups;
@@ -96,6 +104,7 @@ namespace ArtCore.Browser
         public void EnsureCreated()
         {
             if (View != null) return;
+            if (Asleep) { Asleep = false; _restoreState = Zoom != 100 || Muted; }
             var b = new FormsBrowser(PendingUrl, Window.IsPrivate ? App.PrivateContext : null)
             {
                 Dock = System.Windows.Forms.DockStyle.Fill,
@@ -124,6 +133,23 @@ namespace ArtCore.Browser
             Window.AttachView(this);
         }
 
+        /// <summary>Puts the tab to sleep: the page (and its Chromium process memory) goes away, address, title and icon stay.</summary>
+        public bool Sleep()
+        {
+            if (View == null || InPip || Audible || this == Window.Active) return false;
+            PendingUrl = IsReader || IsSource ? Url : DisplayUrl;     // the article / the source text stay in memory
+            ErrorUrl = "";
+            var v = View;
+            View = null;
+            PageUi = null;
+            Loading = false;
+            Window.DetachView(v);
+            try { v.Dispose(); } catch (Exception) { }
+            Asleep = true;
+            Window.OnTabChanged(this);
+            return true;
+        }
+
         public void Dispose()
         {
             ClosePip();
@@ -137,6 +163,7 @@ namespace ArtCore.Browser
 
         public void Navigate(string url)
         {
+            url = UrlInput.Canonical(url);
             ErrorUrl = "";
             if (View == null)
             {
@@ -233,6 +260,13 @@ namespace ArtCore.Browser
         {
             bool finished = Loading && !loading;
             Loading = loading;
+            if (finished && _restoreState && View != null)
+            {
+                // a woken tab gets back its zoom and mute
+                _restoreState = false;
+                if (Zoom != 100) View.SetZoomLevel(Math.Log(Zoom / 100.0) / Math.Log(1.2));
+                if (Muted) View.GetBrowserHost()?.SetAudioMuted(true);
+            }
             CanBack = back;
             CanForward = fwd;
             if (loading && !UrlInput.IsInternal(Url)) { }

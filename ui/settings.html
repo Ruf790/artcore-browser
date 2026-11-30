@@ -44,6 +44,7 @@
       <a class="nav-link" href="#" data-s="artcore"><i class="fas fa-circle-play"></i><span data-t="settings.artcore"></span></a>
       <a class="nav-link" href="#" data-s="tools"><i class="fas fa-book-open"></i><span data-t="settings.tools"></span></a>
       <a class="nav-link" href="#" data-s="sync"><i class="fas fa-arrows-rotate"></i><span data-t="settings.sync"></span></a>
+      <a class="nav-link" href="#" data-s="import"><i class="fas fa-file-import"></i><span data-t="settings.import"></span></a>
       <a class="nav-link" href="#" data-s="browser"><i class="fas fa-globe"></i><span data-t="settings.browser"></span></a>
       <a class="nav-link" href="#" data-s="about"><i class="fas fa-circle-info"></i><span data-t="settings.about"></span></a>
     </nav>
@@ -68,6 +69,13 @@
         <div class="sw"><label for="vt" data-t="set.vertical"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="vt" data-set="VerticalTabs"></div></div>
         <div class="sw"><label for="vc" data-t="set.verticalCollapsed"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="vc" data-set="VerticalTabsCollapsed"></div></div>
         <div class="sw"><label for="cc" data-t="set.confirmClose"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="cc" data-set="ConfirmCloseTabs"></div></div>
+      </div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-moon me-2 text-primary"></i><span data-t="sleep.title"></span></div><div class="card-body">
+        <div class="sw"><label for="slp" data-t="sleep.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="slp" data-set="SleepTabs"></div></div>
+        <div class="opt-row"><span data-t="sleep.after"></span><select class="form-select" id="sleepChoices" data-set="SleepAfterMinutes"></select></div>
+        <div class="hint mb-2" data-t="sleep.hint"></div>
+        <label class="form-label small" data-t="sleep.except"></label>
+        <textarea class="form-control mono" rows="3" data-set="SleepExcept" placeholder="youtube.com"></textarea>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.toolbar"></div><div class="card-body">
         <div class="opt-row"><span data-t="set.favBar"></span><select class="form-select" data-set="FavoritesBar">
@@ -258,11 +266,25 @@
         <button class="btn btn-primary" data-a="makeDefault"><i class="fas fa-check me-1"></i><span data-t="set.makeDefault"></span></button>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.import"></div><div class="card-body">
-        <div class="hint mb-2" data-t="set.importHint"></div>
-        <div class="d-flex flex-wrap gap-2 mb-2" id="browsers"></div>
+        <div class="hint mb-2" data-t="imp.hint"></div>
+        <button class="btn btn-outline-primary" data-go="import"><i class="fas fa-file-import me-1"></i><span data-t="settings.import"></span></button>
+      </div></div>
+    </section>
+
+    <!-- ======================================================== import -->
+    <section id="import">
+      <h4 class="mb-3" data-t="settings.import"></h4>
+      <div class="card"><div class="card-header" data-t="imp.browsers"></div>
+        <ul class="list-group list-group-flush" id="profiles"></ul>
+        <div class="card-body pt-2"><div class="hint" data-t="imp.hint"></div><div class="small mt-2 fw-semibold" id="importStatus"></div></div></div>
+      <div class="card"><div class="card-header"><i class="fas fa-key me-2 text-primary"></i><span data-t="imp.passwords"></span></div><div class="card-body">
+        <div class="hint mb-2" data-t="imp.pwHint"></div>
+        <button class="btn btn-outline-primary" data-a="importPasswords"><i class="fas fa-file-csv me-1"></i><span data-t="imp.pwPick"></span></button>
+        <div class="small mt-2 fw-semibold" id="pwImportStatus"></div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="imp.html"></div><div class="card-body">
         <button class="btn btn-sm btn-outline-secondary" data-a="importHtml"><i class="fas fa-file-import me-1"></i><span data-t="set.importHtml"></span></button>
         <button class="btn btn-sm btn-outline-secondary" data-a="exportHtml"><i class="fas fa-file-export me-1"></i><span data-t="set.exportHtml"></span></button>
-        <div class="hint mt-2" id="importStatus"></div>
       </div></div>
     </section>
 
