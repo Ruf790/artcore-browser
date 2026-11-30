@@ -568,7 +568,7 @@ namespace ArtCore.Browser
                         langs = PageTranslate.Languages.Select(l => new { code = l, name = Loc.T("lang." + l.Replace("-", "")) }).ToList(),
                     };
                 }
-                case "capture": return new { web = t?.View != null && (t.IsPage || t.IsReader) };
+                case "capture": return new { web = t?.View != null };
                 case "tabactions":
                     return new
                     {

@@ -337,6 +337,47 @@ namespace ArtCore.Browser
             s.DnsOverHttps = "";
             SitePolicy.ApplyNetwork();
 
+            // the screenshot through the real buttons: "…" menu → Screenshot → Visible part; page menu → Screenshot → Whole page
+            {
+                var before0 = Capture.LastFile;
+                w.OpenFlyout("menu", default(System.Text.Json.JsonElement));
+                await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "menu", 5000);
+                await Task.Delay(600);
+                var c1 = await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-k=capture]');if(!e)return false;e.click();return true;})()", 4000);
+                var open1 = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "capture", 4000);
+                Program.Trace("capture via menu: clicked=" + c1 + " kind=" + w.Flyout.Kind + " open=" + w.Flyout.IsOpen);
+                await Task.Delay(600);
+                var c2 = await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-mode=visible]');if(!e||e.classList.contains('disabled'))return false;e.click();return true;})()", 4000);
+                Check("screenshot from the … menu", open1 && c2 && await WaitFor(() => Capture.LastFile != before0 && File.Exists(Capture.LastFile), 8000),
+                      "open=" + open1 + " item=" + c2 + " file=" + Capture.LastFile);
+                var before1 = Capture.LastFile;
+                w.ShowPageMenu(tab, new PageMenuInfo { Screen = new System.Drawing.Point((int)w.Left + 300, (int)w.Top + 300) });
+                await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 5000);
+                await Task.Delay(600);
+                var c3 = await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-cmd=capture]');if(!e)return false;e.click();return true;})()", 4000);
+                var open2 = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "capture", 4000);
+                await Task.Delay(600);
+                var c4 = await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-mode=full]');if(!e||e.classList.contains('disabled'))return false;e.click();return true;})()", 4000);
+                Check("screenshot from the page menu", c3 && open2 && c4 && await WaitFor(() => Capture.LastFile != before1 && File.Exists(Capture.LastFile), 10000),
+                      "clicked=" + c3 + " open=" + open2 + " item=" + c4 + " file=" + Capture.LastFile);
+                w.Flyout.Hide();
+
+                // area: the menu item, then a drag with the mouse on the page
+                var before2 = Capture.LastFile;
+                w.OpenFlyout("capture", default(System.Text.Json.JsonElement));
+                await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "capture", 4000);
+                await Task.Delay(600);
+                var c5 = await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-mode=area]');if(!e||e.classList.contains('disabled'))return false;e.click();return true;})()", 4000);
+                var overlay = await JsWait(tab, "window.__acbShot===1", 4000);
+                var host = tab.View!.GetBrowserHost();
+                host.SendMouseMoveEvent(40, 40, false, CefEventFlags.None);
+                host.SendMouseClickEvent(40, 40, MouseButtonType.Left, false, 1, CefEventFlags.None);
+                for (int i = 1; i <= 10; i++) { host.SendMouseMoveEvent(40 + i * 20, 40 + i * 12, false, CefEventFlags.LeftMouseButton); await Task.Delay(30); }
+                host.SendMouseClickEvent(240, 160, MouseButtonType.Left, true, 1, CefEventFlags.None);
+                Check("screenshot of an area", c5 && overlay && await WaitFor(() => Capture.LastFile != before2 && File.Exists(Capture.LastFile), 8000),
+                      "item=" + c5 + " overlay=" + overlay + " file=" + Capture.LastFile);
+            }
+
             // a favorites-bar folder: subfolders open (2.3.1)
             var bf = App.Bookmarks.AddFolder("Selftest bar folder", App.Bookmarks.Bar);
             var sub = App.Bookmarks.AddFolder("Selftest subfolder", bf);
