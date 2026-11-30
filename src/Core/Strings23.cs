@@ -118,15 +118,15 @@ namespace ArtCore.Browser.Core
             Add("doh.auto", "Если поддерживается", "When available");
             Add("doh.secure", "Всегда", "Always");
             Add("doh.server", "Сервер", "Server");
-            Add("doh.hint", "Адреса сайтов узнаются через зашифрованный запрос — провайдер не видит, какие сайты вы открываете, и не может подменить ответ.",
-                "Site addresses are looked up over an encrypted request — the provider can't see which sites you open or swap the answer.");
+            Add("doh.hint", "Адреса сайтов узнаются через зашифрованный запрос — провайдер не видит, какие сайты вы открываете, и не может подменить ответ. Включается после перезапуска браузера.",
+                "Site addresses are looked up over an encrypted request — the provider can't see which sites you open or swap the answer. Takes effect after the browser restarts.");
             Add("proxy.title", "Прокси-сервер", "Proxy server");
             Add("proxy.system", "Как в Windows", "As set in Windows");
             Add("proxy.direct", "Без прокси", "No proxy");
             Add("proxy.manual", "Свой прокси", "My own proxy");
             Add("proxy.server", "адрес:порт или socks5://адрес:порт", "host:port or socks5://host:port");
             Add("proxy.bypass", "Без прокси для (через ;)", "No proxy for (separated by ;)");
-            Add("proxy.hint", "Изменения применяются сразу, без перезапуска.", "Changes apply right away, no restart.");
+            Add("proxy.hint", "Прокси меняется сразу, без перезапуска.", "The proxy changes right away, no restart.");
             Add("net.applied", "Применено", "Applied");
             Add("net.failed", "Не всё применилось: {0}", "Not everything applied: {0}");
 

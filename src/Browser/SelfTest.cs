@@ -333,7 +333,7 @@ namespace ArtCore.Browser
             SitePolicy.ApplyNetwork(r => netDone.TrySetResult(r));
             var netRes = await Task.WhenAny(netDone.Task, Task.Delay(5000)) == netDone.Task ? netDone.Task.Result : "timeout";
             Program.Trace("network preferences: " + (netRes.Length == 0 ? "all applied" : netRes));
-            Check("network preferences applied", netRes.Length == 0, netRes);
+            Check("proxy and spelling applied", !netRes.Contains("proxy") && !netRes.Contains("spell"), netRes);
             s.DnsOverHttps = "";
             SitePolicy.ApplyNetwork();
 

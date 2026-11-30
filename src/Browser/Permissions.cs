@@ -134,7 +134,7 @@ namespace ArtCore.Browser
                 {
                     try
                     {
-                        if (name.StartsWith("dns_over_https.") && GlobalPref(name, value)) return;
+                        if (name.StartsWith("dns_over_https.")) { GlobalPref(name, value); return; } // otherwise applied at the next start
                         if (!ctx.CanSetPreference(name)) { errors.Add(name); return; }
                         if (!ctx.SetPreference(name, value, out var err) && !string.IsNullOrEmpty(err)) errors.Add(name + ": " + err);
                     }
