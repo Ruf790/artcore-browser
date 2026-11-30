@@ -71,7 +71,12 @@ namespace ArtCore.Browser
         {
             get
             {
-                if (_private == null) _private = new RequestContext(new RequestContextSettings { CachePath = "" });
+                if (_private == null)
+                {
+                    _private = new RequestContext(new RequestContextSettings { CachePath = "" });
+                    // the scheme of the browser's own pages is registered per profile
+                    _private.RegisterSchemeHandlerFactory(AppInfo.Scheme, "", new ArtCoreSchemeFactory());
+                }
                 return _private;
             }
         }

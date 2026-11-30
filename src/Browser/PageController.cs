@@ -19,6 +19,7 @@ namespace ArtCore.Browser
 
         static string Kind(BrowserTab t)
         {
+            if (t.ErrorUrl.Length > 0) return "error";
             if (t.IsNewTab) return "newtab";
             if (t.IsSettings) return "settings";
             if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
