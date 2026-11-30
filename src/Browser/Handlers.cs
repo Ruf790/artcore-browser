@@ -138,7 +138,8 @@ namespace ArtCore.Browser
 
         protected override void OnFullscreenModeChange(IWebBrowser chromiumWebBrowser, IBrowser browser, bool fullscreen)
         {
-            _t.Ui(() => _t.Window.SetFullScreen(_t, fullscreen));
+            // in picture in picture the video fills the small window; the browser window stays as it is
+            _t.Ui(() => { if (!_t.InPip) _t.Window.SetFullScreen(_t, fullscreen); });
         }
     }
 
@@ -196,6 +197,7 @@ namespace ArtCore.Browser
                     case Keys.D0: case Keys.NumPad0: return "zoomReset";
                     case Keys.D9: case Keys.NumPad9: return "tab9";
                     case Keys.U: return shift ? null : "viewSource";
+                    case Keys.S: return shift ? "capture" : null;
                 }
                 if (k >= Keys.D1 && k <= Keys.D8) return "tab" + (k - Keys.D0);
                 if (k >= Keys.NumPad1 && k <= Keys.NumPad8) return "tab" + (k - Keys.NumPad0);
@@ -221,6 +223,7 @@ namespace ArtCore.Browser
                     case Keys.F6: return "focusAddress";
                     case Keys.F11: return "fullscreen";
                     case Keys.F12: return "devtools";
+                    case Keys.F9: return "reader";
                     case Keys.F3: return shift ? "findPrev" : "findNext";
                     case Keys.BrowserBack: return "back";
                     case Keys.BrowserForward: return "forward";
@@ -250,7 +253,10 @@ namespace ArtCore.Browser
         const CefMenuCommand LinkTab = CefMenuCommand.UserFirst + 1, LinkWindow = CefMenuCommand.UserFirst + 2,
             LinkPrivate = CefMenuCommand.UserFirst + 3, LinkCopy = CefMenuCommand.UserFirst + 4, ImageTab = CefMenuCommand.UserFirst + 5,
             ImageSave = CefMenuCommand.UserFirst + 6, ImageCopyUrl = CefMenuCommand.UserFirst + 7, SearchSel = CefMenuCommand.UserFirst + 8,
-            Inspect = CefMenuCommand.UserFirst + 9, LinkSave = CefMenuCommand.UserFirst + 10, ToClient = CefMenuCommand.UserFirst + 11;
+            Inspect = CefMenuCommand.UserFirst + 9, LinkSave = CefMenuCommand.UserFirst + 10, ToClient = CefMenuCommand.UserFirst + 11,
+            Player = CefMenuCommand.UserFirst + 12, Music = CefMenuCommand.UserFirst + 13, ToConvert = CefMenuCommand.UserFirst + 14,
+            Pip = CefMenuCommand.UserFirst + 15, Translate = CefMenuCommand.UserFirst + 16, Shot = CefMenuCommand.UserFirst + 17,
+            Reader = CefMenuCommand.UserFirst + 18;
 
         readonly BrowserTab _t;
         public PageMenuHandler(BrowserTab t) { _t = t; }
@@ -269,6 +275,11 @@ namespace ArtCore.Browser
                     model.InsertItemAt(at++, LinkWindow, Loc.T("ctx.linkWindow"));
                     model.InsertItemAt(at++, LinkPrivate, Loc.T("ctx.linkPrivate"));
                     model.InsertItemAt(at++, LinkSave, Loc.T("ctx.linkSave"));
+                    if (MediaSites.IsVideoPage(link) || MediaSites.IsMediaFile(link))
+                    {
+                        model.InsertItemAt(at++, Player, Loc.T("media.player"));
+                        model.InsertItemAt(at++, Music, Loc.T("media.music"));
+                    }
                 }
                 model.InsertItemAt(at++, LinkCopy, Loc.T("ctx.linkCopy"));
                 model.InsertSeparatorAt(at++);
@@ -280,6 +291,20 @@ namespace ArtCore.Browser
                 model.InsertItemAt(at++, ImageCopyUrl, Loc.T("ctx.imageCopy"));
                 model.InsertSeparatorAt(at++);
             }
+            if (p.MediaType == ContextMenuMediaType.Video)
+            {
+                model.InsertItemAt(at++, Player, Loc.T("media.player"));
+                model.InsertItemAt(at++, Pip, Loc.T("media.pip"));
+                model.InsertSeparatorAt(at++);
+            }
+            bool plain = link.Length == 0 && !p.IsEditable && p.MediaType == ContextMenuMediaType.None;
+            if (plain && _t.IsWeb && (MediaSites.IsVideoPage(_t.DisplayUrl) || _t.HasVideo))
+            {
+                model.InsertItemAt(at++, Player, Loc.T("media.player"));
+                model.InsertItemAt(at++, Music, Loc.T("media.music"));
+                model.InsertItemAt(at++, ToConvert, Loc.T("media.convert"));
+                model.InsertSeparatorAt(at++);
+            }
             var sel = (p.SelectionText ?? "").Trim();
             if (sel.Length > 0)
             {
@@ -288,6 +313,18 @@ namespace ArtCore.Browser
                 model.InsertSeparatorAt(at++);
             }
             model.AddSeparator();
+            if (plain && sel.Length == 0 && (_t.IsWeb || _t.IsReader))
+            {
+                if (_t.IsWeb)
+                {
+                    var to = App.Settings.TranslateTarget();
+                    var name = Loc.Has("lang." + to + "To") ? Loc.T("lang." + to + "To") : Loc.T("lang." + to.Replace("-", ""));
+                    model.AddItem(Translate, PageTranslate.IsTranslated(_t.DisplayUrl) ? Loc.T("tr.original") : Loc.T("ctx.translate", name));
+                }
+                if (_t.Readerable || _t.IsReader) model.AddItem(Reader, Loc.T("menu.reader"));
+                model.AddItem(Shot, Loc.T("menu.capture"));
+                model.AddSeparator();
+            }
             model.AddItem(Inspect, Loc.T("ctx.inspect"));
         }
 
@@ -310,6 +347,22 @@ namespace ArtCore.Browser
                 case ImageSave: browser.GetHost().StartDownload(src); return true;
                 case ImageCopyUrl: _t.Ui(() => App.Copy(src)); return true;
                 case SearchSel: _t.Ui(() => w.OpenFromPage(_t, App.Settings.Engine().UrlFor(sel), false)); return true;
+                case Player: case Music: case ToConvert:
+                {
+                    var url = link.Length > 0 ? link : MediaSites.IsMediaFile(src) ? src : _t.DisplayUrl;
+                    var cmd = commandId;
+                    _t.Ui(() =>
+                    {
+                        if (cmd == Player) _ = MediaTools.Play(w, _t, url);
+                        else if (cmd == Music) _ = MediaTools.Audio(w, _t, url);
+                        else _ = MediaTools.ToConvert(w, _t, url);
+                    });
+                    return true;
+                }
+                case Pip: _t.Ui(() => _t.EnterPip()); return true;
+                case Translate: _t.Ui(() => w.Command("translate", default(System.Text.Json.JsonElement))); return true;
+                case Reader: _t.Ui(() => _t.ToggleReader()); return true;
+                case Shot: _t.Ui(() => w.OpenFlyout("capture", default(System.Text.Json.JsonElement))); return true;
                 case Inspect:
                     int x = p.XCoord, y = p.YCoord;
                     browser.GetHost().ShowDevTools(null, x, y);

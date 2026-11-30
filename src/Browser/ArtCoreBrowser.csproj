@@ -18,8 +18,8 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>2.0.0</Version>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.1.0</Version>
+    <FileVersion>2.1.0.0</FileVersion>
     <Company>ArtCore</Company>
     <Product>ArtCore Browser</Product>
     <AssemblyTitle>ArtCore Browser</AssemblyTitle>
@@ -51,6 +51,7 @@
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Security" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
     <Reference Include="WindowsFormsIntegration" />
   </ItemGroup>
 </Project>

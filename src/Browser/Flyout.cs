@@ -81,7 +81,7 @@ namespace ArtCore.Browser
         public void Show(string kind, object data, Rect anchor, bool alignRight, bool atPoint)
         {
             // a second click on the button that opened the panel closes it (the click itself already closed it)
-            if (!_suggest && kind == _closedKind && (DateTime.UtcNow - _closedAt).TotalMilliseconds < 350 && kind != "tabmenu" && kind != "favmenu")
+            if (!_suggest && kind == _closedKind && (DateTime.UtcNow - _closedAt).TotalMilliseconds < 350 && kind != "tabmenu" && kind != "favmenu" && kind != "groupmenu")
             {
                 _closedKind = "";
                 return;
@@ -123,7 +123,7 @@ namespace ArtCore.Browser
         {
             double width = _view.Width;
             double x = _atPoint ? _anchor.X - 12 : _alignRight ? _anchor.Right - width + 12 : _anchor.X - 12;
-            double y = _atPoint ? _anchor.Y : _anchor.Bottom + 2;
+            double y = _atPoint ? _anchor.Y + _anchor.Height : _anchor.Bottom + 2;
             double maxX = _w.ShellView.ActualWidth - width + 12;
             if (x > maxX) x = maxX;
             if (x < -12) x = -12;

@@ -157,6 +157,24 @@ namespace ArtCore.Browser.Core
         public static bool IsSettings(string url) =>
             !string.IsNullOrEmpty(url) && url.StartsWith(AppInfo.SettingsUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
+        public static bool IsReader(string url) =>
+            !string.IsNullOrEmpty(url) && url.StartsWith(AppInfo.ReaderUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The reading view of a page: artcore://reader/?src=…</summary>
+        public static string ReaderOf(string source) => AppInfo.ReaderUrl + "?src=" + Uri.EscapeDataString(source ?? "");
+
+        /// <summary>The page shown in a reading view ("" when it is not one).</summary>
+        public static string ReaderSource(string url)
+        {
+            if (!IsReader(url)) return "";
+            int q = url.IndexOf("?src=", StringComparison.Ordinal);
+            if (q < 0) return "";
+            var v = url.Substring(q + 5);
+            int amp = v.IndexOf('&');
+            if (amp >= 0) v = v.Substring(0, amp);
+            try { return Uri.UnescapeDataString(v); } catch (Exception) { return ""; }
+        }
+
         public static bool IsInternal(string url) =>
             string.IsNullOrEmpty(url) || url.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase)
             || url.StartsWith("about:", StringComparison.OrdinalIgnoreCase)

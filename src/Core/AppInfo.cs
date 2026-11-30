@@ -7,7 +7,7 @@ namespace ArtCore.Browser.Core
     public static class AppInfo
     {
         public const string Name = "ArtCore Browser";
-        public const string Version = "2.0.0";
+        public const string Version = "2.1.0";
         public const string Repo = "Ruf790/artcore-browser";
         public const string ExeName = "ArtCoreBrowser.exe";
         public const string RepoUrl = "https://github.com/" + Repo;
@@ -17,6 +17,7 @@ namespace ArtCore.Browser.Core
         public const string NewTabUrl = "artcore://newtab/";
         public const string SettingsUrl = "artcore://settings/";
         public const string UiUrl = "artcore://ui/";
+        public const string ReaderUrl = "artcore://reader/";
 
         public static int[] VersionParts()
         {
@@ -61,6 +62,17 @@ namespace ArtCore.Browser.Core
         }
 
         public static string FiltersDir => Path.Combine(DataDir, "Filters");
+
+        /// <summary>yt-dlp and deno, downloaded on first use (they update themselves often, so not in the installer).</summary>
+        public static string ToolsDir
+        {
+            get
+            {
+                if (_override != null) return Path.Combine(_override, "Tools");
+                if (IsPortable) return Path.Combine(AppDir, "Data", "Tools");
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArtCoreBrowser", "Tools");
+            }
+        }
 
         /// <summary>The interface (HTML, Bootstrap, Font Awesome) next to the exe.</summary>
         public static string UiDir => Path.Combine(AppDir, "ui");

@@ -50,6 +50,7 @@ namespace ArtCore.Browser.Core
             Window();
             Panels();
             SettingsPage();
+            V21();
         }
     }
 }

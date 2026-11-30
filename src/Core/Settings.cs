@@ -68,6 +68,28 @@ namespace ArtCore.Browser.Core
         public bool TorrentsToClient { get; set; } = true;
         public bool MagnetsToClient { get; set; } = true;
         public string ClientPath { get; set; } = "";             // empty: found by the installer's record
+        public string PlayerPath { get; set; } = "";
+        public string MusicPath { get; set; } = "";
+        public string ConvertPath { get; set; } = "";
+        public int PlayerQuality { get; set; } = 1080;            // max video height for ArtCore Player (0: the best)
+        public string MusicFolder { get; set; } = "";            // empty: Music\ArtCore Browser
+        public bool MediaButton { get; set; } = true;             // ArtCore Player button in the address bar on video pages
+        public DateTime ToolsChecked { get; set; }                // yt-dlp self-update
+
+        // reading, translation
+        public int ReaderFontSize { get; set; } = 20;
+        public string ReaderTheme { get; set; } = "light";       // light | sepia | dark
+        public bool ReaderSerif { get; set; } = true;
+        public int ReaderWidth { get; set; } = 720;
+        public string TranslateTo { get; set; } = "";            // empty: the interface language
+        public bool OfferTranslate { get; set; } = true;
+        public string CaptureFolder { get; set; } = "";          // empty: Pictures\ArtCore Browser
+
+        // sync between PCs through a folder
+        public string SyncFolder { get; set; } = "";
+        public string SyncKey { get; set; } = "";                // the passphrase, DPAPI-protected, base64
+        public bool SyncPasswords { get; set; } = true;
+        public DateTime LastSync { get; set; }
 
         // updates
         public bool CheckUpdates { get; set; } = true;
@@ -116,7 +138,15 @@ namespace ArtCore.Browser.Core
             if (PinnedTiles == null) PinnedTiles = new List<Tile>();
             if (HiddenTiles == null) HiddenTiles = new List<string>();
             if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
+            if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
+            if (ReaderFontSize < 12 || ReaderFontSize > 40) ReaderFontSize = 20;
+            if (ReaderTheme != "sepia" && ReaderTheme != "dark") ReaderTheme = "light";
+            if (ReaderWidth < 480 || ReaderWidth > 1400) ReaderWidth = 720;
+            if (TranslateTo.Length > 0 && Array.IndexOf(PageTranslate.Languages, TranslateTo) < 0) TranslateTo = "";
         }
+
+        public string TranslateTarget() => TranslateTo.Length > 0 ? TranslateTo : Language;
+
 
         public SearchEngine Engine()
         {

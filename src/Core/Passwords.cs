@@ -22,6 +22,10 @@ namespace ArtCore.Browser.Core
     {
         public List<Login> Logins { get; set; } = new List<Login>();
         public List<string> Never { get; set; } = new List<string>();
+        /// <summary>Removed logins (origin + "\n" + user → when), so a sync doesn't bring them back.</summary>
+        public Dictionary<string, DateTime> Deleted { get; set; } = new Dictionary<string, DateTime>();
+
+        public static string Key(string origin, string user) => origin + "\n" + user;
     }
 
     /// <summary>Saved passwords. Only the encrypted form is on disk; Protect / Unprotect are DPAPI on Windows
@@ -39,7 +43,10 @@ namespace ArtCore.Browser.Core
             _protect = protect;
             _unprotect = unprotect;
             Data = path != null ? JsonFile.Load<LoginData>(path) : new LoginData();
+            if (Data.Deleted == null) Data.Deleted = new Dictionary<string, DateTime>();
         }
+
+        public byte[] Protect(byte[] b) => _protect(b);
 
         public static string OriginOf(string url)
         {
@@ -47,7 +54,7 @@ namespace ArtCore.Browser.Core
             return u.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
         }
 
-        void Save()
+        public void Save()
         {
             if (_path != null) JsonFile.Save(_path, Data);
             Changed?.Invoke();
@@ -88,6 +95,7 @@ namespace ArtCore.Browser.Core
             if (l == null) { l = new Login { Origin = o, User = user }; Data.Logins.Add(l); }
             l.Secret = Convert.ToBase64String(_protect(Encoding.UTF8.GetBytes(password)));
             l.Saved = DateTime.UtcNow;
+            Data.Deleted.Remove(LoginData.Key(o, user));
             Save();
             return l;
         }
@@ -106,11 +114,13 @@ namespace ArtCore.Browser.Core
 
         public void Remove(string id)
         {
+            foreach (var l in Data.Logins.Where(l => l.Id == id)) Data.Deleted[LoginData.Key(l.Origin, l.User)] = DateTime.UtcNow;
             if (Data.Logins.RemoveAll(l => l.Id == id) > 0) Save();
         }
 
         public void Clear()
         {
+            foreach (var l in Data.Logins) Data.Deleted[LoginData.Key(l.Origin, l.User)] = DateTime.UtcNow;
             Data.Logins.Clear();
             Save();
         }

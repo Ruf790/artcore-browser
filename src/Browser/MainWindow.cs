@@ -35,6 +35,11 @@ namespace ArtCore.Browser
         readonly System.Windows.Forms.Panel _panel = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
         readonly Popup _status = new Popup { AllowsTransparency = true, Placement = PlacementMode.Relative, IsHitTestVisible = false, Focusable = false };
         readonly TextBlock _statusText = new TextBlock { FontSize = 12, Padding = new Thickness(8, 3, 8, 3) };
+        readonly System.Windows.Forms.Label _pipLabel = new System.Windows.Forms.Label
+        {
+            Dock = System.Windows.Forms.DockStyle.Fill, Visible = false, Cursor = System.Windows.Forms.Cursors.Hand,
+            TextAlign = System.Drawing.ContentAlignment.MiddleCenter, Font = new System.Drawing.Font("Segoe UI", 12f),
+        };
         public Flyout Flyout { get; }
         public Flyout Suggest { get; }
         Rect _pageRect = new Rect(0, 120, 800, 600);
@@ -67,6 +72,8 @@ namespace ArtCore.Browser
             _root.Children.Add(ShellView);
 
             _panel.BackColor = Theme.PageColor(IsPrivate);
+            _pipLabel.Click += (s, e) => Active?.ExitPip();
+            _panel.Controls.Add(_pipLabel);
             _host.Child = _panel;
             _host.Visibility = Visibility.Hidden;
             _root.Children.Add(_host);
@@ -87,7 +94,7 @@ namespace ArtCore.Browser
             Deactivated += (s, e) => { Suggest.Hide(); };
             LocationChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); _status.IsOpen = false; };
             SizeChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); };
-            Activated += (s, e) => App.LastActive = this;
+            Activated += (s, e) => { App.LastActive = this; SyncService.Look(); };
             Closing += OnClosing;
             App.Bookmarks.Changed += OnBookmarksChanged;
             Loc.Changed += OnLanguage;
@@ -124,6 +131,23 @@ namespace ArtCore.Browser
             t.View.Visible = t == Active;
         }
 
+        /// <summary>A tab went into picture in picture or came back: the page area says where the video is.</summary>
+        public void OnPipChanged(BrowserTab t)
+        {
+            UpdatePipPlaceholder();
+            OnTabChanged(t);
+        }
+
+        void UpdatePipPlaceholder()
+        {
+            bool on = Active?.InPip == true;
+            _pipLabel.Text = Loc.T("media.pipPlaceholder");
+            _pipLabel.BackColor = Theme.PageColor(IsPrivate);
+            _pipLabel.ForeColor = Theme.IsDark || IsPrivate ? System.Drawing.Color.FromArgb(200, 200, 210) : System.Drawing.Color.FromArgb(90, 90, 100);
+            _pipLabel.Visible = on;
+            if (on) _pipLabel.BringToFront();
+        }
+
         public void ShowStatus(BrowserTab t, string text)
         {
             if (t != Active || string.IsNullOrEmpty(text)) { _status.IsOpen = false; return; }
@@ -150,6 +174,13 @@ namespace ArtCore.Browser
             }
             else index = Tabs.Count;
             Tabs.Insert(Math.Max(pinned ? 0 : pinnedCount, Math.Min(index, Tabs.Count)), t);
+            // a tab opened from a grouped tab joins the group (when it lands inside it)
+            if (!pinned && after?.Group != null && Tabs.Contains(after))
+            {
+                int i = Tabs.IndexOf(t);
+                var next = i < Tabs.Count - 1 ? Tabs[i + 1].Group : null;
+                if (Tabs[i - 1].Group == after.Group || next == after.Group) t.Group = after.Group;
+            }
             if (activate) Activate(t);
             else SendTabs();
             App.SessionChanged();
@@ -159,11 +190,13 @@ namespace ArtCore.Browser
         public void Activate(BrowserTab t)
         {
             if (!Tabs.Contains(t)) return;
-            if (Active != null && Active != t && Active.View != null) Active.View.Visible = false;
+            if (Active != null && Active != t && Active.View != null && !Active.InPip) Active.View.Visible = false;
             Active = t;
+            if (t.Group != null && t.Group.Collapsed) t.Group.Collapsed = false;
             t.EnsureCreated();
             t.View!.Visible = true;
             t.View.BringToFront();
+            UpdatePipPlaceholder();
             _status.IsOpen = false;
             Suggest.Hide();
             SendTabs();
@@ -206,6 +239,7 @@ namespace ArtCore.Browser
             t.Dispose();
             foreach (var x in Tabs) if (x.Opener == t) x.Opener = null;
             Tabs.RemoveAt(i);
+            if (t.Group != null) Groups.RemoveAll(g => g == t.Group && !Tabs.Any(x => x.Group == g));
             if (Tabs.Count == 0)
             {
                 Active = null;
@@ -229,12 +263,14 @@ namespace ArtCore.Browser
             to = Math.Max(0, Math.Min(Tabs.Count - 1, to));
             Tabs.RemoveAt(from);
             Tabs.Insert(to, t);
+            FixGroupAfterMove(t);
             App.SessionChanged();
         }
 
         public void SetPinned(BrowserTab t, bool pinned)
         {
             t.Pinned = pinned;
+            if (pinned && t.Group != null) { t.Group = null; Groups.RemoveAll(g => !Tabs.Any(x => x.Group == g)); }
             Tabs.Remove(t);
             int pinnedCount = Tabs.Count(x => x.Pinned);
             Tabs.Insert(pinned ? pinnedCount : Math.Min(Tabs.Count, pinnedCount), t);
@@ -277,10 +313,10 @@ namespace ArtCore.Browser
         object TabInfo(BrowserTab t) => new
         {
             id = t.Id, title = t.DisplayTitle, url = t.DisplayUrl, favicon = t.DisplayFavicon, loading = t.Loading && !t.IsInternal,
-            pinned = t.Pinned, active = t == Active, audible = t.Audible && !t.Muted, muted = t.Muted,
+            pinned = t.Pinned, active = t == Active, audible = t.Audible && !t.Muted, muted = t.Muted, group = t.Group?.Id ?? "", pip = t.InPip,
         };
 
-        public void SendTabs() => Shell.Send(new { type = "tabs", tabs = Tabs.Select(TabInfo).ToList() });
+        public void SendTabs() => Shell.Send(new { type = "tabs", tabs = Tabs.Select(TabInfo).ToList(), groups = Groups.Select(GroupInfo).ToList() });
 
         public void SendNav()
         {
@@ -288,6 +324,7 @@ namespace ArtCore.Browser
             if (t == null) return;
             var s = App.Settings;
             bool adOn = s.AdBlock && !s.IsAdBlockAllowed(t.Host);
+            bool translated = PageTranslate.IsTranslated(t.DisplayUrl);
             Shell.Send(new
             {
                 type = "nav",
@@ -295,8 +332,12 @@ namespace ArtCore.Browser
                 {
                     url = t.DisplayUrl, display = UrlInput.Display(t.IsNewTab ? "" : t.DisplayUrl),
                     @internal = t.IsInternal, newTab = t.IsNewTab, secure = t.IsSecure, canBack = t.CanBack, canFwd = t.CanForward,
-                    loading = t.Loading, blocked = t.Blocked, adOn, starred = !t.IsInternal && App.Bookmarks.IsBookmarked(t.DisplayUrl),
+                    loading = t.Loading, blocked = t.Blocked, adOn, starred = (!t.IsInternal || t.IsReader) && App.Bookmarks.IsBookmarked(t.DisplayUrl),
                     zoom = t.Zoom, engine = s.Engine().Name, dlActive = App.Downloads.HasActive,
+                    reader = t.Readerable && t.IsWeb, readerOn = t.IsReader,
+                    media = s.MediaButton && t.IsWeb && (MediaSites.IsVideoPage(t.DisplayUrl) || t.HasVideo),
+                    translate = translated || (s.OfferTranslate && t.IsWeb && PageTranslate.ShouldOffer(t.PageLang, t.PageScript, s.TranslateTarget())),
+                    translated,
                 },
             });
             var title = t.IsNewTab ? "" : t.DisplayTitle;
@@ -533,6 +574,7 @@ namespace ArtCore.Browser
             foreach (var t in Tabs) t.Dispose();
             App.Bookmarks.Changed -= OnBookmarksChanged;
             Loc.Changed -= OnLanguage;
+            Pages.Detach();
         }
 
         protected override void OnClosed(EventArgs e)
@@ -545,6 +587,7 @@ namespace ArtCore.Browser
         public SessionWindow Snapshot() => new SessionWindow
         {
             Tabs = Tabs.Select(t => t.ToSession()).ToList(),
+            Groups = GroupsSnapshot(),
             Active = Active != null ? Tabs.IndexOf(Active) : 0,
         };
 

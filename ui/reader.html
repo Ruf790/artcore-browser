@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="app.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; background: var(--rd-bg); color: var(--rd-fg); }
+  body.light { --rd-bg: #ffffff; --rd-fg: #1d1d1f; --rd-muted: #6b6b72; --rd-bar: #f5f5f7; --rd-line: rgba(0,0,0,.08); }
+  body.sepia { --rd-bg: #f4ecd8; --rd-fg: #433422; --rd-muted: #7a6a55; --rd-bar: #ebe0c4; --rd-line: rgba(80,60,20,.15); }
+  body.dark  { --rd-bg: #1c1c21; --rd-fg: #e4e4e8; --rd-muted: #9a9aa5; --rd-bar: #25252c; --rd-line: rgba(255,255,255,.08); }
+  .rbar { display: flex; align-items: center; gap: 4px; padding: 6px 14px; background: var(--rd-bar); border-bottom: 1px solid var(--rd-line); flex: none; font-size: 13px; }
+  .rbar .site { color: var(--rd-muted); margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+  .rbar a { color: var(--rd-muted); }
+  .rbtn { border: 0; background: transparent; color: var(--rd-fg); min-width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; }
+  .rbtn:hover { background: var(--rd-line); }
+  .rbtn.on { background: var(--rd-line); }
+  .sep { width: 1px; height: 20px; background: var(--rd-line); margin: 0 6px; }
+  .val { min-width: 30px; text-align: center; color: var(--rd-muted); font-variant-numeric: tabular-nums; }
+  .swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(128,128,128,.55); cursor: pointer; margin: 0 2px; }
+  .swatch.on { outline: 2px solid #7a3cf0; outline-offset: 2px; }
+  iframe { flex: 1; border: 0; width: 100%; background: var(--rd-bg); }
+</style>
+</head>
+<body class="light" data-page="reader">
+<div class="rbar">
+  <span class="site"><i class="fas fa-book-open"></i><span id="site"></span><a href="#" id="orig" data-t="reader.original"></a></span>
+  <button class="rbtn" id="serif" data-tt="reader.serif" style="font-family:Georgia,serif">Aa</button>
+  <button class="rbtn" id="sans" data-tt="reader.sans" style="font-family:'Segoe UI',sans-serif">Aa</button>
+  <span class="sep"></span>
+  <button class="rbtn" id="smaller" data-tt="reader.size"><i class="fas fa-minus fa-sm"></i></button>
+  <span class="val" id="size"></span>
+  <button class="rbtn" id="bigger" data-tt="reader.size"><i class="fas fa-plus fa-sm"></i></button>
+  <span class="sep"></span>
+  <button class="rbtn" id="narrower" data-tt="reader.width"><i class="fas fa-down-left-and-up-right-to-center"></i></button>
+  <button class="rbtn" id="wider" data-tt="reader.width"><i class="fas fa-up-right-and-down-left-from-center"></i></button>
+  <span class="sep"></span>
+  <span class="swatch" data-theme="light" style="background:#ffffff" data-tt="reader.light"></span>
+  <span class="swatch" data-theme="sepia" style="background:#f4ecd8" data-tt="reader.sepia"></span>
+  <span class="swatch" data-theme="dark" style="background:#1c1c21" data-tt="reader.dark"></span>
+</div>
+<!-- the article is someone else's HTML: it lives in a sandbox without scripts, and links open in new tabs -->
+<iframe id="doc" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+<script src="bridge.js"></script>
+<script src="reader.js"></script>
+</body>
+</html>

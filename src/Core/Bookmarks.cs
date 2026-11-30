@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -16,8 +17,11 @@ namespace ArtCore.Browser.Core
         public string? Url { get; set; }
         public List<BookmarkNode>? Children { get; set; }
         public DateTime Added { get; set; } = DateTime.UtcNow;
+        /// <summary>Last change of the title, address or place (sync: the newer change wins).</summary>
+        public DateTime Modified { get; set; }
 
         public bool IsFolder => Url == null;
+        [System.Text.Json.Serialization.JsonIgnore] public DateTime Changed => Modified > Added ? Modified : Added;
 
         public static BookmarkNode Folder(string title) => new BookmarkNode { Title = title, Children = new List<BookmarkNode>() };
         public static BookmarkNode Link(string title, string url) => new BookmarkNode { Title = title, Url = url };
@@ -27,6 +31,8 @@ namespace ArtCore.Browser.Core
     {
         public BookmarkNode Bar { get; set; } = BookmarkNode.Folder("bar");
         public BookmarkNode Other { get; set; } = BookmarkNode.Folder("other");
+        /// <summary>Removed favorites (id → when), so a sync doesn't bring them back from another PC.</summary>
+        public Dictionary<string, DateTime> Deleted { get; set; } = new Dictionary<string, DateTime>();
     }
 
     /// <summary>Favorites: the favorites bar and "Other favorites", folders inside both.</summary>
@@ -44,6 +50,7 @@ namespace ArtCore.Browser.Core
             if (Data.Other == null) Data.Other = BookmarkNode.Folder("other");
             if (Data.Bar.Children == null) Data.Bar.Children = new List<BookmarkNode>();
             if (Data.Other.Children == null) Data.Other.Children = new List<BookmarkNode>();
+            if (Data.Deleted == null) Data.Deleted = new Dictionary<string, DateTime>();
         }
 
         public static BookmarkStore Open() => new BookmarkStore(AppPaths.DataFile("favorites.json"));
@@ -56,7 +63,8 @@ namespace ArtCore.Browser.Core
             if (_path != null) JsonFile.Save(_path, Data);
         }
 
-        void Touch()
+        /// <summary>Saves and tells everyone (sync merges call it once after all changes).</summary>
+        public void Touch()
         {
             Save();
             Changed?.Invoke();
@@ -74,7 +82,7 @@ namespace ArtCore.Browser.Core
             foreach (var n in Walk(Data.Other)) if (n.IsFolder) yield return n;
         }
 
-        static IEnumerable<BookmarkNode> Walk(BookmarkNode root)
+        public static IEnumerable<BookmarkNode> Walk(BookmarkNode root)
         {
             yield return root;
             if (root.Children == null) yield break;
@@ -120,6 +128,7 @@ namespace ArtCore.Browser.Core
             var p = ParentOf(node);
             if (p == null || node == Data.Bar || node == Data.Other) return;
             p.Children!.Remove(node);
+            Forget(node);
             Touch();
         }
 
@@ -129,15 +138,25 @@ namespace ArtCore.Browser.Core
             while (n != null)
             {
                 ParentOf(n)?.Children!.Remove(n);
+                Forget(n);
                 n = FindByUrl(url);
             }
             Touch();
+        }
+
+        /// <summary>Remembers that a favorite (and everything in it) was removed.</summary>
+        public void Forget(BookmarkNode node)
+        {
+            var now = DateTime.UtcNow;
+            foreach (var n in Walk(node)) Data.Deleted[n.Id] = now;
+            foreach (var k in Data.Deleted.Where(kv => kv.Value < now.AddDays(-180)).Select(kv => kv.Key).ToList()) Data.Deleted.Remove(k);
         }
 
         public void Rename(BookmarkNode node, string title, string? url = null)
         {
             node.Title = title.Trim();
             if (!node.IsFolder && !string.IsNullOrWhiteSpace(url)) node.Url = url!.Trim();
+            node.Modified = DateTime.UtcNow;
             Touch();
         }
 
@@ -152,6 +171,7 @@ namespace ArtCore.Browser.Core
             if (p == folder && index > old) index--;
             if (index < 0 || index > folder.Children!.Count) index = folder.Children!.Count;
             folder.Children.Insert(index, node);
+            node.Modified = DateTime.UtcNow;
             Touch();
         }
 

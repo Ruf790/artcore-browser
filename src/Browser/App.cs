@@ -144,11 +144,13 @@ namespace ArtCore.Browser
                 Program.Trace("dispatcher running");
                 if (SelfTestMode) { SelfTest.Run(shots); return; }
                 StartWindows(args);
+                SyncService.Init();
                 _ = UpdateFiltersLater();
                 _ = CheckUpdatesLater();
             }));
             int code = Run();
             SaveData();
+            if (!SelfTestMode) SyncService.WriteNow();
             Cef.Shutdown();
             if (Settings.ClearOnExit && !SelfTestMode) DeleteProfile();
             return code;
@@ -243,6 +245,7 @@ namespace ArtCore.Browser
             {
                 foreach (var t in restore.Tabs) w.AddTab(t.Url, false, null, t.Pinned, t.Title);
                 if (w.Tabs.Count > 0) w.Activate(w.Tabs[Math.Max(0, Math.Min(restore.Active, w.Tabs.Count - 1))]);
+                w.RestoreGroups(restore);
             }
             if (urls != null) foreach (var u in urls) w.AddTab(u);
             if (w.Tabs.Count == 0) w.AddTab(null);

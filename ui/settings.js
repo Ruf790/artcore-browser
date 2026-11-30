@@ -91,6 +91,30 @@
       $('aPaths').textContent = t('about.paths', x.about.data) + (x.about.portable ? ' · ' + t('about.portable') : '');
     }
     renderPasswords();
+    if (x.apps) $('apps').innerHTML = x.apps.map(function (a) {
+      return '<li class="list-group-item d-flex align-items-center gap-3"><i class="fas ' + (a.path ? 'fa-circle-check text-success' : 'fa-circle-xmark text-body-secondary') + '"></i>' +
+        '<div class="flex-grow-1 overflow-hidden"><div>' + esc(a.name) + ' — ' + esc(t(a.path ? 'set.appFound' : 'set.appMissing')) + '</div>' +
+        (a.path ? '<div class="hint text-truncate">' + esc(a.path) + '</div>' : '') + '</div>' +
+        '<button class="btn btn-sm btn-outline-secondary" data-a="pickApp" data-app="' + a.key + '">' + esc(t('set.appPick')) + '</button>' +
+        (a.path ? '' : '<button class="btn btn-sm btn-link" data-a="getApp" data-app="' + a.key + '">' + esc(t('set.appGet')) + '</button>') + '</li>';
+    }).join('');
+    if (x.qualities) $('qualities').innerHTML = x.qualities.map(function (q) { return '<option value="' + q.value + '">' + esc(q.name) + '</option>'; }).join('');
+    if (x.langs) $('langs').innerHTML = '<option value="">' + esc(t('set.uiLang')) + ' (' + esc(x.uiLang || '') + ')</option>' +
+      x.langs.map(function (l) { return '<option value="' + esc(l.code) + '">' + esc(l.name) + '</option>'; }).join('');
+    if (x.musicFolder !== undefined) $('musicFolder').value = x.musicFolder;
+    if (x.captureFolder !== undefined) $('captureFolder').value = x.captureFolder;
+    if (x.ytdlp !== undefined) $('ytdlpState').textContent = t('set.ytdlpState', t(x.ytdlp ? 'set.ytdlpReady' : 'set.ytdlpNone'));
+    if (x.sync) {
+      const y = x.sync;
+      $('syncFolder').value = y.folder || '';
+      $('syncKeyState').innerHTML = y.hasKey ? '<i class="fas fa-check text-success me-1"></i>' + esc(t('set.syncKeySet')) : '';
+      $('syncNow').disabled = !(y.folder && y.hasKey);
+      $('syncOff').classList.toggle('d-none', !(y.folder || y.hasKey));
+      $('syncLast').textContent = y.folder ? t('set.syncLast', y.last || t('set.syncNever')) : '';
+      $('syncPcs').textContent = (y.machines || []).length ? t('set.syncPcs', y.machines.join(', ')) : '';
+      $('syncStatus').textContent = y.status || '';
+      $('syncError').textContent = y.error || '';
+    }
     $('neverList').innerHTML = (x.never || []).length ? x.never.map(function (o) {
       return '<li class="list-group-item d-flex align-items-center">' + esc(o) +
         '<button class="btn btn-sm btn-link text-danger ms-auto" data-a="removeNever" data-origin="' + esc(o) + '"><i class="far fa-trash-can"></i></button></li>';
@@ -137,6 +161,8 @@
       }
       case 'copyPw': case 'removePw': send('action', { a: a, id: el.dataset.id }); break;
       case 'removeNever': send('action', { a: a, origin: el.dataset.origin }); break;
+      case 'pickApp': case 'getApp': send('action', { a: a, app: el.dataset.app }); break;
+      case 'setSyncKey': send('action', { a: a, key: $('syncKey').value }); $('syncKey').value = ''; break;
       default: send('action', { a: a });
     }
   });
@@ -167,6 +193,7 @@
     if (m.clear !== undefined) $('clearStatus').textContent = m.clear;
     if (m.import !== undefined) $('importStatus').textContent = m.import;
     if (m.update !== undefined) $('updStatus').textContent = m.update;
+    if (m.sync !== undefined) $('syncStatus').textContent = m.sync;
   });
   acb.on('password', function (m) {
     const p = (extra.passwords || []).find(function (x) { return x.id === m.id; });
