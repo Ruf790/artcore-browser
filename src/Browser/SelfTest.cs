@@ -339,6 +339,7 @@ namespace ArtCore.Browser
             Check("favorite synced from another PC", App.Bookmarks.IsBookmarked("https://selftest.artcore.invalid/other-pc"), SyncService.Status + " " + SyncService.Error);
             s.SyncFolder = "";
             SyncService.SetPassphrase("");
+            App.Bookmarks.RemoveUrl("https://selftest.artcore.invalid/other-pc");
         }
 
         // ------------------------------------------------------------------ screenshots for the README and the PR
@@ -472,6 +473,7 @@ namespace ArtCore.Browser
                 var hwnd = new WindowInteropHelper(w).Handle;
                 GetWindowRect(hwnd, out var r);
                 int width = r.Right - r.Left, height = r.Bottom - r.Top;
+                System.Windows.Forms.Cursor.Position = new System.Drawing.Point(r.Right + 40, r.Bottom + 40);   // no tooltips in the picture
                 using (var bmp = new System.Drawing.Bitmap(width, height))
                 {
                     using (var g = System.Drawing.Graphics.FromImage(bmp))
