@@ -316,17 +316,20 @@
       if (video) acts += b('player', 'fas fa-circle-play', 'dl.toPlayer');
       if (audio) acts += b('music', 'fas fa-music', 'dl.toMusic');
       if (video || audio) acts += b('convert', 'fas fa-arrows-rotate', 'dl.toConvert');
+      if (d.torrent) acts += b('client', 'fas fa-magnet', 'dl.toClient');
       acts += b('show', 'far fa-folder', 'dl.showInFolder') + b('remove', 'fas fa-xmark', 'dl.removeFromList');
     }
     else acts = b('retry', 'fas fa-rotate-right', 'dl.retry') + b('remove', 'fas fa-xmark', 'dl.removeFromList');
     const statusCls = st === 'Failed' ? 'text-danger' : d.sent ? 'text-success' : 'muted';
     const statusIcon = st === 'Failed' ? '<i class="fas fa-triangle-exclamation me-1"></i>' : d.sent ? '<i class="fas fa-check me-1"></i>' : '';
-    return '<div class="list-group-item d-flex gap-3 py-2 align-items-center"' + (st === 'Completed' ? ' data-c="dl" data-cmd="open" data-id="' + d.id + '"' : '') + '>' +
-      '<i class="' + dlIcon(d.name) + ' fa-lg ' + (st === 'InProgress' ? 'text-primary' : 'muted') + '" style="width:22px;text-align:center"></i>' +
-      '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate" title="' + esc(d.name) + '">' + esc(d.name) + '</div>' +
+    const done = st === 'Completed';
+    return '<div class="list-group-item d-flex gap-3 py-2 align-items-start dl-row">' +
+      '<i class="' + dlIcon(d.name) + ' fa-lg ' + (st === 'InProgress' ? 'text-primary' : 'muted') + ' mt-1" style="width:22px;text-align:center"></i>' +
+      '<div class="flex-grow-1 overflow-hidden"><div class="dl-name" title="' + esc(d.name) + '">' + esc(d.name) + '</div>' +
+      (done ? '<a href="#" class="dl-open small" data-c="dl" data-cmd="open" data-id="' + d.id + '">' + esc(t('dl.openFile')) + '</a>' : '') +
       (st === 'InProgress' || st === 'Paused' ? '<div class="progress my-1" style="height:4px"><div class="progress-bar" style="width:' + Math.round(d.progress * 100) + '%"></div></div>' : '') +
-      '<div class="small ' + statusCls + ' text-truncate">' + statusIcon + esc(d.status) + '</div></div>' +
-      '<div class="d-flex align-items-center">' + acts + '</div></div>';
+      (done && !d.sent ? '' : '<div class="small ' + statusCls + ' text-truncate">' + statusIcon + esc(d.status) + '</div>') + '</div>' +
+      '<div class="d-flex align-items-center dl-acts">' + acts + '</div></div>';
   }
 
   // ------------------------------------------------------------------ site information
@@ -712,7 +715,14 @@
     switch (c) {
       case 'toggleFolder':
         openFolders[ds.id] = !openFolders[ds.id];
-        renderTree();
+        if (kind === 'folder') {
+          // a folder of the favorites bar: subfolders open in place, the scroll position stays
+          const sc = box.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
+          folder();
+          const sc2 = box.querySelector('.scroll');
+          if (sc2) sc2.scrollTop = top;
+          size();
+        } else renderTree();
         return;
       case 'open':
         send('open', { url: ds.url, newTab: !!ds.new || e.ctrlKey, background: e.ctrlKey, window: !!ds.win, priv: !!ds.priv });

@@ -337,6 +337,18 @@ namespace ArtCore.Browser
             s.DnsOverHttps = "";
             SitePolicy.ApplyNetwork();
 
+            // a favorites-bar folder: subfolders open (2.3.1)
+            var bf = App.Bookmarks.AddFolder("Selftest bar folder", App.Bookmarks.Bar);
+            var sub = App.Bookmarks.AddFolder("Selftest subfolder", bf);
+            App.Bookmarks.Add("Inside", "https://example.org/inside", sub);
+            w.OpenFlyout("folder", J(new { id = bf.Id }));
+            Check("bar folder menu", await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "folder", 5000));
+            await Task.Delay(800);
+            await JsTrue(w.Flyout.View, "(function(){var r=document.querySelector('[data-c=toggleFolder]');if(!r)return false;r.click();return true;})()", 4000);
+            Check("subfolder opens in the bar folder menu", await JsTrue(w.Flyout.View, "document.body.innerText.indexOf('Inside')>=0", 4000));
+            w.Flyout.Hide();
+            App.Bookmarks.Remove(bf);
+
             // read aloud (voices of the machine; a server may have no sound device)
             Program.Trace("voices: " + string.Join(", ", ReadAloud.Voices().Select(v => v.name)));
             ReadAloud.Start(w, tab, "test");

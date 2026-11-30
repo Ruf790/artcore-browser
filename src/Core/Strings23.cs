@@ -284,6 +284,8 @@ namespace ArtCore.Browser.Core
             // downloads to the ArtCore apps
             Add("dl.toPlayer", "Открыть в ArtCore Player", "Open in ArtCore Player");
             Add("dl.toMusic", "Открыть в ArtCore Music", "Open in ArtCore Music");
+            Add("dl.openFile", "Открыть файл", "Open file");
+            Add("dl.toClient", "Открыть в ArtCore Client", "Open in ArtCore Client");
             Add("dl.missing", "Файла больше нет на месте", "The file isn't there anymore");
             Add("dl.toConvert", "Открыть в ArtCore Convert", "Open in ArtCore Convert");
 
