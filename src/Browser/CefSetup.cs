@@ -47,6 +47,27 @@ namespace ArtCore.Browser
                 catch (Exception) { return ""; }
             }
         }
+    
+        /// <summary>DNS over HTTPS is a setting of Chromium's local state, read only at start: written to "Local State"
+        /// and given as the DnsOverHttps feature too (Fallback = "when available", no fallback = "always").</summary>
+        static void DnsOverHttps(CefSettingsBase s)
+        {
+            var a = App.Settings;
+            var mode = a.DnsOverHttps == "secure" ? "secure" : a.DnsOverHttps == "automatic" ? "automatic" : "off";
+            try
+            {
+                var file = Path.Combine(AppPaths.ProfileDir, "Local State");
+                System.Text.Json.Nodes.JsonObject root;
+                try { root = File.Exists(file) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject() : new System.Text.Json.Nodes.JsonObject(); }
+                catch (Exception) { root = new System.Text.Json.Nodes.JsonObject(); }
+                root["dns_over_https"] = new System.Text.Json.Nodes.JsonObject { ["mode"] = mode, ["templates"] = mode == "off" ? "" : a.DohServer };
+                Directory.CreateDirectory(AppPaths.ProfileDir);
+                File.WriteAllText(file, root.ToJsonString());
+            }
+            catch (Exception ex) { Program.Trace("Local State: " + ex.Message); }
+            if (mode != "off" && a.DohServer.Length > 0)
+                s.CefCommandLineArgs["enable-features"] = "DnsOverHttps:Fallback/" + (mode == "automatic" ? "true" : "false") + "/Templates/" + Uri.EscapeDataString(a.DohServer);
+        }
     }
 
     /// <summary>artcore://newtab/ and artcore://settings/… → ui\newtab.html, ui\settings.html; artcore://ui/x → ui\x.
@@ -81,26 +102,5 @@ namespace ArtCore.Browser
             if (string.IsNullOrEmpty(mime)) mime = "application/octet-stream";
             return ResourceHandler.FromFilePath(full, mime, autoDisposeStream: true);
         }
-    
-        /// <summary>DNS over HTTPS is a setting of Chromium's local state, read only at start: written to "Local State"
-        /// and given as the DnsOverHttps feature too (Fallback = "when available", no fallback = "always").</summary>
-        static void DnsOverHttps(CefSettingsBase s)
-        {
-            var a = App.Settings;
-            var mode = a.DnsOverHttps == "secure" ? "secure" : a.DnsOverHttps == "automatic" ? "automatic" : "off";
-            try
-            {
-                var file = Path.Combine(AppPaths.ProfileDir, "Local State");
-                System.Text.Json.Nodes.JsonObject root;
-                try { root = File.Exists(file) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject() : new System.Text.Json.Nodes.JsonObject(); }
-                catch (Exception) { root = new System.Text.Json.Nodes.JsonObject(); }
-                root["dns_over_https"] = new System.Text.Json.Nodes.JsonObject { ["mode"] = mode, ["templates"] = mode == "off" ? "" : a.DohServer };
-                Directory.CreateDirectory(AppPaths.ProfileDir);
-                File.WriteAllText(file, root.ToJsonString());
-            }
-            catch (Exception ex) { Program.Trace("Local State: " + ex.Message); }
-            if (mode != "off" && a.DohServer.Length > 0)
-                s.CefCommandLineArgs["enable-features"] = "DnsOverHttps:Fallback/" + (mode == "automatic" ? "true" : "false") + "/Templates/" + Uri.EscapeDataString(a.DohServer);
-        }
-}
+    }
 }
