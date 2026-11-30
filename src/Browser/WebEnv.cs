@@ -22,17 +22,19 @@ namespace ArtCore.Browser
             int no = Interlocked.Increment(ref _buildNo);
             var allowed = s.AdBlockAllowSites.ToArray();
             var custom = FilterLists.LoadCustomRules();
+            var ui = System.Windows.Application.Current.Dispatcher;
             Task.Run(() =>
             {
                 var engine = FilterLists.BuildFromCache(s, custom);
-                return Tuple.Create(engine, engine.DocumentStartScript(allowed));
-            }).ContinueWith(t =>
-            {
-                if (t.IsFaulted || no != _buildNo) return;
-                _filters = t.Result.Item1;
-                GenericScript = t.Result.Item2;
-                FiltersChanged?.Invoke();
-            }, TaskScheduler.FromCurrentSynchronizationContext());
+                var script = engine.DocumentStartScript(allowed);
+                ui.BeginInvoke(new Action(() =>
+                {
+                    if (no != _buildNo) return;
+                    _filters = engine;
+                    GenericScript = script;
+                    FiltersChanged?.Invoke();
+                }));
+            });
         }
 
         public static async Task<List<string>> UpdateFiltersAsync(bool force)
