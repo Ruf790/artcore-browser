@@ -627,9 +627,9 @@ namespace ArtCore.Browser
                 case "addressSave":
                 {
                     if (!m.TryGetProperty("address", out var av) || av.ValueKind != JsonValueKind.Object) break;
-                    var a = JsonSerializer.Deserialize<AddressProfile>(av.GetRawText(), JsonFile.Options) ?? new AddressProfile();
-                    var i = s.Addresses.FindIndex(x => x.Id == a.Id);
-                    if (i >= 0) s.Addresses[i] = a; else s.Addresses.Add(a);
+                    var addr = JsonSerializer.Deserialize<AddressProfile>(av.GetRawText(), JsonFile.Options) ?? new AddressProfile();
+                    var i = s.Addresses.FindIndex(x => x.Id == addr.Id);
+                    if (i >= 0) s.Addresses[i] = addr; else s.Addresses.Add(addr);
                     App.SaveSettings();
                     Reply(t);
                     break;

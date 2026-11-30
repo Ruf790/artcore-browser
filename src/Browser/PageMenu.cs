@@ -107,7 +107,14 @@ namespace ArtCore.Browser
                 case "cut": if (frameOk) f!.Cut(); break;
                 case "copy": if (frameOk) f!.Copy(); break;
                 case "paste": if (frameOk) f!.Paste(); break;
-                case "pastePlain": if (frameOk) f!.PasteAndMatchStyle(); break;
+                case "pastePlain":
+                    if (frameOk)
+                    {
+                        string clip = "";
+                        try { clip = System.Windows.Clipboard.GetText(); } catch (Exception) { }
+                        f!.ExecuteJavaScriptAsync("document.execCommand('insertText',false," + System.Text.Json.JsonSerializer.Serialize(clip) + ")");
+                    }
+                    break;
                 case "delete": if (frameOk) f!.Delete(); break;
                 case "selectAll": if (frameOk) f!.SelectAll(); break;
                 case "spell": info.Browser?.GetHost().ReplaceMisspelling(arg); break;
