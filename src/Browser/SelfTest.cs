@@ -119,7 +119,8 @@ namespace ArtCore.Browser
             var tab = w.Active!;
             Check("frame (shell.html) ready", await WaitFor(() => w.Shell.Ready, 30000));
             await Loaded(tab);
-            Check("new tab page", await JsTrue(tab.View, "window.__acbReady===true"), tab.Url);
+            var ok = await JsTrue(tab.View, "window.__acbReady===true");
+            Check("new tab page", ok, tab.Url + " · " + await Js(tab.View, "typeof CefSharp + '/' + (window.CefSharp ? typeof CefSharp.PostMessage : '-') + '/' + typeof acb"));
             Check("tabs drawn in the frame", await JsTrue(w.ShellView, "document.querySelectorAll('#vtabs .vtab').length===1"));
 
             // a local page: blocked image, hidden element, a download link
@@ -138,6 +139,8 @@ namespace ArtCore.Browser
             Check("ad element hidden", await JsTrue(tab.View, "getComputedStyle(document.querySelector('.selftest-ad')).display==='none'"));
             Check("history recorded", await WaitFor(() => App.History.Get(pageUrl) != null, 3000));
             Check("title", tab.DisplayTitle == "Selftest page", tab.DisplayTitle);
+            w.FocusPage();
+            await Task.Delay(300);
             Check("address bar shows the page", await JsTrue(w.ShellView, "document.getElementById('addrInput').value.indexOf('page.html')>0"));
 
             tab.View!.ExecuteScriptAsync("document.getElementById('dl').click()");

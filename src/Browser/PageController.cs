@@ -32,6 +32,7 @@ namespace ArtCore.Browser
             var ui = t.PageUi;
             if (ui == null) return;
             var kind = Kind(t);
+            Program.Trace("page message " + type + " kind=" + kind + " url=" + t.Url);
             if (type == "ready") { ui.Reset(); ui.OnReady(Init(t, kind)); return; }
             switch (kind)
             {

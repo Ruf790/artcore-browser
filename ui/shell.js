@@ -9,6 +9,7 @@
   let tabs = [];
   let nav = { url: '', display: '', internal: true, secure: false, canBack: false, canFwd: false, loading: false, blocked: 0, adOn: true, starred: false, zoom: 100, newTab: true };
   let editing = false;
+  let shownDisplay = '';
 
   // ------------------------------------------------------------------ layout: where the page goes
 
@@ -313,7 +314,9 @@
     $('bFwd').disabled = !nav.canFwd;
     $('reloadIcon').className = 'fas ' + (nav.loading ? 'fa-xmark' : 'fa-rotate-right');
     $('bReload').title = t(nav.loading ? 'nav.stop' : 'nav.refresh');
-    if (!editing) input.value = nav.display;
+    // the page changed while the address bar is focused but untouched: show the new address
+    if (!editing || input.value === shownDisplay) { input.value = nav.display; if (editing) input.select(); }
+    shownDisplay = nav.display;
     input.placeholder = t('address.hint', nav.engine || 'Google');
     const si = $('siteIcon');
     $('bSite').classList.remove('insecure');

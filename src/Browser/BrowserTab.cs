@@ -103,6 +103,8 @@ namespace ArtCore.Browser
             b.LoadError += OnLoadError;
             b.StatusMessage += (s, e) => Ui(() => Window.ShowStatus(this, e.Value));
             b.JavascriptMessageReceived += OnMessage;
+            if (App.SelfTestMode)
+                b.ConsoleMessage += (s, e) => Program.Trace("console tab" + Id + " " + e.Level + " " + e.Source + ":" + e.Line + " " + e.Message);
             View = b;
             PageUi = new WebUi(b);
             Window.AttachView(this);
@@ -295,6 +297,7 @@ namespace ArtCore.Browser
         void OnMessage(object? sender, JavascriptMessageReceivedEventArgs e)
         {
             var text = e.Message as string;
+            Program.Trace("message tab" + Id + " " + (e.Message?.GetType().Name ?? "null") + " " + (text ?? "").Substring(0, Math.Min(80, (text ?? "").Length)));
             if (string.IsNullOrEmpty(text)) return;
             string frameUrl;
             bool own;
