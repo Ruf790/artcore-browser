@@ -72,9 +72,16 @@ namespace ArtCore.Browser
             Flyout.Show("pagemenu", data, new Rect(pt.X, pt.Y, 0, 0), false, true);
         }
 
+        /// <summary>Commands that open another panel: the panel is swapped in place. Closing it first and opening the next
+        /// one right away lost the new panel to the real mouse click (the popup closes when the click ends).</summary>
+        internal static readonly HashSet<string> OpensPanel = new HashSet<string>
+        {
+            "qr", "capture", "siteSettings", "palette", "readingList", "profiles", "media", "favorites", "history", "downloads", "star", "menu",
+        };
+
         void PageMenuCommand(string cmd, JsonElement m)
         {
-            Flyout.Hide();
+            if (!OpensPanel.Contains(cmd)) Flyout.Hide();
             var t = _menuTab;
             var info = _menu;
             if (t == null || info == null || !Tabs.Contains(t)) return;
