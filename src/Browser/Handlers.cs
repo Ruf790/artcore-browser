@@ -30,7 +30,7 @@ namespace ArtCore.Browser
                 _t.Ui(() => _t.Window.HandleMagnet(url));
                 return true;
             }
-            if (frame.IsMain) _t.OnMainNavigation(url, isRedirect);
+            try { if (frame.IsValid && frame.IsMain) _t.OnMainNavigation(url, isRedirect); } catch (Exception) { }
             return false;
         }
 

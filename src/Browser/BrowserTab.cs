@@ -225,6 +225,13 @@ namespace ArtCore.Browser
 
         void OnFrameLoadStart(object? sender, FrameLoadStartEventArgs e)
         {
+            try { FrameLoadStart(e); }
+            catch (Exception) { /* the frame went away meanwhile */ }
+        }
+
+        void FrameLoadStart(FrameLoadStartEventArgs e)
+        {
+            if (e.Frame == null || !e.Frame.IsValid) return;
             var url = e.Frame.Url ?? "";
             if (e.Frame.IsMain)
             {
@@ -239,7 +246,13 @@ namespace ArtCore.Browser
 
         void OnFrameLoadEnd(object? sender, FrameLoadEndEventArgs e)
         {
-            if (!e.Frame.IsMain) return;
+            try { FrameLoadEnd(e); }
+            catch (Exception) { /* the frame went away meanwhile */ }
+        }
+
+        void FrameLoadEnd(FrameLoadEndEventArgs e)
+        {
+            if (e.Frame == null || !e.Frame.IsValid || !e.Frame.IsMain) return;
             var url = e.Frame.Url ?? "";
             if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return;
             e.Frame.ExecuteJavaScriptAsync(WebEnv.AudioWatchScript);
@@ -259,7 +272,11 @@ namespace ArtCore.Browser
 
         void OnLoadError(object? sender, LoadErrorEventArgs e)
         {
-            if (!e.Frame.IsMain || e.ErrorCode == CefErrorCode.Aborted) return;
+            try
+            {
+                if (e.Frame == null || !e.Frame.IsValid || !e.Frame.IsMain || e.ErrorCode == CefErrorCode.Aborted) return;
+            }
+            catch (Exception) { return; }
             var failed = e.FailedUrl ?? "";
             if (failed.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase)) return;
             var code = e.ErrorCode.ToString();
@@ -279,8 +296,15 @@ namespace ArtCore.Browser
         {
             var text = e.Message as string;
             if (string.IsNullOrEmpty(text)) return;
-            var frameUrl = e.Frame?.Url ?? "";
-            bool own = frameUrl.StartsWith(AppInfo.Scheme + ":", StringComparison.OrdinalIgnoreCase) && e.Frame!.IsMain;
+            string frameUrl;
+            bool own;
+            try
+            {
+                if (e.Frame == null || !e.Frame.IsValid) return;
+                frameUrl = e.Frame.Url ?? "";
+                own = frameUrl.StartsWith(AppInfo.Scheme + ":", StringComparison.OrdinalIgnoreCase) && e.Frame.IsMain;
+            }
+            catch (Exception) { return; }
             Ui(() =>
             {
                 try
