@@ -201,6 +201,15 @@ namespace ArtCore.Browser
 
         // ------------------------------------------------------------------ 2.1: edit menu, translation, video, screenshots
 
+        /// <summary>The page's source in a new tab (Chromium's view-source: page: line numbers, colors, wrapped lines).</summary>
+        public void ViewSource(BrowserTab t)
+        {
+            var url = t.DisplayUrl;
+            if (url.StartsWith("view-source:", StringComparison.OrdinalIgnoreCase)) return;
+            if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
+            AddTab("view-source:" + url, true, t);
+        }
+
         void ShowEditMenu(JsonElement m)
         {
             Flyout.Hide();
@@ -322,7 +331,7 @@ namespace ArtCore.Browser
                 case "zoomIn": ZoomStep(1); break;
                 case "zoomOut": ZoomStep(-1); break;
                 case "zoomReset": ZoomStep(0); break;
-                case "viewSource": if (t != null && !t.IsInternal) AddTab("view-source:" + t.DisplayUrl, true, t); break;
+                case "viewSource": if (t != null) ViewSource(t); break;
                 case "back": t?.GoBack(); break;
                 case "forward": t?.GoForward(); break;
                 case "home": GoHome(); break;
