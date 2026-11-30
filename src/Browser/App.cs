@@ -366,10 +366,10 @@ namespace ArtCore.Browser
             }
             if (cache)
             {
-                var host = Windows.SelectMany(w => w.Tabs).Select(t => t.View).FirstOrDefault(v => v != null && v.IsBrowserInitialized)?.GetBrowserHost();
-                if (host != null)
+                var browser = Windows.SelectMany(w => w.Tabs).Select(t => t.View).FirstOrDefault(v => v != null && v.IsBrowserInitialized)?.GetBrowser();
+                if (browser != null)
                 {
-                    try { await host.ExecuteDevToolsMethodAsync(0, "Network.clearBrowserCache"); } catch (Exception) { }
+                    try { await browser.ExecuteDevToolsMethodAsync(0, "Network.clearBrowserCache"); } catch (Exception) { }
                 }
             }
         }
