@@ -233,6 +233,27 @@ namespace ArtCore.Browser
             }), DispatcherPriority.Input);
         }
 
+        /// <summary>A page closed before Chromium finished creating its window must stay parented until it has one:
+        /// destroying the parent mid-creation makes Chromium stop the whole browser (hwnd_util CHECK).</summary>
+        void RetireView(BrowserTab t)
+        {
+            var v = t.View;
+            if (v == null || v.IsDisposed || v.IsBrowserInitialized) { if (v != null) _panel.Controls.Remove(v); t.Dispose(); return; }
+            t.Detach();
+            v.Visible = false;
+            bool done = false;
+            void Finish()
+            {
+                if (done) return;
+                done = true;
+                try { _panel.Controls.Remove(v); v.Dispose(); } catch (Exception) { }
+            }
+            v.IsBrowserInitializedChanged += (o, e) => Dispatcher.BeginInvoke(new Action(Finish));
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            timer.Tick += (o, e) => { timer.Stop(); Finish(); };
+            timer.Start();
+        }
+
         public void CloseTab(BrowserTab t)
         {
             int i = Tabs.IndexOf(t);
@@ -240,8 +261,7 @@ namespace ArtCore.Browser
             if (InSplit(t)) EndSplit();
             if (!IsPrivate && !t.IsNewTab && !t.IsSettings && t.DisplayUrl.Length > 0)
                 App.RememberClosed(new SessionTab { Url = t.DisplayUrl, Title = t.DisplayTitle, Pinned = t.Pinned }, t.Favicon);
-            if (t.View != null) _panel.Controls.Remove(t.View);
-            t.Dispose();
+            RetireView(t);
             foreach (var x in Tabs) if (x.Opener == t) x.Opener = null;
             Tabs.RemoveAt(i);
             if (t.Group != null) Groups.RemoveAll(g => g == t.Group && !Tabs.Any(x => x.Group == g));

@@ -155,6 +155,13 @@ namespace ArtCore.Browser
             return true;
         }
 
+        /// <summary>Lets go of the page without disposing it (the window disposes it once Chromium is ready).</summary>
+        public void Detach()
+        {
+            ClosePip();
+            View = null;
+        }
+
         public void Dispose()
         {
             ClosePip();
