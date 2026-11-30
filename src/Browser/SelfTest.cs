@@ -207,7 +207,139 @@ namespace ArtCore.Browser
             Check("private window", p.IsPrivate && await JsTrue(p.Active!.View, "window.__acbReady===true") && App.History.Get(AppInfo.NewTabUrl) == null);
             p.Close();
 
+            await V21(w, pageUrl);
+
             if (shotDir != null) await Screenshots(w, shotDir);
+        }
+
+        static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.1
+
+        static async Task V21(MainWindow w, string pageUrl)
+        {
+            var s = App.Settings;
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+
+            // the address bar's own edit menu (right click), paste and go
+            await JsTrue(w.ShellView, "(function(){var i=document.getElementById('addrInput');i.focus();i.value='artcore';" +
+                                      "i.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:200,clientY:60}));return true;})()");
+            Check("address bar edit menu", await WaitFor(() => w.Suggest.IsOpen && w.Suggest.Kind == "edit", 5000), w.Suggest.Kind);
+            App.Copy(pageUrl);
+            w.Command("edit", J(new { cmd = "pasteGo" }));
+            await Loaded(tab);
+            Check("paste and go", w.Suggest.Kind != "edit" && tab.Url == pageUrl, tab.Url);
+
+            // tab groups
+            var t2 = w.AddTab(pageUrl, false, tab);
+            var t3 = w.AddTab(pageUrl, false, t2);
+            var g = w.NewGroup(tab);
+            w.JoinGroup(t2, g);
+            w.Command("groupCmd", J(new { gid = g.Id, cmd = "rename", title = "Selftest" }));
+            Check("tab group", g.Title == "Selftest" && tab.Group == g && t2.Group == g && t3.Group == null && w.Groups.Count == 1);
+            Check("group drawn", await JsTrue(w.ShellView, "document.querySelectorAll('.vgroup .vtab').length===2&&document.querySelector('.vghead .t').textContent==='Selftest'"));
+            var opened = w.AddTab(pageUrl, false, t2);
+            Check("tab opened from a group joins it", opened.Group == g);
+            w.CloseTab(opened);
+            w.MoveTab(t3, 0);
+            Check("dragged out of reach stays out", t3.Group == null && tab.Group == g);
+            w.MoveTab(t3, 1);
+            Check("dragged between group tabs joins", t3.Group == g, string.Join(",", w.Tabs.Select(x => x.Group?.Title ?? "-")));
+            w.LeaveGroup(t3);
+            Check("left the group", t3.Group == null && w.Tabs.IndexOf(t3) == w.Tabs.Count - 1);
+            var snap = w.Snapshot();
+            Check("groups in the session", snap.Groups.Count == 1 && snap.Tabs.Count(x => x.Group == g.Id) == 2);
+            w.Command("groupCmd", J(new { gid = g.Id, cmd = "collapse" }));
+            Check("collapsed group", g.Collapsed && w.Active?.Group != g);
+            w.Command("groupCmd", J(new { gid = g.Id, cmd = "collapse" }));
+            s.VerticalTabs = false;
+            App.ApplySettingsEverywhere();
+            Check("group in horizontal tabs", await JsTrue(w.ShellView, "document.querySelectorAll('.hgroup').length===1&&document.querySelectorAll('.htab.grouped').length===2"));
+            s.VerticalTabs = true;
+            App.ApplySettingsEverywhere();
+            w.Command("groupCmd", J(new { gid = g.Id, cmd = "ungroup" }));
+            Check("ungrouped", w.Groups.Count == 0 && w.Tabs.All(x => x.Group == null));
+            w.CloseTab(t2);
+            w.CloseTab(t3);
+            w.Activate(tab);
+
+            // an article: reading view, translation offer
+            var art = Path.Combine(AppPaths.DataDir, "article.html");
+            var para = string.Concat(Enumerable.Repeat("<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore " +
+                                                       "magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo.</p>", 14));
+            File.WriteAllText(art, "<!doctype html><html lang='de'><head><meta charset='utf-8'><title>Selftest article</title></head><body>" +
+                                   "<nav><a href='#'>Menu</a></nav><article><h1>Selftest article</h1>" + para +
+                                   "<video id='v' src='clip.mp4' width='320' height='180'></video></article></body></html>", Encoding.UTF8);
+            var artUrl = new Uri(art).AbsoluteUri;
+            tab.Navigate(artUrl);
+            await Loaded(tab);
+            Check("page info (language, article, video)", await WaitFor(() => tab.PageLang == "de" && tab.Readerable && tab.HasVideo, 8000),
+                  tab.PageLang + " " + tab.Readerable + " " + tab.HasVideo);
+            var translated = PageTranslate.Translated("https://example.com/", "ru");
+            Check("translation address", translated.StartsWith("https://example-com.translate.goog/"), translated);
+
+            tab.ToggleReader();
+            await WaitFor(() => tab.IsReader, 10000);
+            await Loaded(tab);
+            Check("reading view", tab.IsReader && tab.DisplayUrl == artUrl &&
+                  await JsTrue(tab.View, "window.__acbReady===true&&document.getElementById('doc').contentDocument.body.innerText.indexOf('consectetur')>0"),
+                  tab.Url);
+            Check("reading view in the address bar", await JsTrue(w.ShellView, "document.getElementById('bReader').classList.contains('on')"));
+            tab.ToggleReader();
+            await WaitFor(() => !tab.IsReader, 10000);
+            await Loaded(tab);
+            Check("back from the reading view", tab.Url == artUrl, tab.Url);
+
+            // screenshots
+            s.CaptureFolder = Path.Combine(AppPaths.DataDir, "shots");
+            await Capture.Visible(tab);
+            Check("screenshot of the visible part", File.Exists(Capture.LastFile) && new FileInfo(Capture.LastFile).Length > 2000, Capture.LastFile);
+            var before = Capture.LastFile;
+            await Task.Delay(1100);
+            await Capture.Full(tab);
+            Check("screenshot of the whole page", Capture.LastFile != before && File.Exists(Capture.LastFile), Capture.LastFile);
+
+            // picture in picture: the page moves into its own window and back
+            tab.EnterPip();
+            Check("picture in picture", await WaitFor(() => tab.InPip && tab.View?.Parent is PipWindow, 5000));
+            tab.ExitPip();
+            Check("back from picture in picture", !tab.InPip && tab.View?.Parent != null && !(tab.View.Parent is PipWindow));
+
+            // ArtCore Player: a direct video link goes to the player as it is
+            var fake = Path.Combine(AppPaths.DataDir, "fakeplayer.bat");
+            var got = Path.Combine(AppPaths.DataDir, "player-args.txt");
+            File.WriteAllText(fake, "@echo %~1> "" + got + ""
+");
+            Environment.SetEnvironmentVariable("ARTCORE_PLAYER", fake);
+            await MediaTools.Play(w, tab, "https://selftest.artcore.invalid/clip.mp4");
+            Check("video handed to ArtCore Player", await WaitFor(() => File.Exists(got) && File.ReadAllText(got).Contains("clip.mp4"), 5000));
+            var info = new MediaInfo { Title = "Selftest: film" };
+            info.Streams.Add("https://selftest.artcore.invalid/v.mp4");
+            info.Streams.Add("https://selftest.artcore.invalid/a.m4a");
+            var edl = MediaTools.WriteEdl(info);
+            Check("EDL for the player", File.Exists(edl) && File.ReadAllText(edl).Contains("!new_stream"), edl);
+            Environment.SetEnvironmentVariable("ARTCORE_PLAYER", "");
+            w.OpenFlyout("media", default(System.Text.Json.JsonElement));
+            Check("video panel opens", await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "media", 5000));
+            w.Flyout.Hide();
+
+            // sync through a folder: this PC's file appears, another PC's favorite comes in
+            var folder = Path.Combine(AppPaths.DataDir, "SyncFolder");
+            Directory.CreateDirectory(folder);
+            s.SyncFolder = folder;
+            SyncService.SetPassphrase("selftest-passphrase");
+            await SyncService.RunAsync(true);
+            Check("sync file written", File.Exists(Path.Combine(SyncService.Dir, SyncEngine.FileName(Environment.MachineName))), SyncService.Error);
+            var other = new BookmarkStore();
+            other.Add("From the other PC", "https://selftest.artcore.invalid/other-pc");
+            File.WriteAllBytes(Path.Combine(SyncService.Dir, "OTHER-PC" + SyncEngine.Extension),
+                               SyncEngine.Write(SyncEngine.Snapshot("OTHER-PC", other, null), "selftest-passphrase"));
+            var r = await SyncService.RunAsync(true);
+            Check("favorite synced from another PC", App.Bookmarks.IsBookmarked("https://selftest.artcore.invalid/other-pc"), SyncService.Status + " " + SyncService.Error);
+            s.SyncFolder = "";
+            SyncService.SetPassphrase("");
         }
 
         // ------------------------------------------------------------------ screenshots for the README and the PR
@@ -278,6 +410,52 @@ namespace ArtCore.Browser
             await Loaded(p.Active!);
             await Shot(p, dir, "08-private-window.png");
             p.Close();
+
+            // 2.1: tab groups, the group menu, the reading view, the video panel, the address bar's menu
+            s.Theme = "light";
+            s.VerticalTabs = true;
+            App.ApplyTheme();
+            foreach (var t in w.Tabs.Where(t => t.IsSettings).ToList()) w.CloseTab(t);
+            var wiki = w.Tabs.First(t => t.Url.Contains("wikipedia.org/wiki"));
+            var portal = w.Tabs.First(t => t.Url.StartsWith("https://www.wikipedia.org"));
+            var example = w.Tabs.First(t => t.Url.StartsWith("https://example.com"));
+            var g1 = w.NewGroup(wiki, "Чтение");
+            w.JoinGroup(portal, g1);
+            var g2 = w.NewGroup(example, "Работа");
+            w.Command("groupCmd", J(new { gid = g2.Id, cmd = "color", color = "green" }));
+            w.Activate(wiki);
+            await Shot(w, dir, "09-light-tab-groups.png");
+
+            w.OpenFlyout("groupmenu", J(new { gid = g1.Id, rect = new { x = 70, y = 250, w = 0, h = 0 } }));
+            await Shot(w, dir, "10-light-group-menu.png");
+            w.Flyout.Hide();
+
+            w.OpenFlyout("media", default(System.Text.Json.JsonElement));
+            await Shot(w, dir, "11-light-video-panel.png");
+            w.Flyout.Hide();
+
+            s.ReaderTheme = "sepia";
+            wiki.ToggleReader();
+            await WaitFor(() => wiki.IsReader, 15000);
+            await Loaded(wiki);
+            await Shot(w, dir, "12-sepia-reading-view.png");
+            wiki.ToggleReader();
+            await WaitFor(() => !wiki.IsReader, 10000);
+            await Loaded(wiki);
+
+            await JsTrue(w.ShellView, "(function(){var i=document.getElementById('addrInput');i.focus();i.select();" +
+                                      "var r=i.getBoundingClientRect();i.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+180,clientY:r.top+r.height/2}));return true;})()");
+            await Shot(w, dir, "13-light-address-menu.png");
+            w.Suggest.Hide();
+
+            s.Theme = "dark";
+            s.VerticalTabs = false;
+            App.ApplyTheme();
+            App.ApplySettingsEverywhere();
+            await Shot(w, dir, "14-dark-horizontal-groups.png");
+            s.Theme = "light";
+            s.VerticalTabs = true;
+            App.ApplyTheme();
         }
 
         [DllImport("user32.dll")]
