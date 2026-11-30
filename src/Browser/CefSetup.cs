@@ -84,7 +84,7 @@ namespace ArtCore.Browser
     
         /// <summary>DNS over HTTPS is a setting of Chromium's local state, read only at start: written to "Local State"
         /// and given as the DnsOverHttps feature too (Fallback = "when available", no fallback = "always").</summary>
-        static void DnsOverHttps(CefSettings s)
+        static void DnsOverHttps(CefSettingsBase s)
         {
             var a = App.Settings;
             var mode = a.DnsOverHttps == "secure" ? "secure" : a.DnsOverHttps == "automatic" ? "automatic" : "off";
