@@ -203,7 +203,7 @@ namespace ArtCore.Browser
                 case "trace": if (App.SelfTestMode) Program.Trace(WebUi.Str(m, "text")); break;
                 case "pm": PageMenuCommand(WebUi.Str(m, "cmd"), m); break;
                 case "side": SideCommand(WebUi.Str(m, "cmd"), m); break;
-                case "run": Flyout.Hide(); RunPalette(m); break;
+                case "run": if (!(WebUi.Str(m, "kind") == "cmd" && OpensPanel.Contains(WebUi.Str(m, "cmd")))) Flyout.Hide(); RunPalette(m); break;
                 case "reading": ReadingCommand(WebUi.Str(m, "cmd"), m); break;
                 case "profile":
                     switch (WebUi.Str(m, "cmd"))
