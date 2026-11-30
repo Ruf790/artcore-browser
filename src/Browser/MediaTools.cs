@@ -52,7 +52,7 @@ namespace ArtCore.Browser
             return ArtCoreApps.Find(a, path);
         }
 
-        static void Missing(MainWindow w, ArtCoreApp a) =>
+        public static void Missing(MainWindow w, ArtCoreApp a) =>
             w.Toast(Loc.T("media.notInstalled", a.Name), "fa-circle-info", Loc.T("media.get", a.Name), () => w.AddTab(a.Releases, true, w.Active), 10);
 
         public static string MusicFolder()

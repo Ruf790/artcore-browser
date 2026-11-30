@@ -191,7 +191,7 @@ namespace ArtCore.Browser
         public void Activate(BrowserTab t)
         {
             if (!Tabs.Contains(t)) return;
-            if (Active != null && Active != t && Active.View != null && !Active.InPip) Active.View.Visible = false;
+            if (Active != null && Active != t && Active.View != null && !Active.InPip && !(InSplit(Active) && InSplit(t))) Active.View.Visible = false;
             if (Active != null) Active.LastActive = DateTime.UtcNow;
             Active = t;
             t.LastActive = DateTime.UtcNow;
@@ -200,6 +200,7 @@ namespace ArtCore.Browser
             t.View!.Visible = true;
             t.View.BringToFront();
             UpdatePipPlaceholder();
+            LayoutSplit();
             _status.IsOpen = false;
             Suggest.Hide();
             SendTabs();
@@ -232,14 +233,35 @@ namespace ArtCore.Browser
             }), DispatcherPriority.Input);
         }
 
+        /// <summary>A page closed before Chromium finished creating its window must stay parented until it has one:
+        /// destroying the parent mid-creation makes Chromium stop the whole browser (hwnd_util CHECK).</summary>
+        void RetireView(BrowserTab t)
+        {
+            var v = t.View;
+            if (v == null || v.IsDisposed || v.IsBrowserInitialized) { if (v != null) _panel.Controls.Remove(v); t.Dispose(); return; }
+            t.Detach();
+            v.Visible = false;
+            bool done = false;
+            void Finish()
+            {
+                if (done) return;
+                done = true;
+                try { _panel.Controls.Remove(v); v.Dispose(); } catch (Exception) { }
+            }
+            v.IsBrowserInitializedChanged += (o, e) => Dispatcher.BeginInvoke(new Action(Finish));
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            timer.Tick += (o, e) => { timer.Stop(); Finish(); };
+            timer.Start();
+        }
+
         public void CloseTab(BrowserTab t)
         {
             int i = Tabs.IndexOf(t);
             if (i < 0) return;
+            if (InSplit(t)) EndSplit();
             if (!IsPrivate && !t.IsNewTab && !t.IsSettings && t.DisplayUrl.Length > 0)
                 App.RememberClosed(new SessionTab { Url = t.DisplayUrl, Title = t.DisplayTitle, Pinned = t.Pinned }, t.Favicon);
-            if (t.View != null) _panel.Controls.Remove(t.View);
-            t.Dispose();
+            RetireView(t);
             foreach (var x in Tabs) if (x.Opener == t) x.Opener = null;
             Tabs.RemoveAt(i);
             if (t.Group != null) Groups.RemoveAll(g => g == t.Group && !Tabs.Any(x => x.Group == g));
@@ -317,7 +339,7 @@ namespace ArtCore.Browser
         {
             id = t.Id, title = t.DisplayTitle, url = t.DisplayUrl, favicon = t.DisplayFavicon, loading = t.Loading && !t.IsInternal,
             pinned = t.Pinned, active = t == Active, audible = t.Audible && !t.Muted, muted = t.Muted, group = t.Group?.Id ?? "", pip = t.InPip,
-            asleep = t.Asleep,
+            asleep = t.Asleep, split = t == _splitL ? "L" : t == _splitR ? "R" : "",
         };
 
         public void SendTabs() => Shell.Send(new { type = "tabs", tabs = Tabs.Select(TabInfo).ToList(), groups = Groups.Select(GroupInfo).ToList() });
@@ -355,6 +377,18 @@ namespace ArtCore.Browser
             Shell.Send(new { type = "state", state = ShellState() });
         }
 
+        static object? ProfileBadge()
+        {
+            try
+            {
+                var list = Profiles.Load(AppPaths.MainDataDir, Loc.T("prof.main"));
+                if (list.Profiles.Count <= 1) return null;
+                var me = list.Profiles.FirstOrDefault(p => p.Folder == AppPaths.Profile);
+                return me == null ? null : new { name = me.Name, color = GroupColors.Hex(me.Color) };
+            }
+            catch (Exception) { return null; }
+        }
+
         object ShellState()
         {
             var s = App.Settings;
@@ -362,6 +396,7 @@ namespace ArtCore.Browser
             {
                 vertical = s.VerticalTabs, collapsed = s.VerticalTabsCollapsed, paneWidth = s.VerticalTabsWidth, favBar = s.FavoritesBar,
                 home = s.ShowHomeButton, favBtn = s.ShowFavoritesButton, histBtn = s.ShowHistoryButton, dlBtn = s.ShowDownloadsButton, priv = IsPrivate,
+                profile = ProfileBadge(), sideBtn = s.SidebarButton,
             };
         }
 
@@ -572,6 +607,7 @@ namespace ArtCore.Browser
             }
             _closing = true;
             _sleepTimer?.Stop();
+            DisposeSide();
             Flyout.Close();
             Suggest.Close();
             _status.IsOpen = false;

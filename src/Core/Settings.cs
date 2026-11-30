@@ -111,6 +111,32 @@ namespace ArtCore.Browser.Core
         public List<string> SleepExcept { get; set; } = new List<string>();
         public bool ImportOffered { get; set; }
 
+        // 2.3: security, forms
+        public bool HttpsOnly { get; set; }
+        public string DnsOverHttps { get; set; } = "";           // "" off, "automatic", "secure"
+        public string DohServer { get; set; } = "https://cloudflare-dns.com/dns-query";
+        public string ProxyMode { get; set; } = "system";       // system | direct | manual
+        public string ProxyServer { get; set; } = "";
+        public string ProxyBypass { get; set; } = "localhost;127.0.0.1";
+        public bool AddressFill { get; set; } = true;               // addresses in the page's right-click menu
+        public List<AddressProfile> Addresses { get; set; } = new List<AddressProfile>();
+        public bool Spellcheck { get; set; } = true;
+        public List<string> SpellLanguages { get; set; } = new List<string> { "ru", "en-US" };
+
+        // 2.3: convenience
+        public List<SearchKeyword>? Keywords { get; set; }
+        public Dictionary<string, string> Hotkeys { get; set; } = new Dictionary<string, string>();
+        public bool MouseGestures { get; set; } = true;
+        public bool DarkSites { get; set; }
+        public bool HideCookieBanners { get; set; } = true;
+        public List<SearchKeyword> SidebarApps { get; set; } = new List<SearchKeyword>();
+        public bool SidebarButton { get; set; } = true;
+        public int SidebarWidth { get; set; } = 400;
+        public string ReadVoice { get; set; } = "";
+        public int ReadRate { get; set; }                         // -5 … 5
+
+        public const string CookieListUrl = "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt";
+
         public static List<FilterListInfo> FilterLists_Default() => new List<FilterListInfo>
         {
             new FilterListInfo { Name = "EasyList", Url = "https://easylist.to/easylist/easylist.txt" },
@@ -141,6 +167,10 @@ namespace ArtCore.Browser.Core
             if (double.IsNaN(WinWidth) || WinWidth < 500) WinWidth = 1280;
             if (double.IsNaN(WinHeight) || WinHeight < 400) WinHeight = 820;
             if (FilterLists == null || FilterLists.Count == 0) FilterLists = FilterLists_Default();
+            // "We use cookies" windows are hidden by a filter list of their own
+            var cookieList = FilterLists.FirstOrDefault(l => l.Url == CookieListUrl);
+            if (cookieList == null) FilterLists.Add(cookieList = new FilterListInfo { Name = "Fanboy Cookiemonster", Url = CookieListUrl });
+            cookieList.Enabled = HideCookieBanners;
             if (StartupPages == null) StartupPages = new List<string>();
             if (PinnedTiles == null) PinnedTiles = new List<Tile>();
             if (HiddenTiles == null) HiddenTiles = new List<string>();
@@ -148,11 +178,31 @@ namespace ArtCore.Browser.Core
             if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
             if (Array.IndexOf(TabTools.SleepChoices, SleepAfterMinutes) < 0) SleepAfterMinutes = 30;
             if (SleepExcept == null) SleepExcept = new List<string>();
+            if (Addresses == null) Addresses = new List<AddressProfile>();
+            if (SpellLanguages == null) SpellLanguages = new List<string> { "ru", "en-US" };
+            if (Hotkeys == null) Hotkeys = new Dictionary<string, string>();
+            if (SidebarApps == null || SidebarApps.Count == 0) SidebarApps = DefaultSidebarApps();
+            if (DnsOverHttps != "automatic" && DnsOverHttps != "secure") DnsOverHttps = "";
+            if (ProxyMode != "direct" && ProxyMode != "manual") ProxyMode = "system";
+            SidebarWidth = Math.Max(280, Math.Min(900, SidebarWidth));
+            ReadRate = Math.Max(-5, Math.Min(5, ReadRate));
             if (ReaderFontSize < 12 || ReaderFontSize > 40) ReaderFontSize = 20;
             if (ReaderTheme != "sepia" && ReaderTheme != "dark") ReaderTheme = "light";
             if (ReaderWidth < 480 || ReaderWidth > 1400) ReaderWidth = 720;
             if (TranslateTo.Length > 0 && Array.IndexOf(PageTranslate.Languages, TranslateTo) < 0) TranslateTo = "";
         }
+
+        public List<SearchKeyword> KeywordList() => Keywords ?? SearchKeywords.Defaults(Language);
+
+        public static List<SearchKeyword> DefaultSidebarApps() => new List<SearchKeyword>
+        {
+            new SearchKeyword { Keyword = "notes", Name = "Notes", Url = "artcore://ui/notes.html" },
+            new SearchKeyword { Keyword = "telegram", Name = "Telegram", Url = "https://web.telegram.org/a/" },
+            new SearchKeyword { Keyword = "chatgpt", Name = "ChatGPT", Url = "https://chatgpt.com/" },
+            new SearchKeyword { Keyword = "whatsapp", Name = "WhatsApp", Url = "https://web.whatsapp.com/" },
+            new SearchKeyword { Keyword = "ytmusic", Name = "YouTube Music", Url = "https://music.youtube.com/" },
+            new SearchKeyword { Keyword = "translate", Name = "Google Translate", Url = "https://translate.google.com/" },
+        };
 
         public bool NeverSleeps(string host)
         {

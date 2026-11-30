@@ -30,7 +30,21 @@ namespace ArtCore.Browser
                 _t.Ui(() => _t.Window.HandleMagnet(url));
                 return true;
             }
-            try { if (frame.IsValid && frame.IsMain) _t.OnMainNavigation(url, isRedirect); } catch (Exception) { }
+            try
+            {
+                if (frame.IsValid && frame.IsMain)
+                {
+                    var up = SitePolicy.Upgrade(url);
+                    if (up.Length > 0)
+                    {
+                        _t.HttpsTried = UrlInput.HostOf(url);
+                        frame.LoadUrl(up);
+                        return true;
+                    }
+                    _t.OnMainNavigation(url, isRedirect);
+                }
+            }
+            catch (Exception) { }
             return false;
         }
 
@@ -176,8 +190,57 @@ namespace ArtCore.Browser
 
     public static class Shortcuts
     {
-        /// <summary>The browser command for a key (null: the key belongs to the page).</summary>
+        /// <summary>The browser command for a key (null: the key belongs to the page). The user's own shortcuts (Settings → Shortcuts)
+        /// come first; a command given another key no longer answers to its old one.</summary>
         public static string? Find(Keys k, bool ctrl, bool shift, bool alt, bool inPage)
+        {
+            var fixedCmd = FindFixed(k, ctrl, shift, alt, inPage);
+            if (fixedCmd == "escape" && shift) fixedCmd = null;
+            var combo = Combo(k, ctrl, shift, alt);
+            if (combo.Length == 0) return fixedCmd;
+            var custom = App.Settings.Hotkeys;
+            foreach (var kv in custom)
+                if (Hotkeys.Normalize(kv.Value) == combo) return kv.Key;
+            if (fixedCmd != null && custom.ContainsKey(fixedCmd)) fixedCmd = null;
+            if (fixedCmd != null) return fixedCmd;
+            var cmd = Hotkeys.CommandOf(combo, custom);
+            return cmd.Length > 0 ? cmd : null;
+        }
+
+        /// <summary>A key with its modifiers, written as in Settings ("Ctrl+Shift+K").</summary>
+        public static string Combo(Keys k, bool ctrl, bool shift, bool alt)
+        {
+            string key;
+            if (k >= Keys.A && k <= Keys.Z) key = k.ToString();
+            else if (k >= Keys.D0 && k <= Keys.D9) key = ((int)(k - Keys.D0)).ToString();
+            else if (k >= Keys.F1 && k <= Keys.F24) key = k.ToString();
+            else
+                switch (k)
+                {
+                    case Keys.Oemplus: case Keys.Add: key = "Plus"; break;
+                    case Keys.OemMinus: case Keys.Subtract: key = "Minus"; break;
+                    case Keys.Oemcomma: key = ","; break;
+                    case Keys.OemPeriod: key = "."; break;
+                    case Keys.Escape: key = "Esc"; break;
+                    case Keys.Left: key = "Left"; break;
+                    case Keys.Right: key = "Right"; break;
+                    case Keys.Up: key = "Up"; break;
+                    case Keys.Down: key = "Down"; break;
+                    case Keys.Home: key = "Home"; break;
+                    case Keys.End: key = "End"; break;
+                    case Keys.Tab: key = "Tab"; break;
+                    case Keys.Space: key = "Space"; break;
+                    case Keys.Delete: key = "Delete"; break;
+                    case Keys.Insert: key = "Insert"; break;
+                    case Keys.PageUp: key = "PageUp"; break;
+                    case Keys.PageDown: key = "PageDown"; break;
+                    default: return "";
+                }
+            if (!ctrl && !alt && !shift && !(k >= Keys.F1 && k <= Keys.F24)) return "";
+            return Hotkeys.Normalize((ctrl ? "Ctrl+" : "") + (shift ? "Shift+" : "") + (alt ? "Alt+" : "") + key);
+        }
+
+        static string? FindFixed(Keys k, bool ctrl, bool shift, bool alt, bool inPage)
         {
             if (ctrl && !alt)
             {
@@ -257,134 +320,32 @@ namespace ArtCore.Browser
     }
 
     /// <summary>The right-click menu of a page: Chromium's own items plus links / images in new tabs, search for the selection.</summary>
+    /// <summary>The page's right-click menu is the browser's own (like Edge's): Chromium only tells what was clicked.</summary>
     sealed class PageMenuHandler : IContextMenuHandler
     {
-        const CefMenuCommand LinkTab = CefMenuCommand.UserFirst + 1, LinkWindow = CefMenuCommand.UserFirst + 2,
-            LinkPrivate = CefMenuCommand.UserFirst + 3, LinkCopy = CefMenuCommand.UserFirst + 4, ImageTab = CefMenuCommand.UserFirst + 5,
-            ImageSave = CefMenuCommand.UserFirst + 6, ImageCopyUrl = CefMenuCommand.UserFirst + 7, SearchSel = CefMenuCommand.UserFirst + 8,
-            Inspect = CefMenuCommand.UserFirst + 9, LinkSave = CefMenuCommand.UserFirst + 10, ToClient = CefMenuCommand.UserFirst + 11,
-            Player = CefMenuCommand.UserFirst + 12, Music = CefMenuCommand.UserFirst + 13, ToConvert = CefMenuCommand.UserFirst + 14,
-            Pip = CefMenuCommand.UserFirst + 15, Translate = CefMenuCommand.UserFirst + 16, Shot = CefMenuCommand.UserFirst + 17,
-            Reader = CefMenuCommand.UserFirst + 18;
-
         readonly BrowserTab _t;
         public PageMenuHandler(BrowserTab t) { _t = t; }
 
-        public void OnBeforeContextMenu(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams p, IMenuModel model)
-        {
-            int at = 0;
-            var link = p.LinkUrl ?? "";
-            if (link.Length > 0)
-            {
-                if (DownloadFiles.IsMagnet(link) || DownloadFiles.IsTorrent(link))
-                    model.InsertItemAt(at++, ToClient, Loc.T("ctx.toClient"));
-                else
-                {
-                    model.InsertItemAt(at++, LinkTab, Loc.T("ctx.linkTab"));
-                    model.InsertItemAt(at++, LinkWindow, Loc.T("ctx.linkWindow"));
-                    model.InsertItemAt(at++, LinkPrivate, Loc.T("ctx.linkPrivate"));
-                    model.InsertItemAt(at++, LinkSave, Loc.T("ctx.linkSave"));
-                    if (MediaSites.IsVideoPage(link) || MediaSites.IsMediaFile(link))
-                    {
-                        model.InsertItemAt(at++, Player, Loc.T("media.player"));
-                        model.InsertItemAt(at++, Music, Loc.T("media.music"));
-                    }
-                }
-                model.InsertItemAt(at++, LinkCopy, Loc.T("ctx.linkCopy"));
-                model.InsertSeparatorAt(at++);
-            }
-            if (p.MediaType == ContextMenuMediaType.Image && !string.IsNullOrEmpty(p.SourceUrl))
-            {
-                model.InsertItemAt(at++, ImageTab, Loc.T("ctx.imageTab"));
-                model.InsertItemAt(at++, ImageSave, Loc.T("ctx.imageSave"));
-                model.InsertItemAt(at++, ImageCopyUrl, Loc.T("ctx.imageCopy"));
-                model.InsertSeparatorAt(at++);
-            }
-            if (p.MediaType == ContextMenuMediaType.Video)
-            {
-                model.InsertItemAt(at++, Player, Loc.T("media.player"));
-                model.InsertItemAt(at++, Pip, Loc.T("media.pip"));
-                model.InsertSeparatorAt(at++);
-            }
-            bool plain = link.Length == 0 && !p.IsEditable && p.MediaType == ContextMenuMediaType.None;
-            if (plain && _t.IsWeb && (MediaSites.IsVideoPage(_t.DisplayUrl) || _t.HasVideo))
-            {
-                model.InsertItemAt(at++, Player, Loc.T("media.player"));
-                model.InsertItemAt(at++, Music, Loc.T("media.music"));
-                model.InsertItemAt(at++, ToConvert, Loc.T("media.convert"));
-                model.InsertSeparatorAt(at++);
-            }
-            var sel = (p.SelectionText ?? "").Trim();
-            if (sel.Length > 0)
-            {
-                var shown = sel.Length > 30 ? sel.Substring(0, 30) + "…" : sel;
-                model.InsertItemAt(at++, SearchSel, Loc.T("ctx.search", App.Settings.Engine().Name, shown));
-                model.InsertSeparatorAt(at++);
-            }
-            model.AddSeparator();
-            if (plain && sel.Length == 0 && (_t.IsPage || _t.IsReader))
-            {
-                if (_t.IsWeb)
-                {
-                    var to = App.Settings.TranslateTarget();
-                    var name = Loc.Has("lang." + to + "To") ? Loc.T("lang." + to + "To") : Loc.T("lang." + to.Replace("-", ""));
-                    model.AddItem(Translate, PageTranslate.IsTranslated(_t.DisplayUrl) ? Loc.T("tr.original") : Loc.T("ctx.translate", name));
-                }
-                if (_t.Readerable || _t.IsReader) model.AddItem(Reader, Loc.T("menu.reader"));
-                model.AddItem(Shot, Loc.T("menu.capture"));
-                model.AddSeparator();
-            }
-            model.AddItem(Inspect, Loc.T("ctx.inspect"));
-        }
+        public void OnBeforeContextMenu(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams p, IMenuModel model) { }
 
         public bool OnContextMenuCommand(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams p,
-                                         CefMenuCommand commandId, CefEventFlags eventFlags)
-        {
-            var link = p.LinkUrl ?? "";
-            var src = p.SourceUrl ?? "";
-            var sel = (p.SelectionText ?? "").Trim();
-            var w = _t.Window;
-            switch (commandId)
-            {
-                case LinkTab: _t.Ui(() => w.OpenFromPage(_t, link, true)); return true;
-                case LinkWindow: _t.Ui(() => App.OpenWindow(false, new[] { link })); return true;
-                case LinkPrivate: _t.Ui(() => App.OpenWindow(true, new[] { link })); return true;
-                case LinkCopy: _t.Ui(() => App.Copy(link)); return true;
-                case LinkSave: browser.GetHost().StartDownload(link); return true;
-                case ToClient: _t.Ui(() => w.SendLinkToClient(link)); return true;
-                case ImageTab: _t.Ui(() => w.OpenFromPage(_t, src, false)); return true;
-                case ImageSave: browser.GetHost().StartDownload(src); return true;
-                case ImageCopyUrl: _t.Ui(() => App.Copy(src)); return true;
-                case SearchSel: _t.Ui(() => w.OpenFromPage(_t, App.Settings.Engine().UrlFor(sel), false)); return true;
-                case Player: case Music: case ToConvert:
-                {
-                    var url = link.Length > 0 ? link : MediaSites.IsMediaFile(src) ? src : _t.DisplayUrl;
-                    var cmd = commandId;
-                    _t.Ui(() =>
-                    {
-                        if (cmd == Player) _ = MediaTools.Play(w, _t, url);
-                        else if (cmd == Music) _ = MediaTools.Audio(w, _t, url);
-                        else _ = MediaTools.ToConvert(w, _t, url);
-                    });
-                    return true;
-                }
-                case Pip: _t.Ui(() => _t.EnterPip()); return true;
-                // Chromium's own "view page source" writes a temp file and opens Notepad: a tab, as in Chrome, instead
-                case CefMenuCommand.ViewSource: _t.Ui(() => w.ViewSource(_t)); return true;
-                case Translate: _t.Ui(() => w.Command("translate", default(System.Text.Json.JsonElement))); return true;
-                case Reader: _t.Ui(() => _t.ToggleReader()); return true;
-                case Shot: _t.Ui(() => w.OpenFlyout("capture", default(System.Text.Json.JsonElement))); return true;
-                case Inspect:
-                    int x = p.XCoord, y = p.YCoord;
-                    browser.GetHost().ShowDevTools(null, x, y);
-                    return true;
-            }
-            return false;
-        }
+                                         CefMenuCommand commandId, CefEventFlags eventFlags) => false;
 
         public void OnContextMenuDismissed(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame) { }
 
-        public bool RunContextMenu(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams parameters,
-                                   IMenuModel model, IRunContextMenuCallback callback) => false;
+        public bool RunContextMenu(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams p,
+                                   IMenuModel model, IRunContextMenuCallback callback)
+        {
+            var info = new PageMenuInfo
+            {
+                Frame = frame, Browser = browser, Link = p.LinkUrl ?? "", LinkText = "", Src = p.SourceUrl ?? "",
+                Media = p.MediaType.ToString().ToLowerInvariant(), Sel = (p.SelectionText ?? "").Trim(), Editable = p.IsEditable,
+                Edit = p.EditStateFlags, Misspelled = p.MisspelledWord ?? "", Suggestions = (p.DictionarySuggestions ?? new List<string>()).Take(5).ToList(),
+                X = p.XCoord, Y = p.YCoord, Screen = System.Windows.Forms.Cursor.Position,
+            };
+            callback.Cancel();
+            _t.Ui(() => _t.Window.ShowPageMenu(_t, info));
+            return true;
+        }
     }
 }

@@ -221,6 +221,18 @@ namespace ArtCore.Browser
                 case "remove": if (d.IsActive) Act(d, "cancel"); Items.Remove(d); _private.Remove(d); Save(); break;
                 case "show": App.ShowInFolder(d.Path); break;
                 case "open": App.OpenFile(d.Path); break;
+                case "player":
+                case "music":
+                case "convert":
+                {
+                    var app = MediaTools.AppByKey(cmd)!;
+                    var exe = MediaTools.Exe(app);
+                    if (exe.Length == 0) MediaTools.Missing(w, app);
+                    else if (!File.Exists(d.Path)) w.Toast(Loc.T("dl.missing"), "fa-triangle-exclamation");
+                    else ArtCoreApps.Start(exe, d.Path);
+                    w.Flyout.Hide();
+                    break;
+                }
                 case "retry":
                     Items.Remove(d);
                     Save();

@@ -89,6 +89,7 @@
         (p.hist ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" checked id="ph-' + esc(p.id) + '"><label class="form-check-label small" for="ph-' + esc(p.id) + '">' + esc(t('imp.hist')) + '</label></div>' : '') +
         '<button class="btn btn-sm btn-primary" data-a="importProfile" data-id="' + esc(p.id) + '">' + esc(t('imp.do')) + '</button></li>';
     }).join('') : '<li class="list-group-item hint">' + esc(t('set.importNone')) + '</li>';
+    renderV23(x);
     if (x.sleepChoices) $('sleepChoices').innerHTML = x.sleepChoices.map(function (q) { return '<option value="' + q.value + '">' + esc(q.name) + '</option>'; }).join('');
     if (x.about) {
       $('aVersion').textContent = t('about.version', x.about.version);
@@ -132,6 +133,119 @@
     return m[b] || 'fas fa-globe';
   }
 
+  // ------------------------------------------------------------------ 2.3: sites, forms, shortcuts, voices, side panel
+
+  const permVals = ['', 'allow', 'block'];
+  let editAddr = null;
+  function renderV23(x) {
+    // sites
+    const names = x.permNames || {};
+    $('siteList').innerHTML = (x.sites || []).length ? x.sites.map(function (s) {
+      return '<div class="card"><div class="card-header d-flex align-items-center gap-2">' + acb.icon('', s.host, 'https://' + s.host, 16) +
+        '<span class="fw-semibold flex-grow-1">' + esc(s.host) + '</span>' +
+        (s.zoom ? '<span class="badge text-bg-secondary">' + esc(t('site.zoom', s.zoom)) + ' <a href="#" class="text-reset" data-a="siteZoomReset" data-host="' + esc(s.host) + '">×</a></span>' : '') +
+        (s.dark ? '<span class="badge text-bg-dark">' + esc(t(s.dark === 'on' ? 'dark.forcedOn' : 'dark.forcedOff')) + '</span>' : '') +
+        (s.httpOk ? '<span class="badge text-bg-warning">HTTP</span>' : '') +
+        '<button class="btn btn-sm btn-link text-danger" data-a="siteReset" data-host="' + esc(s.host) + '">' + esc(t('site.reset')) + '</button></div>' +
+        '<div class="card-body"><div class="row g-2">' + s.perms.map(function (p) {
+          return '<div class="col-md-3 col-6"><label class="small text-body-secondary">' + esc(names[p.key] || p.key) + '</label>' +
+            '<select class="form-select form-select-sm" data-site="' + esc(s.host) + '" data-perm="' + p.key + '">' +
+            permVals.map(function (v) { return '<option value="' + v + '"' + (p.value === v ? ' selected' : '') + '>' + esc(t('perm.v.' + (v || 'ask'))) + '</option>'; }).join('') + '</select></div>';
+        }).join('') + '</div></div></div>';
+    }).join('') : '<div class="card"><div class="card-body hint">' + esc(t('sites.none')) + '</div></div>';
+
+    // password health
+    const pws = x.passwords || [];
+    const weak = pws.filter(function (p) { return p.weak; }).length, reused = pws.filter(function (p) { return p.reused; }).length;
+    $('pwHealth').innerHTML = pws.length ? (weak || reused
+      ? '<i class="fas fa-triangle-exclamation text-warning me-1"></i>' + esc(t('pw.health', weak, reused))
+      : '<i class="fas fa-circle-check text-success me-1"></i>' + esc(t('pw.healthy'))) : '';
+
+    // addresses
+    $('addrList').innerHTML = (x.addresses || []).map(function (a) {
+      return '<div class="d-flex align-items-center gap-2 border rounded px-3 py-2 mb-2"><i class="far fa-address-card text-primary"></i>' +
+        '<div class="flex-grow-1"><div class="fw-semibold">' + esc(a.Label || a.Name || '—') + '</div><div class="hint">' +
+        esc([a.Name, a.Email, a.Phone, a.City].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="btn btn-sm btn-link" data-a="addrEdit" data-id="' + a.Id + '">' + esc(t('btn.edit')) + '</button>' +
+        '<button class="btn btn-sm btn-link text-danger" data-a="addressRemove" data-id="' + a.Id + '"><i class="far fa-trash-can"></i></button></div>';
+    }).join('');
+    // spelling
+    $('spellLangs').innerHTML = (x.spellLangs || []).map(function (l) {
+      return '<div class="form-check"><input class="form-check-input" type="checkbox" data-spell="' + l.code + '" id="sl-' + l.code + '"' + (l.on ? ' checked' : '') + '>' +
+        '<label class="form-check-label" for="sl-' + l.code + '">' + esc(l.name) + '</label></div>';
+    }).join('');
+    // shortcuts
+    $('hotkeyList').innerHTML = (x.hotkeys || []).map(function (h) {
+      return '<li class="list-group-item d-flex align-items-center gap-3"><span class="flex-grow-1">' + esc(h.name) + '</span>' +
+        '<input class="form-control form-control-sm text-center hk" style="width:170px" readonly data-cmd="' + h.cmd + '" value="' + esc(h.key) + '" placeholder="—" title="' + esc(t('keys.press')) + '">' +
+        (h.custom ? '<button class="btn btn-sm btn-link" data-a="hotkeyReset" data-cmd="' + h.cmd + '" title="' + esc(t('keys.default', h.def || '—')) + '"><i class="fas fa-rotate-left"></i></button>'
+                  : '<span style="width:38px"></span>') + '</li>';
+    }).join('');
+    $('gestList').innerHTML = (x.gestures || []).map(function (g) {
+      const arrows = g.strokes.split('').map(function (c) { return { L: '←', R: '→', U: '↑', D: '↓' }[c]; }).join(' ');
+      return '<span class="badge rounded-pill text-bg-light border fs-6 fw-normal"><b class="me-2">' + arrows + '</b>' + esc(g.name) + '</span>';
+    }).join('');
+    kw = (x.keywords || []).map(function (k) { return { Keyword: k.Keyword, Name: k.Name, Url: k.Url }; });
+    renderKw();
+    // voices, side panel apps
+    $('voices').innerHTML = '<option value="">' + esc(t('ra.auto')) + '</option>' + (x.voices || []).map(function (v) {
+      return '<option value="' + esc(v.name) + '">' + esc(v.name + ' (' + v.culture + ')') + '</option>';
+    }).join('');
+    $('sideApps').innerHTML = (x.sidebarApps || []).map(function (a) {
+      return '<li class="list-group-item d-flex align-items-center gap-2">' + acb.icon('', a.name, a.url, 16) + '<span class="flex-grow-1">' + esc(a.name) +
+        ' <span class="hint">' + esc(a.url) + '</span></span><button class="btn btn-sm btn-link text-danger" data-a="sideRemove" data-url="' + esc(a.url) + '"><i class="far fa-trash-can"></i></button></li>';
+    }).join('');
+  }
+
+  let kw = [];
+  function renderKw() {
+    $('kwList').innerHTML = kw.map(function (k, i) {
+      return '<tr><td><input class="form-control form-control-sm mono" data-kw="' + i + '" data-f="Keyword" value="' + esc(k.Keyword) + '"></td>' +
+        '<td><input class="form-control form-control-sm" data-kw="' + i + '" data-f="Name" value="' + esc(k.Name) + '"></td>' +
+        '<td><input class="form-control form-control-sm mono" data-kw="' + i + '" data-f="Url" value="' + esc(k.Url) + '"></td>' +
+        '<td><button class="btn btn-sm btn-link text-danger" data-a="kwDel" data-i="' + i + '"><i class="fas fa-xmark"></i></button></td></tr>';
+    }).join('');
+  }
+  document.addEventListener('input', function (e) {
+    const el = e.target.closest('[data-kw]');
+    if (el) kw[+el.dataset.kw][el.dataset.f] = el.value;
+  });
+  document.addEventListener('change', function (e) {
+    const p = e.target.closest('[data-perm][data-site]');
+    if (p) { send('action', { a: 'siteSet', host: p.dataset.site, perm: p.dataset.perm, value: p.value }); return; }
+    if (e.target.closest('[data-spell]')) {
+      const list = Array.from(document.querySelectorAll('[data-spell]')).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.spell; });
+      send('set', { key: 'SpellLanguages', value: list });
+    }
+  });
+  // a shortcut field takes the next key combination pressed (Backspace / Delete clears it)
+  document.addEventListener('keydown', function (e) {
+    const el = e.target.closest('.hk');
+    if (!el) return;
+    e.preventDefault();
+    if (['Control', 'Shift', 'Alt', 'Meta'].indexOf(e.key) >= 0) return;
+    if (e.key === 'Tab') return;
+    let key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    if (key === ' ') key = 'Space';
+    if (key === 'Escape') key = 'Esc';
+    if (key === 'ArrowLeft') key = 'Left'; if (key === 'ArrowRight') key = 'Right'; if (key === 'ArrowUp') key = 'Up'; if (key === 'ArrowDown') key = 'Down';
+    if (key === '+' || key === '=') key = 'Plus'; if (key === '-') key = 'Minus';
+    const combo = (e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey ? '' :
+      (e.ctrlKey ? 'Ctrl+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.altKey ? 'Alt+' : '') + key;
+    el.value = combo;
+    send('action', { a: 'hotkeySet', cmd: el.dataset.cmd, key: combo });
+  }, true);
+
+  function addrForm(a) {
+    editAddr = a || { Id: Math.random().toString(16).slice(2, 10) };
+    const f = ['Label', 'Name', 'Company', 'Email', 'Phone', 'Street', 'City', 'Region', 'Zip', 'Country'];
+    $('addrForm').innerHTML = '<div class="row g-2">' + f.map(function (k) {
+      return '<div class="col-md-6"><label class="small text-body-secondary">' + esc(t('addr.f.' + k)) + '</label><input class="form-control form-control-sm" data-af="' + k + '" value="' + esc(editAddr[k] || '') + '"></div>';
+    }).join('') + '</div><div class="mt-3 d-flex gap-2"><button class="btn btn-sm btn-primary" data-a="addrSave">' + esc(t('btn.save')) + '</button>' +
+      '<button class="btn btn-sm btn-outline-secondary" data-a="addrCancel">' + esc(t('btn.cancel')) + '</button></div>';
+    $('addrForm').classList.remove('d-none');
+  }
+
   function renderPasswords() {
     const q = $('pwFind').value.trim().toLowerCase();
     const list = (extra.passwords || []).filter(function (p) { return !q || p.origin.indexOf(q) >= 0 || p.user.toLowerCase().indexOf(q) >= 0; });
@@ -139,6 +253,7 @@
     $('pwList').innerHTML = list.length ? list.map(function (p) {
       return '<li class="list-group-item d-flex align-items-center gap-3">' + acb.icon(p.favicon, p.origin.replace(/^https?:\/\//, ''), p.origin, 18) +
         '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate">' + esc(p.origin.replace(/^https?:\/\//, '')) + '</div><div class="hint text-truncate">' + esc(p.user || '—') + '</div></div>' +
+        (p.weak ? '<span class="badge text-bg-warning">' + esc(t('pw.weak')) + '</span>' : '') + (p.reused ? '<span class="badge text-bg-danger">' + esc(t('pw.reused')) + '</span>' : '') +
         '<span class="pw" data-pw="' + esc(p.id) + '">' + (p.shown ? esc(p.shown) : '••••••••') + '</span>' +
         '<button class="btn btn-sm btn-link" data-a="revealPw" data-id="' + esc(p.id) + '" title="' + esc(t('set.pwShow')) + '"><i class="far ' + (p.shown ? 'fa-eye-slash' : 'fa-eye') + '"></i></button>' +
         '<button class="btn btn-sm btn-link" data-a="copyPw" data-id="' + esc(p.id) + '" title="' + esc(t('set.pwCopy')) + '"><i class="far fa-copy"></i></button>' +
@@ -146,6 +261,7 @@
     }).join('') : '<li class="list-group-item hint">' + esc(t(q ? 'set.pwNothing' : 'set.pwNone')) + '</li>';
   }
   $('pwFind').addEventListener('input', renderPasswords);
+  $('genCopy').onclick = function () { send('action', { a: 'copyText', text: $('genOut').textContent }); };
 
   // ------------------------------------------------------------------ buttons
 
@@ -180,6 +296,22 @@
       case 'copyPw': case 'removePw': send('action', { a: a, id: el.dataset.id }); break;
       case 'removeNever': send('action', { a: a, origin: el.dataset.origin }); break;
       case 'pickApp': case 'getApp': send('action', { a: a, app: el.dataset.app }); break;
+      case 'siteReset': case 'siteZoomReset': send('action', { a: a, host: el.dataset.host }); break;
+      case 'addressRemove': send('action', { a: a, id: el.dataset.id }); break;
+      case 'addrNew': addrForm(null); break;
+      case 'addrEdit': addrForm((extra.addresses || []).find(function (x) { return x.Id === el.dataset.id; })); break;
+      case 'addrCancel': $('addrForm').classList.add('d-none'); break;
+      case 'addrSave':
+        document.querySelectorAll('[data-af]').forEach(function (i) { editAddr[i.dataset.af] = i.value.trim(); });
+        send('action', { a: 'addressSave', address: editAddr });
+        $('addrForm').classList.add('d-none');
+        break;
+      case 'hotkeyReset': send('action', { a: a, cmd: el.dataset.cmd }); break;
+      case 'kwAdd': kw.push({ Keyword: '', Name: '', Url: 'https://example.com/search?q=%s' }); renderKw(); break;
+      case 'kwDel': kw.splice(+el.dataset.i, 1); renderKw(); break;
+      case 'kwSave': send('action', { a: 'keywordsSave', list: kw }); break;
+      case 'genPassword': send('action', { a: a, length: +$('genLen').value, symbols: $('genSym').checked }); break;
+      case 'sideRemove': send('action', { a: a, url: el.dataset.url }); break;
       case 'setSyncKey': send('action', { a: a, key: $('syncKey').value }); $('syncKey').value = ''; break;
       default: send('action', { a: a });
     }
@@ -213,6 +345,8 @@
     if (m.update !== undefined) $('updStatus').textContent = m.update;
     if (m.sync !== undefined) $('syncStatus').textContent = m.sync;
     if (m.pwImport !== undefined) $('pwImportStatus').textContent = m.pwImport;
+    if (m.net !== undefined) $('netStatus').textContent = m.net;
+    if (m.gen !== undefined) { $('genOut').textContent = m.gen; $('genCopy').classList.remove('d-none'); }
   });
   acb.on('password', function (m) {
     const p = (extra.passwords || []).find(function (x) { return x.id === m.id; });

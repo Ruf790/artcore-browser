@@ -62,13 +62,19 @@ jobs:
           $a = [Reflection.Assembly]::LoadFrom($dll.FullName)
           foreach ($n in 'CefSharp.Handler.RequestHandler','CefSharp.Handler.ResourceRequestHandler','CefSharp.Handler.LifeSpanHandler',
                          'CefSharp.Handler.DisplayHandler','CefSharp.Handler.DownloadHandler','CefSharp.IKeyboardHandler','CefSharp.IFindHandler',
-                         'CefSharp.IContextMenuHandler','CefSharp.IDownloadItemCallback','CefSharp.DownloadItem') {
+                         'CefSharp.IContextMenuHandler','CefSharp.IDownloadItemCallback','CefSharp.DownloadItem',
+                         'CefSharp.Handler.PermissionHandler','CefSharp.IPermissionHandler','CefSharp.IRequestContext','CefSharp.IBrowserHost',
+                         'CefSharp.IContextMenuParams','CefSharp.IFrame','CefSharp.DevTools.Page.PageClient','CefSharp.DevTools.Performance.PerformanceClient') {
             $t = $a.GetType($n)
             if ($t -eq $null) { Write-Host "== $n : NOT FOUND"; continue }
             Write-Host "== $n"
             $t.GetMethods([Reflection.BindingFlags]'Instance,Public,NonPublic,DeclaredOnly') | Where-Object { $_.IsVirtual -or $t.IsInterface } |
               ForEach-Object { Write-Host ("  " + $_.ToString()) }
             $t.GetProperties() | ForEach-Object { Write-Host ("  prop " + $_.PropertyType.Name + " " + $_.Name) }
+          }
+          $a.GetTypes() | Where-Object { $_.Name -match 'Permission|ContentSetting|MediaAccess' } | ForEach-Object {
+            Write-Host ("== type " + $_.FullName)
+            if ($_.IsEnum) { Write-Host ("  " + ([Enum]::GetNames($_) -join ', ')) }
           }
 
       - name: Visual C++ runtime next to the exe, Chromium languages trimmed to Russian and English

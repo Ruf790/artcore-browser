@@ -40,6 +40,10 @@ namespace ArtCore.Browser
         /// <summary>The article for the reading view (JSON from Readability), kept while the tab shows it.</summary>
         public string ReaderArticle { get; set; } = "";
         public bool AwaitingCapture { get; set; }
+        /// <summary>HTTPS-only mode opened this host as https:// instead of http:// (an error then offers http).</summary>
+        public string HttpsTried { get; set; } = "";
+        /// <summary>The page's own zoom was set from the site's saved zoom (so it isn't saved back as the user's choice).</summary>
+        public bool ZoomFromSite { get; set; }
 
         int _blocked, _popups;
         volatile string _pageUrl;
@@ -115,6 +119,7 @@ namespace ArtCore.Browser
                 KeyboardHandler = new ShortcutHandler(Window, true),
                 FindHandler = new PageFindHandler(this),
                 MenuHandler = new PageMenuHandler(this),
+                PermissionHandler = new PagePermissionHandler(this),
                 DownloadHandler = App.Downloads,
             };
             b.BrowserSettings.BackgroundColor = Theme.IsDark || Window.IsPrivate ? Cef.ColorSetARGB(255, 31, 31, 37) : Cef.ColorSetARGB(255, 255, 255, 255);
@@ -148,6 +153,13 @@ namespace ArtCore.Browser
             Asleep = true;
             Window.OnTabChanged(this);
             return true;
+        }
+
+        /// <summary>Lets go of the page without disposing it (the window disposes it once Chromium is ready).</summary>
+        public void Detach()
+        {
+            ClosePip();
+            View = null;
         }
 
         public void Dispose()
@@ -295,6 +307,12 @@ namespace ArtCore.Browser
             }
             var script = WebEnv.HidingScript(url);
             if (script.Length > 0) e.Frame.ExecuteJavaScriptAsync(script);
+            if (e.Frame.IsMain && url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            {
+                if (WebEnv.DarkFor(UrlInput.HostOf(url))) e.Frame.ExecuteJavaScriptAsync(WebEnv.DarkScript(true));
+                if (App.Settings.MouseGestures) e.Frame.ExecuteJavaScriptAsync(WebEnv.GestureScript);
+                e.Frame.ExecuteJavaScriptAsync(WebEnv.FocusScript);
+            }
         }
 
         void OnFrameLoadEnd(object? sender, FrameLoadEndEventArgs e)
@@ -311,6 +329,14 @@ namespace ArtCore.Browser
             if (!http && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
             e.Frame.ExecuteJavaScriptAsync(WebEnv.AudioWatchScript);
             e.Frame.ExecuteJavaScriptAsync(WebEnv.PageInfoScript);
+            if (http)
+            {
+                // the zoom saved for the site
+                var z = App.Sites.Zoom(UrlInput.HostOf(url));
+                if (z > 0 && z != Zoom) Ui(() => SetZoom(z));
+                // sound turned off for the site
+                if (App.Sites.Get(UrlInput.HostOf(url), "Sound") == "block") Ui(() => { if (!Muted) ToggleMute(); });
+            }
             if (!http) return;
             var s = App.Settings;
             if (Window.IsPrivate) return;
@@ -337,12 +363,13 @@ namespace ArtCore.Browser
             if (failed.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase)) return;
             var code = e.ErrorCode.ToString();
             var errText = e.ErrorText ?? "";
+            bool httpsTried = HttpsTried.Length > 0 && failed.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && UrlInput.HostOf(failed) == HttpsTried;
             Ui(() =>
             {
                 ErrorUrl = failed;
                 Window.OnTabChanged(this);
                 View?.Load(AppInfo.Scheme + "://error/?u=" + Uri.EscapeDataString(failed) + "&c=" + Uri.EscapeDataString(code)
-                           + "&t=" + Uri.EscapeDataString(errText));
+                           + "&t=" + Uri.EscapeDataString(errText) + (httpsTried ? "&h=1" : ""));
             });
         }
 
@@ -371,6 +398,8 @@ namespace ArtCore.Browser
                         // what any web page may tell us: sound playing, a sign-in to save
                         if (type == "acb-audio") { Audible = WebUi.Bool(m, "on"); Window.OnTabChanged(this); return; }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
+                        if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
+                        if (type == "acb-gesture" && main) { Window.RunGesture(this, WebUi.Str(m, "g")); return; }
                         if (type == "acb-page" && main)
                         {
                             PageLang = WebUi.Str(m, "lang");

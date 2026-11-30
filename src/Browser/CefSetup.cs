@@ -34,6 +34,7 @@ namespace ArtCore.Browser
             // smooth video in the windowed pages, no Google services, no "Chrome is being controlled" bars
             s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
             s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
+            DnsOverHttps(s);
             CefSharpSettings.ShutdownOnExit = false;
             return Cef.Initialize(s, performDependencyCheck: true, browserProcessHandler: null);
         }
@@ -46,6 +47,27 @@ namespace ArtCore.Browser
                 catch (Exception) { return ""; }
             }
         }
+    
+        /// <summary>DNS over HTTPS is a setting of Chromium's local state, read only at start: written to "Local State"
+        /// and given as the DnsOverHttps feature too (Fallback = "when available", no fallback = "always").</summary>
+        static void DnsOverHttps(CefSettingsBase s)
+        {
+            var a = App.Settings;
+            var mode = a.DnsOverHttps == "secure" ? "secure" : a.DnsOverHttps == "automatic" ? "automatic" : "off";
+            try
+            {
+                var file = Path.Combine(AppPaths.ProfileDir, "Local State");
+                System.Text.Json.Nodes.JsonObject root;
+                try { root = File.Exists(file) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject() : new System.Text.Json.Nodes.JsonObject(); }
+                catch (Exception) { root = new System.Text.Json.Nodes.JsonObject(); }
+                root["dns_over_https"] = new System.Text.Json.Nodes.JsonObject { ["mode"] = mode, ["templates"] = mode == "off" ? "" : a.DohServer };
+                Directory.CreateDirectory(AppPaths.ProfileDir);
+                File.WriteAllText(file, root.ToJsonString());
+            }
+            catch (Exception ex) { Program.Trace("Local State: " + ex.Message); }
+            if (mode != "off" && a.DohServer.Length > 0)
+                s.CefCommandLineArgs["enable-features"] = "DnsOverHttps:Fallback/" + (mode == "automatic" ? "true" : "false") + "/Templates/" + Uri.EscapeDataString(a.DohServer);
+        }
     }
 
     /// <summary>artcore://newtab/ and artcore://settings/… → ui\newtab.html, ui\settings.html; artcore://ui/x → ui\x.
@@ -53,7 +75,7 @@ namespace ArtCore.Browser
     public sealed class ArtCoreSchemeFactory : ISchemeHandlerFactory
     {
         static readonly string[] SettingsSections =
-            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import" };
+            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import", "sites", "security", "forms", "shortcuts", "profiles" };
 
         public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
         {
@@ -67,7 +89,9 @@ namespace ArtCore.Browser
             else if (host == "error" && path.Length == 0) file = "error.html";
             else if (host == "reader" && path.Length == 0) file = "reader.html";
             else if (host == "source" && path.Length == 0) file = "source.html";
-            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source") file = path;
+            else if (host == "history" && path.Length == 0) file = "history.html";
+            else if (host == "tasks" && path.Length == 0) file = "tasks.html";
+            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source" || host == "history" || host == "tasks") file = path;
             else return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
 
             var root = Path.GetFullPath(AppPaths.UiDir);

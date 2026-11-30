@@ -7,7 +7,7 @@ namespace ArtCore.Browser.Core
     public static class AppInfo
     {
         public const string Name = "ArtCore Browser";
-        public const string Version = "2.2.0";
+        public const string Version = "2.3.0";
         public const string Repo = "Ruf790/artcore-browser";
         public const string ExeName = "ArtCoreBrowser.exe";
         public const string RepoUrl = "https://github.com/" + Repo;
@@ -41,7 +41,15 @@ namespace ArtCore.Browser.Core
 
         public static bool IsPortable => _override == null && File.Exists(Path.Combine(AppDir, "portable.ini"));
 
-        public static string DataDir
+        /// <summary>The user profile this process runs ("" = the main one); each has its own data and Chromium folders.</summary>
+        public static string Profile { get; private set; } = "";
+
+        public static void SetProfile(string? folder) => Profile = folder ?? "";
+
+        static string Sub(string dir) => Profile.Length == 0 ? dir : Path.Combine(dir, "Profiles", Profile);
+
+        /// <summary>The main profile's data folder (the list of profiles lives there).</summary>
+        public static string MainDataDir
         {
             get
             {
@@ -51,14 +59,16 @@ namespace ArtCore.Browser.Core
             }
         }
 
+        public static string DataDir => Sub(MainDataDir);
+
         /// <summary>The Chromium profile (cookies, cache, local storage). Kept in Local AppData: it is big.</summary>
         public static string ProfileDir
         {
             get
             {
-                if (_override != null) return Path.Combine(_override, "Profile");
-                if (IsPortable) return Path.Combine(AppDir, "Data", "Profile");
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArtCoreBrowser", "Profile");
+                if (_override != null) return Path.Combine(Sub(_override), "Profile");
+                if (IsPortable) return Path.Combine(Sub(Path.Combine(AppDir, "Data")), "Profile");
+                return Path.Combine(Sub(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArtCoreBrowser")), "Profile");
             }
         }
 

@@ -33,6 +33,8 @@ namespace ArtCore.Browser
             if (t.ErrorUrl.Length > 0) return "error";
             if (t.IsReader) return "reader";
             if (t.IsSource) return "source";
+            if (t.Url.StartsWith(AppInfo.Scheme + "://history", StringComparison.OrdinalIgnoreCase)) return "history";
+            if (t.Url.StartsWith(AppInfo.Scheme + "://tasks", StringComparison.OrdinalIgnoreCase)) return "tasks";
             if (t.IsNewTab) return "newtab";
             if (t.IsSettings) return "settings";
             if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
@@ -54,8 +56,20 @@ namespace ArtCore.Browser
                 case "settings": Settings(t, type, m); break;
                 case "error":
                     if (type == "retry") t.Navigate(WebUi.Str(m, "url"));
+                    if (type == "http")
+                    {
+                        var u = WebUi.Str(m, "url");
+                        if (u.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                        {
+                            App.Sites.SetHttpOk(UrlInput.HostOf(u), true);
+                            t.HttpsTried = "";
+                            t.Navigate("http://" + u.Substring(8));
+                        }
+                    }
                     break;
                 case "reader": Reader(t, type, m); break;
+                case "history": HistoryPage(t, type, m); break;
+                case "tasks": _ = TaskStats.Handle(_w, t, type, m); break;
                 case "source":
                     if (type == "open") { var p = UrlInput.SourcePage(t.Url); if (p.Length > 0) _w.AddTab(p, true, t); }
                     break;
@@ -89,6 +103,8 @@ namespace ArtCore.Browser
                         prefs = new { size = s.ReaderFontSize, theme = s.ReaderTheme, serif = s.ReaderSerif, width = s.ReaderWidth },
                     };
                 }
+                case "history": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, entries = HistoryEntries() };
+                case "tasks": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
                 case "source":
                 {
                     var page = UrlInput.SourcePage(t.Url);
@@ -107,6 +123,42 @@ namespace ArtCore.Browser
             if (!t.IsSource || UrlInput.SourcePage(t.Url) != page) return;
             t.SourceText = text;
             t.PageUi?.Send(new { type = "source", text });
+        }
+
+        // ------------------------------------------------------------------ the history page
+
+        static object HistoryEntries() =>
+            App.History.Search("", 20000).Select(h => new
+            {
+                url = h.Url, title = h.Title, favicon = h.Favicon, visits = h.Visits, host = UrlInput.HostOf(h.Url),
+                t = (long)(h.LastVisit.ToUniversalTime() - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds,
+            }).ToList();
+
+        void HistoryPage(BrowserTab t, string type, JsonElement m)
+        {
+            switch (type)
+            {
+                case "open": _w.OpenFromPage(t, WebUi.Str(m, "url"), WebUi.Bool(m, "newTab")); return;
+                case "remove":
+                    if (m.TryGetProperty("urls", out var urls) && urls.ValueKind == JsonValueKind.Array)
+                        foreach (var u in urls.EnumerateArray()) App.History.Remove(u.GetString() ?? "");
+                    break;
+                case "removeSite":
+                {
+                    var host = WebUi.Str(m, "host");
+                    foreach (var e in App.History.Search("", 100000).Where(e => UrlInput.HostOf(e.Url) == host).ToList()) App.History.Remove(e.Url);
+                    break;
+                }
+                case "clear":
+                {
+                    var hours = WebUi.Int(m, "hours");
+                    App.History.Clear(hours > 0 ? DateTime.UtcNow.AddHours(-hours) : (DateTime?)null);
+                    break;
+                }
+                default: return;
+            }
+            App.History.Save();
+            t.PageUi?.Send(new { type = "entries", entries = HistoryEntries() });
         }
 
         // ------------------------------------------------------------------ reading view
@@ -222,7 +274,10 @@ namespace ArtCore.Browser
                 ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
-                ["SleepTabs"] = s.SleepTabs, ["SleepAfterMinutes"] = s.SleepAfterMinutes.ToString(), ["SleepExcept"] = s.SleepExcept,
+                ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
+                ["ProxyMode"] = s.ProxyMode, ["ProxyServer"] = s.ProxyServer, ["ProxyBypass"] = s.ProxyBypass, ["AddressFill"] = s.AddressFill,
+                ["Spellcheck"] = s.Spellcheck, ["MouseGestures"] = s.MouseGestures, ["DarkSites"] = s.DarkSites, ["HideCookieBanners"] = s.HideCookieBanners,
+                ["SidebarButton"] = s.SidebarButton, ["ReadVoice"] = s.ReadVoice, ["ReadRate"] = s.ReadRate.ToString(), ["SleepAfterMinutes"] = s.SleepAfterMinutes.ToString(), ["SleepExcept"] = s.SleepExcept,
             };
         }
 
@@ -247,10 +302,22 @@ namespace ArtCore.Browser
                 ["profiles"] = SafeProfiles().Select(p => new { id = p.Id, title = p.Title, browser = p.Browser, fav = p.HasBookmarks, hist = p.HasHistory, firefox = p.Firefox }).ToList(),
                 ["sleepChoices"] = TabTools.SleepChoices.Select(x => new { value = x.ToString(), name = x < 60 ? Loc.T("sleep.min", x) : Loc.T("sleep.hours", x / 60) }).ToList(),
                 ["about"] = new { version = AppInfo.Version, engine = CefSetup.EngineVersion, data = AppPaths.DataDir, portable = AppPaths.IsPortable },
-                ["passwords"] = App.Passwords.Data.Logins.OrderBy(l => l.Origin).Select(l => new
+                ["passwords"] = PasswordRows(),
+                ["sites"] = App.Sites.Data.Sites.OrderBy(x => x.Host).Select(x => new
                 {
-                    id = l.Id, origin = l.Origin, user = l.User, favicon = App.History.FaviconForHost(UrlInput.HostOf(l.Origin)), shown = "",
+                    host = x.Host, zoom = x.Zoom, dark = x.DarkMode, httpOk = x.HttpOk,
+                    perms = SiteSetting.Permissions.Select(p => new { key = p, value = x.Get(p) }).ToList(),
                 }).ToList(),
+                ["permNames"] = SiteSetting.Permissions.ToDictionary(p => p, p => Loc.T("perm." + p)),
+                ["addresses"] = s.Addresses,
+                ["hotkeys"] = Hotkeys.Commands.Select(c => new { cmd = c.cmd, name = Loc.T("cmd." + c.cmd), key = Hotkeys.KeyOf(c.cmd, s.Hotkeys),
+                                                                  custom = s.Hotkeys.ContainsKey(c.cmd), def = c.key }).ToList(),
+                ["gestures"] = Gestures.Map.Select(g => new { strokes = g.strokes, name = Loc.T("cmd." + g.cmd) }).ToList(),
+                ["keywords"] = s.KeywordList(),
+                ["voices"] = ReadAloud.Voices().Select(v => new { name = v.name, culture = v.culture }).ToList(),
+                ["spellLangs"] = new[] { "ru", "en-US", "en-GB", "bg", "uk", "de", "fr", "es", "it", "pl" }
+                    .Select(l => new { code = l, name = Loc.Has("lang." + l.Replace("-", "")) ? Loc.T("lang." + l.Replace("-", "")) : l, on = s.SpellLanguages.Contains(l) }).ToList(),
+                ["sidebarApps"] = s.SidebarApps.Select(a => new { name = a.Keyword == "notes" ? Loc.T("side.notes") : a.Name, url = a.Url }).ToList(),
                 ["never"] = App.Passwords.Data.Never.ToList(),
                 ["apps"] = new[] { ("player", ArtCoreApps.Player), ("music", ArtCoreApps.Music), ("convert", ArtCoreApps.Convert) }
                     .Select(a => new { key = a.Item1, name = a.Item2.Name, path = MediaTools.Exe(a.Item2) }).ToList(),
@@ -266,6 +333,17 @@ namespace ArtCore.Browser
                     last = s.LastSync > DateTime.MinValue.AddDays(1) ? s.LastSync.ToLocalTime().ToString("g", Loc.Culture) : "",
                 },
             };
+        }
+
+        static object PasswordRows()
+        {
+            var logins = App.Passwords.Data.Logins.OrderBy(l => l.Origin).ToList();
+            var (weak, reused) = PasswordTools.Health(logins.Select(l => (l.Id, l.Origin, App.Passwords.Reveal(l))));
+            return logins.Select(l => new
+            {
+                id = l.Id, origin = l.Origin, user = l.User, favicon = App.History.FaviconForHost(UrlInput.HostOf(l.Origin)), shown = "",
+                weak = weak.Contains(l.Id), reused = reused.Contains(l.Id),
+            }).ToList();
         }
 
         static List<BrowserProfile> SafeProfiles()
@@ -331,6 +409,23 @@ namespace ArtCore.Browser
                 case "OfferTranslate": s.OfferTranslate = b; break;
                 case "SyncPasswords": s.SyncPasswords = b; break;
                 case "SleepTabs": s.SleepTabs = b; break;
+                case "HttpsOnly": s.HttpsOnly = b; break;
+                case "DnsOverHttps": s.DnsOverHttps = str; break;
+                case "DohServer": s.DohServer = str.Trim(); break;
+                case "ProxyMode": s.ProxyMode = str; break;
+                case "ProxyServer": s.ProxyServer = str.Trim(); break;
+                case "ProxyBypass": s.ProxyBypass = str.Trim(); break;
+                case "AddressFill": s.AddressFill = b; break;
+                case "Spellcheck": s.Spellcheck = b; break;
+                case "SpellLanguages":
+                    s.SpellLanguages = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : s.SpellLanguages;
+                    break;
+                case "MouseGestures": s.MouseGestures = b; break;
+                case "DarkSites": s.DarkSites = b; break;
+                case "HideCookieBanners": s.HideCookieBanners = b; break;
+                case "SidebarButton": s.SidebarButton = b; break;
+                case "ReadVoice": s.ReadVoice = str; break;
+                case "ReadRate": s.ReadRate = int.TryParse(str, out var rr) ? rr : v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0; break;
                 case "SleepAfterMinutes": s.SleepAfterMinutes = int.TryParse(str, out var sm) ? sm : 30; break;
                 case "SleepExcept":
                     s.SleepExcept = v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => (x.GetString() ?? "").Trim()).Where(x => x.Length > 0).ToList() : new List<string>();
@@ -345,6 +440,12 @@ namespace ArtCore.Browser
                 case "Language": Loc.SetLanguage(s.Language); break;
                 case "AdBlock": App.RefreshAdBlockEverywhere(); break;
                 case "BlockThirdPartyCookies": App.ApplyCookiePolicy(); break;
+                case "DnsOverHttps": case "DohServer": case "ProxyMode": case "ProxyServer": case "ProxyBypass": case "Spellcheck": case "SpellLanguages":
+                    SitePolicy.ApplyNetwork(err => _w.Dispatcher.BeginInvoke(new Action(() => Status(t, "net", err.Length == 0 ? Loc.T("net.applied") : Loc.T("net.failed", err)))));
+                    break;
+                case "DarkSites": foreach (var w in App.Windows) w.ApplyDarkEverywhere(); break;
+                case "HideCookieBanners": WebEnv.RebuildFilters(); _ = WebEnv.UpdateFiltersAsync(false); break;
+                case "SidebarButton": App.ApplySettingsEverywhere(); foreach (var w in App.Windows) w.SendSide(); break;
                 case "SearchEngine": case "CustomSearchUrl": case "NewTabShowTiles": App.BroadcastPages(); break;
                 default: App.ApplySettingsEverywhere(); break;
             }
@@ -516,6 +617,62 @@ namespace ArtCore.Browser
                     {
                         try { Process.Start(new ProcessStartInfo("ms-settings:defaultapps") { UseShellExecute = true }); } catch (Exception) { }
                     }
+                    break;
+                case "siteSet": App.Sites.Set(WebUi.Str(m, "host"), WebUi.Str(m, "perm"), WebUi.Str(m, "value")); Reply(t); break;
+                case "siteReset": App.Sites.Reset(WebUi.Str(m, "host")); Reply(t); break;
+                case "siteZoomReset":
+                    App.Sites.SetZoom(WebUi.Str(m, "host"), 100);
+                    Reply(t);
+                    break;
+                case "addressSave":
+                {
+                    if (!m.TryGetProperty("address", out var av) || av.ValueKind != JsonValueKind.Object) break;
+                    var addr = JsonSerializer.Deserialize<AddressProfile>(av.GetRawText(), JsonFile.Options) ?? new AddressProfile();
+                    var i = s.Addresses.FindIndex(x => x.Id == addr.Id);
+                    if (i >= 0) s.Addresses[i] = addr; else s.Addresses.Add(addr);
+                    App.SaveSettings();
+                    Reply(t);
+                    break;
+                }
+                case "addressRemove": s.Addresses.RemoveAll(x => x.Id == WebUi.Str(m, "id")); App.SaveSettings(); Reply(t); break;
+                case "hotkeySet":
+                {
+                    var cmd = WebUi.Str(m, "cmd");
+                    var key = Hotkeys.Normalize(WebUi.Str(m, "key"));
+                    if (key.Length > 0)
+                        foreach (var other in s.Hotkeys.Where(kv => kv.Key != cmd && Hotkeys.Normalize(kv.Value) == key).Select(kv => kv.Key).ToList())
+                            s.Hotkeys[other] = "";      // the key moves: the other command loses it
+                    var def = Hotkeys.Commands.FirstOrDefault(c => c.cmd == cmd).key ?? "";
+                    if (Hotkeys.Normalize(def) == key) s.Hotkeys.Remove(cmd); else s.Hotkeys[cmd] = key;
+                    if (key.Length > 0)
+                        foreach (var c in Hotkeys.Commands.Where(c => c.cmd != cmd && !s.Hotkeys.ContainsKey(c.cmd) && Hotkeys.Normalize(c.key) == key))
+                            s.Hotkeys[c.cmd] = "";
+                    App.SaveSettings();
+                    Reply(t);
+                    break;
+                }
+                case "hotkeyReset": s.Hotkeys.Remove(WebUi.Str(m, "cmd")); App.SaveSettings(); Reply(t); break;
+                case "hotkeysResetAll": s.Hotkeys.Clear(); App.SaveSettings(); Reply(t); break;
+                case "keywordsSave":
+                    if (m.TryGetProperty("list", out var kl) && kl.ValueKind == JsonValueKind.Array)
+                    {
+                        s.Keywords = JsonSerializer.Deserialize<List<SearchKeyword>>(kl.GetRawText(), JsonFile.Options)?
+                            .Where(k => k.Keyword.Trim().Length > 0 && k.Url.Contains("%s")).ToList();
+                        App.SaveSettings();
+                    }
+                    Reply(t);
+                    break;
+                case "keywordsReset": s.Keywords = null; App.SaveSettings(); Reply(t); break;
+                case "genPassword": Status(t, "gen", PasswordTools.Generate(WebUi.Int(m, "length", 16), WebUi.Bool(m, "symbols"))); break;
+                case "copyText": App.Copy(WebUi.Str(m, "text")); break;
+                case "readTest":
+                    if (_w.Active != null) ReadAloud.Start(_w, _w.Active, Loc.T("ra.sample"));
+                    break;
+                case "sideRemove":
+                    s.SidebarApps.RemoveAll(a => a.Url == WebUi.Str(m, "url"));
+                    App.SaveSettings();
+                    foreach (var w in App.Windows) w.SendSide();
+                    Reply(t);
                     break;
                 case "importProfile":
                 {
