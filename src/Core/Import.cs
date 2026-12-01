@@ -19,6 +19,12 @@ namespace ArtCore.Browser.Core
         public string HistoryFile => Firefox ? Path.Combine(Dir, "places.sqlite") : Path.Combine(Dir, "History");
         public bool HasBookmarks => File.Exists(BookmarksFile);
         public bool HasHistory => File.Exists(HistoryFile);
+        public string LoginsFile => Path.Combine(Dir, "Login Data");
+        public string WebDataFile => Path.Combine(Dir, "Web Data");
+        /// <summary>Chromium's "Local State" with the key of saved passwords: in the folder above the profile.</summary>
+        public string LocalStateFile => Path.Combine(Path.GetDirectoryName(Dir) ?? Dir, "Local State");
+        public bool HasLogins => !Firefox && File.Exists(LoginsFile) && File.Exists(LocalStateFile);
+        public bool HasCards => !Firefox && File.Exists(WebDataFile) && File.Exists(LocalStateFile);
         public string Title => Profile.Length > 0 ? Browser + " — " + Profile : Browser;
     }
 

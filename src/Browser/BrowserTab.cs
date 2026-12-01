@@ -347,13 +347,16 @@ namespace ArtCore.Browser
             }
             if (!http) return;
             Ui(() => Window.OfferStoreInstall(this));
+            if (App.Settings.Autofill || App.Settings.AddressFill || App.Settings.FormHistory || App.Settings.SaveCards || App.Settings.SavePasswords)
+                e.Frame.ExecuteJavaScriptAsync(WebEnv.FieldScript);
             var s = App.Settings;
             if (Window.IsPrivate) return;
             if (s.SavePasswords) e.Frame.ExecuteJavaScriptAsync(WebEnv.PasswordWatchScript);
             if (s.Autofill)
             {
+                // one account for the site: filled right away; several: the list under the field lets you choose
                 var logins = App.Passwords.For(url);
-                if (logins.Count > 0)
+                if (logins.Count == 1)
                 {
                     var l = logins[0];
                     e.Frame.ExecuteJavaScriptAsync(WebEnv.FillScript(l.User, App.Passwords.Reveal(l)));
@@ -417,6 +420,10 @@ namespace ArtCore.Browser
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
                         if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
                         if (type == "acb-pick" && main) { Window.OnPicked(this, WebUi.Str(m, "sel")); return; }
+                        if (type == "acb-field" && main) { Window.OnField(this, m); return; }
+                        if (type == "acb-field-blur" && main) { Window.OnFieldBlur(this, WebUi.Bool(m, "scroll")); return; }
+                        if (type == "acb-field-key" && main) { Window.OnFieldKey(this, WebUi.Str(m, "key")); return; }
+                        if (type == "acb-form") { Window.OnFormSent(this, m); return; }
                         if (type == "acb-gesture" && main) { Window.RunGesture(this, WebUi.Str(m, "g")); return; }
                         if (type == "acb-page" && main)
                         {

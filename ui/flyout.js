@@ -760,6 +760,39 @@
       '<div class="px-3 pt-1 small muted">' + esc(t('prof.hint')) + '</div>';
   }
 
+  // the list under a page's field: logins, a strong password, addresses, cards, what was typed before
+  function autofill() {
+    box.className = 'dropdown-menu show flyout py-1 autofill';
+    box.style.width = Math.min(440, Math.max(260, (data.anchorW || 0))) + 'px';
+    const items = data.items || [];
+    box.innerHTML = items.map(function (x, i) {
+      const manage = x.type === 'manage' || x.type === 'manageCards';
+      return (manage ? hr : '') + '<div class="af-row dropdown-item' + (x.sel ? ' active' : '') + '" data-c="af" data-i="' + i + '">' +
+        '<i class="fas ' + esc(x.icon || 'fa-pen') + (manage ? ' muted' : '') + '" style="width:16px;text-align:center"></i>' +
+        '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate' + (x.type === 'genpw' ? ' fw-semibold' : '') + '">' + esc(x.title) + '</div>' +
+        (x.detail ? '<div class="small muted text-truncate' + (x.type === 'genpw' ? ' mono' : '') + '">' + esc(x.detail) + '</div>' : '') + '</div>' +
+        (x.del ? '<span class="af-del" data-c="afDel" data-i="' + i + '" title="' + esc(t('af.delete')) + '"><i class="fas fa-xmark"></i></span>' : '') + '</div>';
+    }).join('');
+  }
+
+  // workspaces: each opens in a window of its own
+  function workspaces() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '300px';
+    const list = data.list || [];
+    box.innerHTML = '<div class="px-3 pb-1 d-flex align-items-center"><span class="small muted flex-grow-1">' + esc(t('ws.title')) + '</span></div>' +
+      list.map(function (w) {
+        return '<div class="dropdown-item ws-row' + (w.id === data.current ? ' active' : '') + '" data-c="ws" data-cmd="open" data-id="' + w.id + '">' +
+          '<span class="ws-sq" style="background:' + esc(w.color) + '"></span><span class="flex-grow-1 text-truncate">' + esc(w.name) + '</span>' +
+          '<span class="small muted">' + esc(t('ws.tabs', w.tabs)) + '</span>' +
+          '<button class="tb-btn" data-c="wsRename" data-id="' + w.id + '" title="' + esc(t('btn.edit')) + '"><i class="fas fa-pen"></i></button>' +
+          '<button class="tb-btn" data-c="ws" data-cmd="delete" data-id="' + w.id + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></div>';
+      }).join('') + (list.length ? hr : '<div class="px-3 pb-2 small muted">' + esc(t('ws.hint')) + '</div>') +
+      '<div class="px-3 py-1"><input class="form-control form-control-sm" id="wsNewName" placeholder="' + esc(t('ws.namePh')) + '"></div>' +
+      item('fas fa-plus', t('ws.new'), 'data-c="wsNew"') +
+      (data.current ? '' : item('fas fa-arrow-right-to-bracket', t('ws.fromWindow'), 'data-c="wsNew" data-move="1"'));
+  }
+
   // the preview of a tab under the mouse
   function preview() {
     box.className = 'dropdown-menu show flyout p-0 overflow-hidden tab-preview';
@@ -839,6 +872,27 @@
       case 'pm': send('pm', { cmd: ds.cmd, arg: ds.arg || '' }); return;
       case 'ext': e.stopPropagation(); send('ext', { cmd: ds.cmd, id: ds.id }); return;
       case 'np': e.stopPropagation(); send('np', { cmd: ds.cmd, win: +ds.win, id: +ds.id }); return;
+      case 'af': send('af', { i: +ds.i }); return;
+      case 'ws': e.stopPropagation(); send('ws', { cmd: ds.cmd, id: ds.id }); return;
+      case 'wsNew': send('ws', { cmd: 'new', name: (document.getElementById('wsNewName') || {}).value || '', move: !!ds.move }); return;
+      case 'wsRename': {
+        e.stopPropagation();
+        const row = el.closest('.ws-row');
+        const span = row && row.querySelector('.flex-grow-1');
+        if (!span || span.querySelector('input')) return;
+        const w = (data.list || []).find(function (x) { return x.id === ds.id; });
+        span.innerHTML = '<input class="form-control form-control-sm" value="' + esc(w ? w.name : '') + '">';
+        const inp = span.querySelector('input');
+        inp.focus(); inp.select();
+        inp.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        inp.addEventListener('keydown', function (ev) {
+          ev.stopPropagation();
+          if (ev.key === 'Enter' && inp.value.trim()) send('ws', { cmd: 'rename', id: ds.id, name: inp.value.trim() });
+          if (ev.key === 'Escape') { workspaces(); size(); }
+        });
+        return;
+      }
+      case 'afDel': e.stopPropagation(); send('af', { i: +ds.i, cmd: 'del' }); return;
       case 'pmMore': pmSub = true; pagemenu(); size(); return;
       case 'pmBack': pmSub = false; pagemenu(); size(); return;
       case 'sitePermReset': send('sitePerm', { perm: 'reset' }); return;
@@ -879,7 +933,7 @@
   const kinds = { menu: menu, tabactions: tabactions, tabmenu: tabmenu, favorites: favorites, folder: folder, favmenu: favmenu,
                   star: star, history: history, downloads: downloads, site: site, suggest: suggest,
                   edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture,
-                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles, extensions: extensions, preview: preview, nowplaying: nowplaying };
+                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles, extensions: extensions, preview: preview, nowplaying: nowplaying, autofill: autofill, workspaces: workspaces };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';
@@ -889,7 +943,7 @@
     data = m.data || {};
     box.scrollTop = 0;
     (kinds[kind] || menu)();
-    if (kind !== 'suggest' && kind !== 'preview') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
+    if (kind !== 'suggest' && kind !== 'preview' && kind !== 'autofill') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
     size();
   });
   // live updates while open (downloads progress, suggestions, favorites changed)

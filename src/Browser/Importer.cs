@@ -47,6 +47,74 @@ namespace ArtCore.Browser
             return c;
         }
 
+        /// <summary>The key Chromium encrypts passwords and cards with (in Local State, protected for this Windows user).</summary>
+        static byte[] ChromiumKey(BrowserProfile p)
+        {
+            var enc = ChromiumCrypto.EncryptedKey(File.ReadAllText(p.LocalStateFile)) ?? throw new InvalidDataException(Loc.T("imp.noKey"));
+            return System.Security.Cryptography.ProtectedData.Unprotect(enc, null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+        }
+
+        /// <summary>Saved passwords of Chrome / Edge / Opera / … (imported, locked = "v20", Chrome's own encryption since 127).</summary>
+        public static (int imported, int locked) ChromiumPasswords(BrowserProfile p)
+        {
+            var key = ChromiumKey(p);
+            var copy = Copy(p.LoginsFile);
+            int n = 0, locked = 0;
+            try
+            {
+                using (var c = Open(copy))
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT origin_url, username_value, password_value FROM logins WHERE blacklisted_by_user = 0";
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read())
+                        {
+                            var url = r.IsDBNull(0) ? "" : r.GetString(0);
+                            var user = r.IsDBNull(1) ? "" : r.GetString(1);
+                            var blob = r.IsDBNull(2) ? new byte[0] : (byte[])r.GetValue(2);
+                            if (blob.Length == 0 || PasswordStore.OriginOf(url).Length == 0) continue;
+                            var pass = ChromiumCrypto.Decrypt(blob, key);
+                            if (pass == null) { if (ChromiumCrypto.Version(blob) == "v20") locked++; continue; }
+                            if (pass.Length == 0) continue;
+                            if (App.Passwords.NeedsSaving(url, user, pass)) { App.Passwords.Save(url, user, pass); n++; }
+                        }
+                }
+            }
+            finally { Drop(copy); }
+            App.Passwords.Save();
+            return (n, locked);
+        }
+
+        public static (int imported, int locked) ChromiumCards(BrowserProfile p)
+        {
+            var key = ChromiumKey(p);
+            var copy = Copy(p.WebDataFile);
+            int n = 0, locked = 0;
+            try
+            {
+                using (var c = Open(copy))
+                using (var cmd = c.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT name_on_card, expiration_month, expiration_year, card_number_encrypted, nickname FROM credit_cards";
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read())
+                        {
+                            var blob = r.IsDBNull(3) ? new byte[0] : (byte[])r.GetValue(3);
+                            if (blob.Length == 0) continue;
+                            var number = ChromiumCrypto.Decrypt(blob, key);
+                            if (number == null) { if (ChromiumCrypto.Version(blob) == "v20") locked++; continue; }
+                            number = CardTools.Digits(number);
+                            if (!CardTools.Luhn(number) || App.Cards.Has(number)) continue;
+                            App.Cards.Save(number, r.IsDBNull(0) ? "" : r.GetString(0), r.IsDBNull(1) ? 0 : Convert.ToInt32(r.GetValue(1)),
+                                           r.IsDBNull(2) ? 0 : Convert.ToInt32(r.GetValue(2)), "", r.FieldCount > 4 && !r.IsDBNull(4) ? r.GetString(4) : "");
+                            n++;
+                        }
+                }
+            }
+            finally { Drop(copy); }
+            return (n, locked);
+        }
+
         public static int Favorites(BrowserProfile p)
         {
             var title = Loc.T("set.importedFrom", p.Title);

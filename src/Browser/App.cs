@@ -57,6 +57,8 @@ namespace ArtCore.Browser
         public static BookmarkStore Bookmarks { get; private set; } = new BookmarkStore();
         public static DownloadManager Downloads { get; private set; } = null!;
         public static PasswordStore Passwords { get; private set; } = new PasswordStore(null, b => b, b => b);
+        public static CardStore Cards { get; private set; } = new CardStore(null, b => b, b => b);
+        public static FormHistory FormHistory { get; private set; } = new FormHistory(null);
         public static SessionData Session { get; private set; } = new SessionData();
         public static AdStats AdStats { get; private set; } = new AdStats(Path.Combine(Path.GetTempPath(), "acb-adstats.json"));
         public static TabSetStore TabSets { get; private set; } = new TabSetStore();
@@ -132,6 +134,10 @@ namespace ArtCore.Browser
             Passwords = new PasswordStore(AppPaths.DataFile("passwords.json"),
                 b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
                 b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+            Cards = new CardStore(AppPaths.DataFile("cards.json"),
+                b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
+                b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+            FormHistory = new FormHistory(AppPaths.DataFile("formhistory.json"));
             Downloads = new DownloadManager();
             Session = ArtCore.Browser.Core.Session.Load();
             TabSets = TabSetStore.Open();
@@ -183,8 +189,10 @@ namespace ArtCore.Browser
                 InstallReadyUpdateOnExit();
             }
             if (!SelfTestMode) SyncService.WriteNow();
+            bool wholeProfile = false;
+            if (Settings.ClearOnExit && !SelfTestMode) wholeProfile = ClearBeforeShutdown();
             Cef.Shutdown();
-            if (Settings.ClearOnExit && !SelfTestMode) DeleteProfile();
+            if (Settings.ClearOnExit && !SelfTestMode) ClearAfterShutdown(wholeProfile);
             return code;
         }
 
@@ -282,6 +290,7 @@ namespace ArtCore.Browser
         public static MainWindow OpenWindow(bool isPrivate, IList<string>? urls, SessionWindow? restore = null)
         {
             var w = new MainWindow(isPrivate);
+            if (restore != null && Settings.Workspaces.Any(x => x.Id == restore.Workspace)) w.WorkspaceId = restore.Workspace;
             var s = Settings;
             bool firstNormal = !isPrivate && !Windows.Any(x => !x.IsPrivate);
             w.Width = s.WinWidth;
@@ -384,6 +393,11 @@ namespace ArtCore.Browser
             var normal = Windows.Where(w => !w.IsPrivate && w != except).ToList();
             if (normal.Count == 0 && except == null) return;
             Session.Windows = normal.Select(w => w.Snapshot()).Where(sw => sw.Tabs.Count > 0).ToList();
+            if (normal.Any(w => w.WorkspaceId.Length > 0))
+            {
+                foreach (var w in normal) w.SaveWorkspace();
+                SaveSettings();
+            }
             try { ArtCore.Browser.Core.Session.Save(Session); } catch (Exception) { }
         }
 
@@ -490,6 +504,34 @@ namespace ArtCore.Browser
             if (!File.Exists(marker)) return;
             DeleteProfile();
             try { File.Delete(marker); } catch (Exception) { }
+        }
+
+        /// <summary>What "Clear at close" takes away while Chromium still runs (cookies except the kept sites, lists);
+        /// true = cookies and cache go and no site is kept: the whole profile folder can go after the shutdown.</summary>
+        static bool ClearBeforeShutdown()
+        {
+            var what = Settings.ClearOnExitWhat;
+            var keep = ClearTools.KeepHosts(Settings.ClearOnExitKeep);
+            if (what.Contains("history")) { History.Clear(); History.Save(); }
+            if (what.Contains("downloads")) { try { Downloads.ClearFinished(); Downloads.Save(); } catch (Exception) { } }
+            if (what.Contains("forms")) { FormHistory.Clear(); FormHistory.Save(); }
+            if (what.Contains("cookies") && what.Contains("cache") && keep.Count == 0) return true;
+            if (what.Contains("cookies"))
+            {
+                try { Task.Run(() => ClearTools.DeleteCookiesExcept(keep)).Wait(8000); }
+                catch (Exception ex) { Program.Trace("clear cookies: " + ex.Message); }
+            }
+            return false;
+        }
+
+        static void ClearAfterShutdown(bool wholeProfile)
+        {
+            if (wholeProfile) { DeleteProfile(); return; }
+            if (!Settings.ClearOnExitWhat.Contains("cache")) return;
+            foreach (var d in new[] { "Cache", "Code Cache", "GPUCache", "Service Worker\\CacheStorage", "Default\\Cache", "Default\\Code Cache" })
+            {
+                try { var p = Path.Combine(AppPaths.ProfileDir, d); if (Directory.Exists(p)) Directory.Delete(p, true); } catch (Exception) { }
+            }
         }
 
         static void DeleteProfile()

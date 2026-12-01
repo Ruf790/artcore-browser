@@ -16,7 +16,7 @@ namespace ArtCore.Browser
         void StartSleepTimer()
         {
             _sleepTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            _sleepTimer.Tick += (s, e) => SleepIdleTabs(false);
+            _sleepTimer.Tick += (s, e) => { CheckEfficiency(); SleepIdleTabs(false); };
             _sleepTimer.Start();
         }
 
@@ -29,8 +29,8 @@ namespace ArtCore.Browser
         public int SleepIdleTabs(bool force)
         {
             var s = App.Settings;
-            if (!force && (!s.SleepTabs || App.Downloads.HasActive)) return 0;
-            var cut = DateTime.UtcNow.AddMinutes(-s.SleepAfterMinutes);
+            if (!force && (!(s.SleepTabs || EfficiencyActive) || App.Downloads.HasActive)) return 0;
+            var cut = DateTime.UtcNow.AddMinutes(-Efficiency.SleepMinutes(s.SleepAfterMinutes, EfficiencyActive));
             int n = 0;
             foreach (var t in Tabs.ToList())
                 if (CanSleep(t) && (force || t.LastActive < cut) && t.Sleep()) n++;

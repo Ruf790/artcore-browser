@@ -70,6 +70,8 @@
   $('bExt').onclick = function () { send('flyout', { kind: 'extensions', rect: rectOf($('bExt')) }); };
   $('bCap').onclick = function () { send('flyout', { kind: 'capture', rect: rectOf($('bCap')) }); };
   $('bTop').onclick = function () { send('onTop'); };
+  $('bEff').onclick = function () { send('settings', { section: 'appearance' }); };
+  $('bWs').onclick = function () { send('flyout', { kind: 'workspaces', rect: rectOf($('bWs')) }); };
   $('profBadge').onclick = function () { send('flyout', { kind: 'profiles', rect: rectOf($('profBadge')) }); };
   window.addEventListener('resize', reportLayout);
 
@@ -585,7 +587,16 @@
       el.classList.toggle('d-none', x.mode === 'hide' || (x.mode === 'auto' && !auto));
     });
     $('bTop').classList.toggle('on', !!state.onTop);
+    $('bEff').classList.toggle('d-none', !state.eff);
+    $('bEff').style.order = 98;
     $('bMenu').style.order = 99;
+    const ws = state.ws;
+    $('bWs').classList.toggle('in-ws', !!ws);
+    $('bWs').classList.toggle('d-none', !ws && !state.wsAny && !!state.vertical);
+    $('bWs').style.setProperty('--wsc', ws ? ws.color : '');
+    $('wsName').textContent = ws ? ws.name : '';
+    $('wsName').classList.toggle('d-none', !ws);
+    $('wsIcon').className = ws ? 'fas fa-square' : 'fas fa-briefcase';
   }
 
   function applyFavbarVisibility() {

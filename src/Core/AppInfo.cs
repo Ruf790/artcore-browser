@@ -7,7 +7,7 @@ namespace ArtCore.Browser.Core
     public static class AppInfo
     {
         public const string Name = "ArtCore Browser";
-        public const string Version = "2.4.3";
+        public const string Version = "2.5.0";
         /// <summary>The browser's name in the User-Agent: "ArtCore/2.4.1".</summary>
         public const string UserAgentToken = "ArtCore/" + Version;
         public const string Repo = "Ruf790/artcore-browser";
