@@ -368,6 +368,7 @@ namespace ArtCore.Browser
             if (tab.Url.StartsWith("https://example.com"))
             {
                 var rulesBefore = FilterLists.LoadCustomRules();
+                await Task.Delay(4000);      // the page settles (it may report itself once more)
                 w.PickElement(tab);
                 await Task.Delay(500);
                 var st = await tab.View!.EvaluateScriptAsync("String(window.__acbPick)+' '+typeof CefSharp");
