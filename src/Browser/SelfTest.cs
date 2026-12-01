@@ -1094,14 +1094,17 @@ namespace ArtCore.Browser
         {
             var s = App.Settings;
             bool wasVertical = s.VerticalTabs;
-            foreach (var vertical in new[] { false, true })
+            foreach (var (vertical, max, chrome) in new[] { (false, false, false), (true, false, false), (false, true, false), (false, true, true), (false, false, true) })
             {
                 s.VerticalTabs = vertical;
                 App.ApplySettingsEverywhere();
+                w.WindowState = max ? WindowState.Maximized : WindowState.Normal;
                 foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
                 foreach (var g in w.Groups.ToList()) { foreach (var t0 in w.Tabs) t0.Group = null; w.Groups.Remove(g); }
                 var a = w.Tabs[0];
-                var b = w.AddTab(pageUrl);
+                ExtensionManager.ChromeStyle = chrome;
+                var b = w.AddTab(chrome ? "https://example.com/" : pageUrl);
+                ExtensionManager.ChromeStyle = false;
                 await Loaded(b);
                 App.BringToFront(w);
                 await Task.Delay(1200);
@@ -1111,12 +1114,13 @@ namespace ArtCore.Browser
                 if (pa == null || pb == null) { Check("tab drag (" + (vertical ? "vertical" : "horizontal") + "): tabs found", false); continue; }
                 var to = vertical ? new System.Windows.Point(pa.Value.X, pa.Value.Y - 12) : new System.Windows.Point(pa.Value.X - 40, pa.Value.Y);
                 await RealDrag(pb.Value, to);
-                Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
+                Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + (max ? ", maximized" : "") + (chrome ? ", Chrome style" : "") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
                       string.Join(",", w.Tabs.Select(x => x.Id)) + " a=" + a.Id + " b=" + b.Id + " windows=" + App.Windows.Count);
                 foreach (var extra in App.Windows.Where(x => x != w).ToList()) extra.Close();
                 if (w.Tabs.Contains(b)) w.CloseTab(b);
             }
             s.VerticalTabs = wasVertical;
+            w.WindowState = WindowState.Normal;
             App.ApplySettingsEverywhere();
         }
 
