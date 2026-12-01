@@ -200,6 +200,7 @@ namespace ArtCore.Browser
                 }
                 case "capture": Flyout.Hide(); CaptureCommand(WebUi.Str(m, "mode")); break;
                 case "tabs": TabsCommand(WebUi.Str(m, "cmd"), m); break;
+                case "trace": if (Program.SelfTestMode) Program.Trace(WebUi.Str(m, "text")); break;
                 case "pm": PageMenuCommand(WebUi.Str(m, "cmd"), m); break;
                 case "side": SideCommand(WebUi.Str(m, "cmd"), m); break;
                 case "run": Flyout.Hide(); RunPalette(m); break;

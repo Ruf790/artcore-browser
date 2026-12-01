@@ -845,6 +845,13 @@ namespace ArtCore.Browser
             var open = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 4000);
             await Task.Delay(700);
             var qr = open ? await FlyoutItem(w, "[data-cmd=qr]") : null;
+            try
+            {
+                var tl = ((UIElement)w.Flyout.View).PointToScreen(new System.Windows.Point(0, 0));
+                Program.Trace("pagemenu at " + tl + " size " + ((FrameworkElement)w.Flyout.View).ActualWidth + "x" + ((FrameworkElement)w.Flyout.View).ActualHeight + " item " + qr);
+            }
+            catch (Exception ex) { Program.Trace("pagemenu pos: " + ex.Message); }
+            await w.Flyout.View.EvaluateScriptAsync("document.addEventListener('mousedown',function(e){CefSharp.PostMessage(JSON.stringify({type:'trace',text:'flyout mousedown '+e.clientX+','+e.clientY}));},true)");
             if (qr != null) await RealClick(qr.Value, false);
             Check("real mouse: page menu → QR code", open && qr != null && await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "qr", 4000),
                   "menu=" + open + " item=" + qr + " kind=" + w.Flyout.Kind + " open=" + w.Flyout.IsOpen);

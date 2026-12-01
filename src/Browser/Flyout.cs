@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls.Primitives;
@@ -46,6 +47,7 @@ namespace ArtCore.Browser
             _popup.Closed += (s, e) =>
             {
                 StopWatching();
+                if (Program.SelfTestMode) Program.Trace("flyout closed " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position);
                 _closedKind = Kind;
                 _closedAt = DateTime.UtcNow;
                 Kind = "";
@@ -189,6 +191,9 @@ namespace ArtCore.Browser
 
         public void Hide()
         {
+            if (Program.SelfTestMode && _popup.IsOpen)
+                Program.Trace("flyout hide " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position + " at " +
+                              string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4).Select(f => f.GetMethod()?.Name)));
             if (_popup.IsOpen) _popup.IsOpen = false;
         }
 
