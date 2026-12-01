@@ -112,6 +112,7 @@ namespace ArtCore.Browser
 
         public bool AutofillOpen => Suggest.IsOpen && Suggest.Kind == "autofill";
         public int AutofillCount => _af.Count;
+        public string AutofillKind => _afKind;
 
         public void HideAutofill()
         {

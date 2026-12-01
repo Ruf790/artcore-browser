@@ -228,12 +228,14 @@ namespace ArtCore.Browser
             "<form id='f3' action='#'><input name='fullname' id='fn'><input type='password' autocomplete='new-password' id='np'><input type='password' id='np2' name='confirm'></form>" +
             "<form id='f4' action='#'><input name='city' id='ct'></form>";
 
-        static async Task<bool> AutofillShows(MainWindow w, BrowserTab t, string id, Func<bool>? extra = null)
+        static async Task<bool> AutofillShows(MainWindow w, BrowserTab t, string id, string kind)
         {
+            // the page gets the keyboard first (its last field reports itself then), the list of that field goes away
+            if (w.Active == t) { App.BringToFront(w); w.FocusPage(); await Task.Delay(400); }
             w.HideAutofill();
-            if (w.Active == t) { App.BringToFront(w); w.FocusPage(); await Task.Delay(300); }
+            await Task.Delay(100);
             await JsTrue(t.View, "(function(){document.activeElement&&document.activeElement.blur();document.getElementById('" + id + "').focus();return true;})()");
-            return await WaitFor(() => w.AutofillOpen && (extra == null || extra()), 4000);
+            return await WaitFor(() => w.AutofillOpen && w.AutofillKind == kind, 4000);
         }
 
         static async Task V25(MainWindow w, string pageUrl)
@@ -253,23 +255,23 @@ namespace ArtCore.Browser
                 var card = App.Cards.Save("4111111111111111", "IVAN PETROV", 12, 2029);
 
                 // two accounts: the list under the field, pick the second
-                Check("autofill list under the login field", await AutofillShows(w, tab, "u") && w.AutofillCount >= 3, w.AutofillCount);
+                Check("autofill list under the login field", await AutofillShows(w, tab, "u", "user") && w.AutofillCount >= 3, w.AutofillCount);
                 w.AutofillCommand(JsonDocument.Parse("{\"i\":1}").RootElement);
                 Check("the chosen account is filled in", await JsWait(tab, "document.getElementById('u').value==='bob'&&document.getElementById('p').value==='pw-bob'"));
 
                 // what was typed before; the keyboard works the list
-                Check("form history under the field", await AutofillShows(w, tab, "ct"));
+                Check("form history under the field", await AutofillShows(w, tab, "ct", "text"));
                 await JsTrue(tab.View, "(function(){var e=document.getElementById('ct');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
                 Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('ct').value==='Pleven'"));
 
                 // a card (never the code)
-                Check("card in the list", await AutofillShows(w, tab, "cc"));
+                Check("card in the list", await AutofillShows(w, tab, "cc", "cc-number"));
                 w.AutofillCommand(JsonDocument.Parse("{\"i\":0}").RootElement);
                 Check("card filled in, CVC left empty", await JsWait(tab, "document.getElementById('cc').value==='4111111111111111'&&document.getElementById('cx').value==='12/29'" +
                                                                          "&&document.getElementById('cn').value==='IVAN PETROV'&&document.getElementById('cv').value===''"));
 
                 // a strong password on a sign-up form
-                Check("strong password offered", await AutofillShows(w, tab, "np"));
+                Check("strong password offered", await AutofillShows(w, tab, "np", "newpassword"));
                 w.AutofillCommand(JsonDocument.Parse("{\"i\":0}").RootElement);
                 Check("strong password in both fields", await JsWait(tab, "document.getElementById('np').value.length===16&&document.getElementById('np2').value===document.getElementById('np').value"));
 
@@ -1148,7 +1150,7 @@ namespace ArtCore.Browser
                     "<form><input name='login' id='u' placeholder='Login' style='width:100%;padding:8px;margin:6px 0'><input type='password' id='p' placeholder='Password' style='width:100%;padding:8px'></form></div>") + ";return true;})()");
                 App.Passwords.Save("https://example.com/", "ruffneck", "x1");
                 App.Passwords.Save("https://example.com/", "ruffneck-uploads", "x2");
-                await AutofillShows(w, wiki, "u");
+                await AutofillShows(w, wiki, "u", "user");
                 await Task.Delay(500);
                 await Shot(w, dir, "30-light-autofill.png");
                 w.HideAutofill();
