@@ -37,7 +37,6 @@ namespace ArtCore.Browser
 
         public void OnField(BrowserTab t, JsonElement m)
         {
-            if (App.SelfTestMode) Program.Trace("field " + WebUi.Str(m, "kind") + " " + WebUi.Str(m, "why") + " active=" + (t == Active));
             if (t != Active || t.View == null) return;
             var s = App.Settings;
             var kind = WebUi.Str(m, "kind");
@@ -124,9 +123,12 @@ namespace ArtCore.Browser
         }
 
         /// <summary>The field lost the cursor: the list goes a moment later (a click in the list comes first).</summary>
+        /// <summary>The screenshots: the list stays while the window is captured (that takes the keyboard from the page).</summary>
+        internal bool KeepAutofill;
+
         public void OnFieldBlur(BrowserTab t, bool scroll)
         {
-            if (!AutofillOpen) return;
+            if (!AutofillOpen || KeepAutofill) return;
             if (scroll) { HideAutofill(); return; }
             if (_afBlur == null)
             {
