@@ -163,8 +163,7 @@ namespace ArtCore.Browser
                     return System.IO.File.ReadAllText(new Uri(page).LocalPath);
                 using (var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) })
                 {
-                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" +
-                                                                  Cef.ChromiumVersion + " Safari/537.36");
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd(CefSetup.UserAgent);
                     return await http.GetStringAsync(page);
                 }
             }
