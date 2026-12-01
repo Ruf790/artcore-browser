@@ -209,36 +209,116 @@
     send('activate', { id: +el.dataset.id });
     drag = { id: +el.dataset.id, x: e.clientX, y: e.clientY, moved: false, el: el };
   });
+  // Dragging a tab (like Edge): the tab follows the mouse, the others slide out of its way; the order changes once, on release.
+  function dragEls() {
+    const sel = state.vertical ? '#vtabs [data-id]' : '.htab[data-id]';
+    return Array.prototype.filter.call(document.querySelectorAll(sel), function (el) { return el.offsetParent !== null; });
+  }
+  function startVisualDrag() {
+    const els = dragEls();
+    const idx = els.findIndex(function (el) { return +el.dataset.id === drag.id; });
+    if (idx < 0) return false;
+    const me = tabs.find(function (x) { return x.id === drag.id; });
+    const pinned = !!(me && me.pinned);
+    let lo = idx, hi = idx;
+    function samePin(el) { const t2 = tabs.find(function (x) { return x.id === +el.dataset.id; }); return !!(t2 && t2.pinned) === pinned; }
+    while (lo > 0 && samePin(els[lo - 1])) lo--;
+    while (hi < els.length - 1 && samePin(els[hi + 1])) hi++;
+    drag.els = els; drag.idx = idx; drag.target = idx; drag.lo = lo; drag.hi = hi;
+    drag.rects = els.map(function (el) { return el.getBoundingClientRect(); });
+    drag.el = els[idx];
+    drag.el.classList.add('tab-dragging');
+    els.forEach(function (el, i) { if (i !== idx) el.classList.add('tab-shifting'); });
+    document.body.classList.add('tabs-dragging');
+    return true;
+  }
+  function placeVisualDrag(e) {
+    const horiz = !state.vertical, R = drag.rects, r0 = R[drag.idx];
+    let d = horiz ? e.clientX - drag.x : e.clientY - drag.y;
+    const minD = horiz ? R[drag.lo].left - r0.left : R[drag.lo].top - r0.top;
+    const maxD = horiz ? R[drag.hi].right - r0.right : R[drag.hi].bottom - r0.bottom;
+    d = Math.max(minD - 6, Math.min(maxD + 6, d));
+    drag.el.style.transform = horiz ? 'translateX(' + d + 'px)' : 'translateY(' + d + 'px)';
+    const centre = (horiz ? r0.left + r0.width / 2 : r0.top + r0.height / 2) + d;
+    let t2 = drag.idx;
+    for (let i = drag.idx + 1; i <= drag.hi; i++) if (centre > (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
+    for (let i = drag.idx - 1; i >= drag.lo; i--) if (centre < (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
+    drag.target = t2;
+    // the others make room: by the dragged tab's size plus the gap between tabs
+    const gap = drag.els.length > 1 ? Math.max(0, horiz ? R[Math.min(1, R.length - 1)].left - R[0].right : R[Math.min(1, R.length - 1)].top - R[0].bottom) : 0;
+    const size = (horiz ? r0.width : r0.height) + Math.min(gap, 12);
+    drag.els.forEach(function (el, i) {
+      if (i === drag.idx) return;
+      let sh = 0;
+      if (t2 > drag.idx && i > drag.idx && i <= t2) sh = -size;
+      if (t2 < drag.idx && i >= t2 && i < drag.idx) sh = size;
+      el.style.transform = sh ? (horiz ? 'translateX(' + sh + 'px)' : 'translateY(' + sh + 'px)') : '';
+    });
+  }
+  function clearVisualDrag() {
+    (drag && drag.els || []).forEach(function (el) { el.style.transform = ''; el.classList.remove('tab-dragging', 'tab-shifting', 'tab-settling'); });
+    document.body.classList.remove('tabs-dragging');
+  }
+  let pendingTabs = null;
+
   document.addEventListener('pointermove', function (e) {
     if (!drag) return;
-    if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
-    drag.moved = true;
-    hidePreview();
+    if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      hidePreview();
+      if (!startVisualDrag()) { drag = null; return; }
+    }
     // far from the strip: the tab will leave the window (into another window or a new one)
     const away = state.vertical ? (e.clientX > $('vpane').getBoundingClientRect().right + 60 || e.clientX < -30)
                                 : (e.clientY > $('titlebar').getBoundingClientRect().bottom + 50 || e.clientY < -30);
     drag.out = away || e.clientX < -30 || e.clientX > window.innerWidth + 30;
     document.body.classList.toggle('tearing', drag.out);
-    if (drag.out) return;
-    const over = document.elementFromPoint(e.clientX, e.clientY);
-    const target = over && over.closest('[data-id]');
-    if (!target || +target.dataset.id === drag.id) return;
-    const from = tabs.findIndex(function (x) { return x.id === drag.id; });
-    const to = tabs.findIndex(function (x) { return x.id === +target.dataset.id; });
-    if (from < 0 || to < 0 || tabs[from].pinned !== tabs[to].pinned) return;
-    const r = target.getBoundingClientRect();
-    const past = state.vertical ? (to > from ? e.clientY > r.top + r.height / 2 : e.clientY < r.top + r.height / 2)
-                                : (to > from ? e.clientX > r.left + r.width / 2 : e.clientX < r.left + r.width / 2);
-    if (!past) return;
-    const moved = tabs.splice(from, 1)[0];
-    tabs.splice(to, 0, moved);
-    renderTabs();
-    send('moveTab', { id: drag.id, to: to });
+    if (drag.out) {
+      drag.els.forEach(function (el, i) { if (i !== drag.idx) el.style.transform = ''; });
+      drag.target = drag.idx;
+      return;
+    }
+    placeVisualDrag(e);
   });
   document.addEventListener('pointerup', function (e) {
-    if (drag && drag.out) send('tearOff', { id: drag.id, sx: e.screenX * (window.devicePixelRatio || 1), sy: e.screenY * (window.devicePixelRatio || 1) });
-    document.body.classList.remove('tearing');
+    const d = drag;
     drag = null;
+    document.body.classList.remove('tearing');
+    if (!d || !d.moved || !d.els) return;
+    if (d.out) {
+      d.els.forEach(function (el) { el.style.transform = ''; el.classList.remove('tab-dragging', 'tab-shifting'); });
+      document.body.classList.remove('tabs-dragging');
+      send('tearOff', { id: d.id, sx: e.screenX, sy: e.screenY });
+      return;
+    }
+    // the tab settles into its place, then the order changes for real
+    const horiz = !state.vertical, R = d.rects, r0 = R[d.idx], t2 = d.target;
+    const off = t2 === d.idx ? 0 : t2 > d.idx ? (horiz ? R[t2].right - r0.right : R[t2].bottom - r0.bottom)
+                                              : (horiz ? R[t2].left - r0.left : R[t2].top - r0.top);
+    d.el.classList.add('tab-settling');
+    d.el.style.transform = off ? (horiz ? 'translateX(' + off + 'px)' : 'translateY(' + off + 'px)') : '';
+    setTimeout(function () {
+      d.els.forEach(function (el) { el.style.transform = ''; el.classList.remove('tab-dragging', 'tab-shifting', 'tab-settling'); });
+      document.body.classList.remove('tabs-dragging');
+      if (t2 !== d.idx) {
+        const targetId = +d.els[t2].dataset.id;
+        const from = tabs.findIndex(function (x) { return x.id === d.id; });
+        const to = tabs.findIndex(function (x) { return x.id === targetId; });
+        if (from >= 0 && to >= 0) {
+          const moved = tabs.splice(from, 1)[0];
+          tabs.splice(to, 0, moved);
+          send('moveTab', { id: d.id, to: to });
+        }
+      }
+      if (pendingTabs) { const m = pendingTabs; pendingTabs = null; applyTabs(m); }
+      else renderTabs();
+    }, 150);
+  });
+  document.addEventListener('pointercancel', function () {
+    if (drag && drag.els) clearVisualDrag();
+    drag = null;
+    if (pendingTabs) { const m = pendingTabs; pendingTabs = null; applyTabs(m); }
   });
 
   // a preview of the tab under the mouse (after a short wait)
@@ -548,12 +628,14 @@
 
   acb.on('init', function (m) { if (m.state) state = Object.assign(state, m.state); applyState(); });
   acb.on('state', function (m) { state = Object.assign(state, m.state); applyState(); });
-  acb.on('tabs', function (m) {
+  function applyTabs(m) {
     tabs = m.tabs || [];
     groups = {};
     (m.groups || []).forEach(function (g) { groups[g.id] = g; });
     renderTabs();
-  });
+  }
+  // while a tab is being dragged the strip isn't redrawn (it would jump); the last state comes after the drop
+  acb.on('tabs', function (m) { if (drag && drag.els) { pendingTabs = m; return; } applyTabs(m); });
   acb.on('nav', function (m) { nav = Object.assign(nav, m.nav); applyNav(); reportLayout(); });
   acb.on('favbar', renderFavbar);
   acb.on('focusAddress', function (m) { focusAddress(m.text || ''); });
