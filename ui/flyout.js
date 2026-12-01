@@ -186,13 +186,59 @@
     }
     const open = !!openFolders[n.id];
     let h = '<div class="row-item" data-c="toggleFolder" data-id="' + esc(n.id) + '" data-fid="' + esc(n.id) + '">' +
-      '<i class="caret fas ' + (open ? 'fa-chevron-down' : 'fa-chevron-right') + '"></i><i class="fas ' + (open ? 'fa-folder-open' : 'fa-folder') + ' text-warning"></i>' +
+      '<i class="caret fas fa-chevron-right' + (open ? ' open' : '') + '"></i><i class="ficon fas ' + (open ? 'fa-folder-open' : 'fa-folder') + ' text-warning"></i>' +
       '<span class="t">' + esc(n.title) + '</span>' +
       (n.root ? '' : '<span class="acts"><button class="tb-btn" data-c="favEdit" data-id="' + esc(n.id) + '" title="' + esc(t('favm.edit')) + '"><i class="fas fa-pen"></i></button>' +
         '<button class="tb-btn" data-c="favRemove" data-id="' + esc(n.id) + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></span>') + '</div>';
-    if (open) h += '<div class="kids">' + ((n.children || []).length ? n.children.map(function (c) { return favRow(c, depth + 1); }).join('')
-      : '<div class="px-3 py-1 small muted">' + esc(t('fav.folderEmpty')) + '</div>') + '</div>';
+    if (open) h += '<div class="kids">' + kidsHtml(n, depth) + '</div>';
     return h;
+  }
+
+  function kidsHtml(n, depth) {
+    return (n.children || []).length ? n.children.map(function (c) { return favRow(c, depth + 1); }).join('')
+      : '<div class="px-3 py-1 small muted">' + esc(t('fav.folderEmpty')) + '</div>';
+  }
+
+  function findNode(id) {
+    let hit = null;
+    (function walk(n) {
+      if (!n || hit) return;
+      if (n.id === id) { hit = n; return; }
+      (n.children || []).forEach(walk);
+    })({ children: [data.node, data.bar, data.other] });
+    return hit;
+  }
+
+  // a folder opens and closes in place: the arrow turns, the contents slide in or fold away
+  function toggleFolderRow(row, id) {
+    const n = findNode(id);
+    const open = openFolders[id] = !openFolders[id];
+    if (!n) { if (kind === 'folder') folder(); else renderTree(); size(); return; }
+    const caret = row.querySelector('.caret'), icon = row.querySelector('.ficon');
+    if (caret) caret.classList.toggle('open', open);
+    if (icon) { icon.classList.toggle('fa-folder-open', open); icon.classList.toggle('fa-folder', !open); }
+    let kids = row.nextElementSibling;
+    if (kids && !kids.classList.contains('kids')) kids = null;
+    if (open) {
+      if (kids) kids.remove();
+      kids = document.createElement('div');
+      kids.className = 'kids kids-in';
+      kids.innerHTML = kidsHtml(n, 0);
+      Array.prototype.forEach.call(kids.children, function (c, i) { c.style.animationDelay = Math.min(i * 16, 180) + 'ms'; });
+      row.after(kids);
+      size();
+      setTimeout(function () { kids.classList.remove('kids-in'); }, 500);
+    } else if (kids) {
+      const k = kids;
+      k.style.height = k.offsetHeight + 'px';
+      k.offsetHeight;
+      k.classList.add('kids-out');
+      k.style.height = '0px';
+      let done = false;
+      const end = function () { if (done) return; done = true; k.remove(); size(); };
+      k.addEventListener('transitionend', end);
+      setTimeout(end, 320);
+    }
   }
 
   // a folder of the favorites bar opened as a menu
@@ -714,15 +760,8 @@
     const ds = el.dataset;
     switch (c) {
       case 'toggleFolder':
-        openFolders[ds.id] = !openFolders[ds.id];
-        if (kind === 'folder') {
-          // a folder of the favorites bar: subfolders open in place, the scroll position stays
-          const sc = box.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
-          folder();
-          const sc2 = box.querySelector('.scroll');
-          if (sc2) sc2.scrollTop = top;
-          size();
-        } else renderTree();
+        if (favQuery && favQuery.trim() && kind !== 'folder') { openFolders[ds.id] = !openFolders[ds.id]; renderTree(); return; }
+        toggleFolderRow(el, ds.id);
         return;
       case 'open':
         send('open', { url: ds.url, newTab: !!ds.new || e.ctrlKey, background: e.ctrlKey, window: !!ds.win, priv: !!ds.priv });
@@ -787,6 +826,7 @@
     data = m.data || {};
     box.scrollTop = 0;
     (kinds[kind] || menu)();
+    if (kind !== 'suggest') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
     size();
   });
   // live updates while open (downloads progress, suggestions, favorites changed)

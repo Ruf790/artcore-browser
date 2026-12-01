@@ -25,7 +25,16 @@
   .acts .tb-btn { width: 26px; height: 26px; font-size: 12px; }
   .day { font-weight: 600; font-size: 12.5px; padding: .6rem 1rem .2rem; }
   .tree .kids { padding-left: 16px; }
-  .tree .caret { width: 14px; font-size: 10px; color: var(--ac-muted); }
+  .tree .caret { width: 14px; font-size: 10px; color: var(--ac-muted); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+  .tree .caret.open { transform: rotate(90deg); }
+  .tree .kids { overflow: hidden; }
+  .tree .kids.kids-in > * { animation: kidIn .22s cubic-bezier(.2,.8,.2,1) both; }
+  .tree .kids.kids-out { transition: height .2s cubic-bezier(.4,0,.2,1), opacity .16s ease; opacity: 0; }
+  @keyframes kidIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .row-item { transition: background-color .12s ease; }
+  #box.pop { animation: popIn .16s cubic-bezier(.2,.8,.2,1); }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+  .flyout { box-shadow: 0 4px 12px rgba(0,0,0,.16) !important; }
   .head { display: flex; align-items: center; padding: .55rem .6rem .45rem 1rem; }
   .head .ttl { font-weight: 600; font-size: 15px; flex: 1; }
   .fav-img { border-radius: 3px; flex: none; }

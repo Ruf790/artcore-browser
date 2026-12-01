@@ -7,7 +7,7 @@ namespace ArtCore.Browser.Core
     public static class AppInfo
     {
         public const string Name = "ArtCore Browser";
-        public const string Version = "2.3.3";
+        public const string Version = "2.3.4";
         public const string Repo = "Ruf790/artcore-browser";
         public const string ExeName = "ArtCoreBrowser.exe";
         public const string RepoUrl = "https://github.com/" + Repo;
