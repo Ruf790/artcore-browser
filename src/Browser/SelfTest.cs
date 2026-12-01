@@ -1072,6 +1072,7 @@ namespace ArtCore.Browser
             {
                 SetCursorPos((int)(from.X + (to.X - from.X) * i / steps), (int)(from.Y + (to.Y - from.Y) * i / steps));
                 await Task.Delay(40);
+                if (i == steps / 2 && MidDrag != null) await MidDrag();
             }
             await Task.Delay(150);
             mouse_event(0x0004u, 0, 0, 0, UIntPtr.Zero);
@@ -1083,6 +1084,9 @@ namespace ArtCore.Browser
         }
 
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+        /// <summary>Run halfway through a RealDrag (the self-test looks at the strip while the tab is dragged).</summary>
+        static Func<Task>? MidDrag;
 
         static async Task<System.Windows.Point?> ShellPoint(MainWindow w, string selector)
         {
@@ -1122,7 +1126,15 @@ namespace ArtCore.Browser
                 var pa = await ShellPoint(w, "[data-id='" + a.Id + "']");
                 if (pa == null || pb == null) { Check("tab drag (" + (vertical ? "vertical" : "horizontal") + "): tabs found", false); continue; }
                 var to = vertical ? new System.Windows.Point(pa.Value.X, pa.Value.Y - 12) : new System.Windows.Point(pa.Value.X - 40, pa.Value.Y);
+                bool follows = false;
+                MidDrag = async () =>
+                {
+                    var r = await w.ShellView.EvaluateScriptAsync("(function(){var e=document.querySelector('.tab-dragging');return !!e&&e.style.transform.indexOf('translate')===0;})()");
+                    follows = r.Success && r.Result is bool ok && ok;
+                };
                 await RealDrag(pb.Value, to);
+                MidDrag = null;
+                Check("the dragged tab follows the mouse (" + (vertical ? "vertical" : "horizontal") + ")", follows);
                 Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + (max ? ", maximized" : "") + (chrome ? ", Chrome style" : "") + (fav ? ", from the favicon" : "") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
                       string.Join(",", w.Tabs.Select(x => x.Id)) + " a=" + a.Id + " b=" + b.Id + " windows=" + App.Windows.Count);
                 foreach (var extra in App.Windows.Where(x => x != w).ToList()) extra.Close();
