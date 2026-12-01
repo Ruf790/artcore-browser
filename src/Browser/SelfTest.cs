@@ -258,6 +258,8 @@ namespace ArtCore.Browser
                 // what was typed before; the keyboard works the list
                 Check("form history under the field", await AutofillShows(w, tab, "e"));
                 await JsTrue(tab.View, "(function(){var e=document.getElementById('e');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
+                var kv = await tab.View!.EvaluateScriptAsync("String(window.__acbAfOpen)+' '+document.getElementById('e').value+' '+(document.activeElement&&document.activeElement.id)");
+                Program.Trace("after keys: " + kv.Result + " open=" + w.AutofillOpen + " n=" + w.AutofillCount);
                 Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('e').value==='ivan@example.com'"));
 
                 // a card (never the code)
