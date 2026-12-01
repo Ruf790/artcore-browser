@@ -187,6 +187,17 @@
   let drag = null;
   function tabFrom(e) { return e.target.closest('[data-id]'); }
 
+  // the self-test follows the mouse here (window.__acbTrace)
+  ['pointerdown', 'pointerup', 'pointercancel', 'lostpointercapture', 'dragstart'].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      if (window.__acbTrace) send('trace', { text: 'shell ' + n + ' ' + e.clientX + ',' + e.clientY + ' target=' + (e.target.className || e.target.tagName) + ' drag=' + JSON.stringify(drag && { id: drag.id, moved: drag.moved, out: drag.out }) });
+    }, true);
+  });
+  let traceMoves = 0;
+  document.addEventListener('pointermove', function (e) {
+    if (window.__acbTrace && drag && traceMoves++ % 4 === 0) send('trace', { text: 'shell move ' + e.clientX + ',' + e.clientY + ' buttons=' + e.buttons });
+  }, true);
+
   document.addEventListener('pointerdown', function (e) {
     const el = tabFrom(e);
     if (!el || e.button !== 0) return;
