@@ -174,6 +174,7 @@ namespace ArtCore.Browser
 
         void PickAutofill(int i)
         {
+            if (App.SelfTestMode) Program.Trace("autofill pick " + i + " of " + string.Join("|", _af.Select(x => x.type + ":" + x.title)));
             if (i < 0 || i >= _af.Count || _afTab?.View == null) return;
             var it = _af[i];
             var t = _afTab;
