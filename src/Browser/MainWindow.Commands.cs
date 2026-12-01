@@ -203,6 +203,14 @@ namespace ArtCore.Browser
                 case "tabs": TabsCommand(WebUi.Str(m, "cmd"), m); break;
                 case "trace": if (App.SelfTestMode) Program.Trace(WebUi.Str(m, "text")); break;
                 case "ext": ExtensionCommand(WebUi.Str(m, "cmd"), m); break;
+                case "tearOff": TearOff(WebUi.Int(m, "id"), WebUi.Num(m, "sx"), WebUi.Num(m, "sy")); break;
+                case "dropOpen": DropOpen(WebUi.Str(m, "text"), WebUi.Int(m, "before")); break;
+                case "tabPreview": ShowTabPreview(WebUi.Int(m, "id"), m); break;
+                case "tabPreviewHide": HideTabPreview(); break;
+                case "tabCentres":
+                    _tabCentres = m.TryGetProperty("xs", out var xs) && xs.ValueKind == JsonValueKind.Array
+                        ? xs.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Number).Select(v => v.GetDouble()).ToList() : new List<double>();
+                    break;
                 case "pm": PageMenuCommand(WebUi.Str(m, "cmd"), m); break;
                 case "side": SideCommand(WebUi.Str(m, "cmd"), m); break;
                 case "run": if (!(WebUi.Str(m, "kind") == "cmd" && OpensPanel.Contains(WebUi.Str(m, "cmd")))) Flyout.Hide(); RunPalette(m); break;

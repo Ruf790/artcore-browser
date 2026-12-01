@@ -96,6 +96,7 @@ namespace ArtCore.Browser
             SizeChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); };
             Activated += (s, e) => { App.LastActive = this; SyncService.Look(); };
             StartSleepTimer();
+            StartThumbTimer();
             Closing += OnClosing;
             App.Bookmarks.Changed += OnBookmarksChanged;
             Loc.Changed += OnLanguage;

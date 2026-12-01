@@ -117,6 +117,8 @@ namespace ArtCore.Browser.Core
 
         // tabs and memory
         public bool SleepTabs { get; set; } = true;
+        public bool TabPreviews { get; set; } = true;
+        public bool FreezeCollapsedGroups { get; set; }
         public int SleepAfterMinutes { get; set; } = 30;
         public List<string> SleepExcept { get; set; } = new List<string>();
         public bool ImportOffered { get; set; }

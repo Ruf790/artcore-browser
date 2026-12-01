@@ -13,7 +13,8 @@ namespace ArtCore.Browser
     {
         static int _ids;
         public int Id { get; } = Interlocked.Increment(ref _ids);
-        public MainWindow Window { get; }
+        public MainWindow Window { get; private set; }
+        internal void MoveToWindow(MainWindow w) => Window = w;
         public FormsBrowser? View { get; private set; }
         public WebUi? PageUi { get; private set; }     // our own pages (new tab, settings) in this tab
         public string Url { get; private set; }
@@ -63,6 +64,8 @@ namespace ArtCore.Browser
         /// <summary>A sleeping tab: its page was closed to free memory; it loads again when the tab is opened.</summary>
         public bool Asleep { get; private set; }
         public DateTime LastActive { get; set; } = DateTime.UtcNow;
+        /// <summary>A small JPEG of the page (data: URL) for the hover preview on the tab.</summary>
+        public string Thumb { get; set; } = "";
         bool _restoreState;
         public bool IsNewTab => UrlInput.IsNewTab(Url);
         public bool IsSettings => UrlInput.IsSettings(Url);
@@ -524,7 +527,7 @@ namespace ArtCore.Browser
             Window.OnPipChanged(this);
         }
 
-        void ClosePip()
+        internal void ClosePip()
         {
             if (_pip == null) return;
             var p = _pip;

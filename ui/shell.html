@@ -7,6 +7,9 @@
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="app.css">
 <style>
+  body.tearing, body.tearing * { cursor: copy !important; }
+  body.tearing .htab.active, body.tearing .vtab.active { opacity: .55; }
+  body.dropping #titlebar, body.dropping #vpane { box-shadow: inset 0 0 0 2px var(--bs-primary); }
   body { user-select: none; }
   .titlebar { position: relative; }
   .titlebar .drag { flex: 1; align-self: stretch; min-width: 40px; }

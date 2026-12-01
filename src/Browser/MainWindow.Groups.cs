@@ -102,8 +102,13 @@ namespace ArtCore.Browser
                         g.Collapsed = false;
                     }
                     if (Flyout.Kind == "groupmenu") Flyout.Hide();
+                    if (g.Collapsed && App.Settings.FreezeCollapsedGroups) FreezeGroup(g);
                     SendTabs();
                     App.SessionChanged();
+                    break;
+                case "freeze":
+                    Flyout.Hide();
+                    Toast(Loc.T("grp.frozen", FreezeGroup(g)), "fa-snowflake");
                     break;
                 case "rename":
                     g.Title = WebUi.Str(m, "title").Trim();

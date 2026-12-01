@@ -162,6 +162,7 @@
       $('htabs').innerHTML = tabs.filter(function (x) { return x.pinned; }).map(function (tb) { return tabHtml(tb, false); }).join('') +
         tabsHtml(tabs.filter(function (x) { return !x.pinned; }), false);
       fitTabs();
+      send('tabCentres', { xs: Array.prototype.map.call(document.querySelectorAll('.htab[data-id]'), function (el) { const r = el.getBoundingClientRect(); return r.left + r.width / 2; }) });
     }
   }
 
@@ -194,6 +195,13 @@
     if (!drag) return;
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 8) return;
     drag.moved = true;
+    hidePreview();
+    // far from the strip: the tab will leave the window (into another window or a new one)
+    const away = state.vertical ? (e.clientX > $('vpane').getBoundingClientRect().right + 60 || e.clientX < -30)
+                                : (e.clientY > $('titlebar').getBoundingClientRect().bottom + 50 || e.clientY < -30);
+    drag.out = away || e.clientX < -30 || e.clientX > window.innerWidth + 30;
+    document.body.classList.toggle('tearing', drag.out);
+    if (drag.out) return;
     const over = document.elementFromPoint(e.clientX, e.clientY);
     const target = over && over.closest('[data-id]');
     if (!target || +target.dataset.id === drag.id) return;
@@ -209,7 +217,52 @@
     renderTabs();
     send('moveTab', { id: drag.id, to: to });
   });
-  document.addEventListener('pointerup', function () { drag = null; });
+  document.addEventListener('pointerup', function (e) {
+    if (drag && drag.out) send('tearOff', { id: drag.id, sx: e.screenX * (window.devicePixelRatio || 1), sy: e.screenY * (window.devicePixelRatio || 1) });
+    document.body.classList.remove('tearing');
+    drag = null;
+  });
+
+  // a preview of the tab under the mouse (after a short wait)
+  let pvTimer = 0, pvId = 0;
+  function hidePreview() {
+    clearTimeout(pvTimer);
+    if (pvId) { pvId = 0; send('tabPreviewHide'); }
+  }
+  document.addEventListener('pointerover', function (e) {
+    const el = e.target.closest && e.target.closest('.htab[data-id], .vtab[data-id]');
+    if (!el) { if (!e.target.closest || !e.target.closest('[data-id]')) hidePreview(); return; }
+    const id = +el.dataset.id;
+    if (id === pvId || drag) return;
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(function () {
+      pvId = id;
+      const r = el.getBoundingClientRect();
+      send('tabPreview', { id: id, rect: state.vertical ? { x: r.right + 4, y: r.top - 8, w: 0, h: 0 } : { x: r.left, y: r.bottom - 2, w: r.width, h: 0 } });
+    }, pvId ? 120 : 650);
+  });
+  document.addEventListener('pointerleave', hidePreview);
+  document.addEventListener('pointerdown', hidePreview, true);
+  window.addEventListener('blur', hidePreview);
+
+  // links, addresses and text dropped on the tab strip open in a new tab
+  function stripDrop(e) { return e.target.closest && e.target.closest('#titlebar, #vpane'); }
+  document.addEventListener('dragover', function (e) {
+    if (!stripDrop(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    document.body.classList.add('dropping');
+  });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  document.addEventListener('drop', function (e) {
+    document.body.classList.remove('dropping');
+    if (!stripDrop(e)) return;
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    const text = dt.getData('text/uri-list') || dt.getData('URL') || dt.getData('text/plain') || '';
+    const over = e.target.closest('[data-id]');
+    if (text) send('dropOpen', { text: text, before: over ? +over.dataset.id : 0 });
+  });
 
   document.addEventListener('click', function (e) {
     const el = tabFrom(e);

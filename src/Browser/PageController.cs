@@ -271,7 +271,7 @@ namespace ArtCore.Browser
                 ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
-                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn,
+                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
                 ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
@@ -405,6 +405,8 @@ namespace ArtCore.Browser
                 case "MagnetsToClient": s.MagnetsToClient = b; break;
                 case "CheckUpdates": s.CheckUpdates = b; break;
                 case "AutoInstallUpdates": s.AutoInstallUpdates = b; break;
+                case "TabPreviews": s.TabPreviews = b; break;
+                case "FreezeCollapsedGroups": s.FreezeCollapsedGroups = b; break;
                 case "ExtensionsOn": s.ExtensionsOn = b; _w.Toast(Loc.T("ext.restart"), "fa-puzzle-piece", Loc.T("upd.restart"), App.Restart, 15); break;
                 case "MediaButton": s.MediaButton = b; break;
                 case "PlayerQuality": s.PlayerQuality = int.TryParse(str, out var q) ? q : 1080; break;

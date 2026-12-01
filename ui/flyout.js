@@ -100,6 +100,7 @@
       item('far fa-star', t('tabs.addAllFav'), 'data-c="addAllFav"') + hr +
       item('fas fa-moon', t('sleep.others'), 'data-c="tabs" data-cmd="sleepOthers"' + (d.awake ? '' : dis), d.asleep ? t('sleep.count', d.asleep) : '') +
       item('far fa-clone', t('tabs.closeDupes'), 'data-c="tabs" data-cmd="closeDuplicates"' + (d.dupes ? '' : dis), d.dupes ? String(d.dupes) : '') +
+      item('fas fa-layer-group', t('grp.bySite'), 'data-c="tabs" data-cmd="groupBySite"') +
       item('fas fa-layer-group', t('sets.save'), 'data-c="tabs" data-cmd="saveSet"') +
       (sets.length ? '<div class="px-3 pt-2 pb-1 small muted">' + esc(t('sets.title')) + '</div>' + sets.map(function (x) {
         return '<div class="dropdown-item" data-c="tabs" data-cmd="openSet" data-set="' + esc(x.id) + '" title="' + esc(t('sets.open')) + '"><i class="fas fa-folder-tree"></i>' +
@@ -462,7 +463,8 @@
       }).join('') + '</div>' + hr +
       item('fas fa-plus', t('grp.newTab'), 'data-c="groupCmd" data-cmd="newTab"') +
       item(d.collapsed ? 'fas fa-angles-down' : 'fas fa-angles-up', t(d.collapsed ? 'grp.expand' : 'grp.collapse'), 'data-c="groupCmd" data-cmd="collapse"') +
-      item('far fa-star', t('grp.toFav'), 'data-c="groupCmd" data-cmd="fav"') + hr +
+      item('far fa-star', t('grp.toFav'), 'data-c="groupCmd" data-cmd="fav"') +
+      item('far fa-snowflake', t('grp.freeze'), 'data-c="groupCmd" data-cmd="freeze"') + hr +
       item('fas fa-object-ungroup', t('grp.ungroup'), 'data-c="groupCmd" data-cmd="ungroup"') +
       item('fas fa-xmark', t('grp.close'), 'data-c="groupCmd" data-cmd="close"');
     const n = document.getElementById('gname');
@@ -748,6 +750,16 @@
       '<div class="px-3 pt-1 small muted">' + esc(t('prof.hint')) + '</div>';
   }
 
+  // the preview of a tab under the mouse
+  function preview() {
+    box.className = 'dropdown-menu show flyout p-0 overflow-hidden tab-preview';
+    box.style.width = '280px';
+    box.innerHTML = '<div class="px-3 pt-2 pb-2"><div class="fw-semibold text-truncate">' + esc(data.title || '') + '</div>' +
+      '<div class="small muted text-truncate">' + esc(data.url || '') + '</div>' +
+      (data.asleep ? '<div class="small mt-1" style="color:var(--bs-primary)"><i class="fas fa-moon me-1"></i>' + esc(t('pv.asleep')) + '</div>' : '') + '</div>' +
+      (data.img ? '<img src="' + data.img + '" style="display:block;width:100%;border-top:1px solid var(--bs-border-color)">' : '');
+  }
+
   // the extensions button
   function extensions() {
     box.className = 'dropdown-menu show flyout menu py-2';
@@ -835,7 +847,7 @@
   const kinds = { menu: menu, tabactions: tabactions, tabmenu: tabmenu, favorites: favorites, folder: folder, favmenu: favmenu,
                   star: star, history: history, downloads: downloads, site: site, suggest: suggest,
                   edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture,
-                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles, extensions: extensions };
+                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles, extensions: extensions, preview: preview };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';
@@ -845,7 +857,7 @@
     data = m.data || {};
     box.scrollTop = 0;
     (kinds[kind] || menu)();
-    if (kind !== 'suggest') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
+    if (kind !== 'suggest' && kind !== 'preview') { box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); }
     size();
   });
   // live updates while open (downloads progress, suggestions, favorites changed)
