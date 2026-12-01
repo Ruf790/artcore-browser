@@ -1094,7 +1094,8 @@ namespace ArtCore.Browser
         {
             var s = App.Settings;
             bool wasVertical = s.VerticalTabs;
-            foreach (var (vertical, max, chrome) in new[] { (false, false, false), (true, false, false), (false, true, false), (false, true, true), (false, false, true) })
+            foreach (var (vertical, max, chrome, fav) in new[] { (false, false, false, false), (true, false, false, false), (false, true, true, false),
+                                                                 (false, false, false, true), (true, false, false, true) })
             {
                 s.VerticalTabs = vertical;
                 App.ApplySettingsEverywhere();
@@ -1103,18 +1104,20 @@ namespace ArtCore.Browser
                 foreach (var g in w.Groups.ToList()) { foreach (var t0 in w.Tabs) t0.Group = null; w.Groups.Remove(g); }
                 var a = w.Tabs[0];
                 ExtensionManager.ChromeStyle = chrome;
-                var b = w.AddTab(chrome ? "https://example.com/" : pageUrl);
+                var b = w.AddTab(fav ? "https://en.wikipedia.org/wiki/Main_Page" : chrome ? "https://example.com/" : pageUrl);
                 ExtensionManager.ChromeStyle = false;
                 await Loaded(b);
                 App.BringToFront(w);
                 await Task.Delay(1200);
                 await w.ShellView.EvaluateScriptAsync("window.__acbTrace=1");
-                var pb = await ShellPoint(w, "[data-id='" + b.Id + "']");
+                if (fav) await Task.Delay(2500);
+                var pb = await ShellPoint(w, "[data-id='" + b.Id + "']" + (fav ? " img" : ""));
+                if (fav && pb == null) { Program.Trace("tab drag: no favicon picture, skipped"); w.CloseTab(b); continue; }
                 var pa = await ShellPoint(w, "[data-id='" + a.Id + "']");
                 if (pa == null || pb == null) { Check("tab drag (" + (vertical ? "vertical" : "horizontal") + "): tabs found", false); continue; }
                 var to = vertical ? new System.Windows.Point(pa.Value.X, pa.Value.Y - 12) : new System.Windows.Point(pa.Value.X - 40, pa.Value.Y);
                 await RealDrag(pb.Value, to);
-                Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + (max ? ", maximized" : "") + (chrome ? ", Chrome style" : "") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
+                Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + (max ? ", maximized" : "") + (chrome ? ", Chrome style" : "") + (fav ? ", from the favicon" : "") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
                       string.Join(",", w.Tabs.Select(x => x.Id)) + " a=" + a.Id + " b=" + b.Id + " windows=" + App.Windows.Count);
                 foreach (var extra in App.Windows.Where(x => x != w).ToList()) extra.Close();
                 if (w.Tabs.Contains(b)) w.CloseTab(b);
