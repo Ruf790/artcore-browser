@@ -43,6 +43,10 @@
 
   document.addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.ext) { send('action', { a: 'extToggle', id: e.target.dataset.ext, on: e.target.checked }); return; }
+    if (e.target.dataset && e.target.dataset.coe) {
+      const what = Array.prototype.filter.call(document.querySelectorAll('[data-coe]'), function (c) { return c.checked; }).map(function (c) { return c.dataset.coe; });
+      send('action', { a: 'coeWhat', what: what }); return;
+    }
     if (e.target.dataset && e.target.dataset.tb) { send('action', { a: 'tbMode', id: e.target.dataset.tb, mode: e.target.value }); return; }
     const el = e.target.closest('[data-set]');
     if (!el) return;
@@ -89,6 +93,8 @@
         '<div class="flex-grow-1">' + esc(p.title) + '</div>' +
         (p.fav ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" checked id="pf-' + esc(p.id) + '"><label class="form-check-label small" for="pf-' + esc(p.id) + '">' + esc(t('imp.fav')) + '</label></div>' : '') +
         (p.hist ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" checked id="ph-' + esc(p.id) + '"><label class="form-check-label small" for="ph-' + esc(p.id) + '">' + esc(t('imp.hist')) + '</label></div>' : '') +
+        (p.pw ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="pp-' + esc(p.id) + '"><label class="form-check-label small" for="pp-' + esc(p.id) + '">' + esc(t('imp.pw')) + '</label></div>' : '') +
+        (p.cards ? '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="pc-' + esc(p.id) + '"><label class="form-check-label small" for="pc-' + esc(p.id) + '">' + esc(t('imp.cards')) + '</label></div>' : '') +
         '<button class="btn btn-sm btn-primary" data-a="importProfile" data-id="' + esc(p.id) + '">' + esc(t('imp.do')) + '</button></li>';
     }).join('') : '<li class="list-group-item hint">' + esc(t('set.importNone')) + '</li>';
     renderV23(x);
@@ -140,6 +146,8 @@
 
   const permVals = ['', 'allow', 'block'];
   let editAddr = null;
+  let cardsCache = [], editCard = '';
+  acb.on('cardSaved', function (m) { if (m.ok) $('cardForm').classList.add('d-none'); else $('cfErr').textContent = m.error || ''; });
   const ACCENTS = ['', '#0f6cbd', '#7a3cf0', '#c239b3', '#d13438', '#e3008c', '#ca5010', '#c19c00', '#107c10', '#038387', '#5c6b7a'];
   function renderAccents(cur) {
     $('accents').innerHTML = ACCENTS.map(function (c) {
@@ -150,7 +158,15 @@
 
   const TBI = { split: 'fas fa-table-columns', read: 'fas fa-glasses', fav: 'far fa-bookmark', hist: 'fas fa-clock-rotate-left', now: 'fas fa-music',
                 ext: 'fas fa-puzzle-piece', capture: 'fas fa-camera', top: 'fas fa-thumbtack', dl: 'fas fa-download' };
+  function renderCoe(cur) {
+    $('coeWhat').innerHTML = ['cookies', 'cache', 'history', 'downloads', 'forms'].map(function (k) {
+      return '<div class="form-check"><input class="form-check-input" type="checkbox" id="coe-' + k + '" data-coe="' + k + '"' + (cur.indexOf(k) >= 0 ? ' checked' : '') + '>' +
+        '<label class="form-check-label" for="coe-' + k + '">' + esc(t('coe.' + k)) + '</label></div>';
+    }).join('');
+  }
+
   function renderV24(x) {
+    if (x.clearWhat) renderCoe(x.clearWhat);
     if (x.accent !== undefined) renderAccents(x.accent);
     if (x.toolbar) {
       const n = x.toolbar.length;
@@ -203,9 +219,23 @@
         }).join('') + '</div></div></div>';
     }).join('') : '<div class="card"><div class="card-body hint">' + esc(t('sites.none')) + '</div></div>';
 
+    // cards, form history
+    $('cardList').innerHTML = (x.cards || []).map(function (c) {
+      return '<div class="d-flex align-items-center gap-2 border rounded px-3 py-2 mb-2"><i class="far fa-credit-card text-primary"></i>' +
+        '<div class="flex-grow-1"><div class="fw-semibold">' + esc(c.masked) + (c.nick ? ' <span class="small text-body-secondary fw-normal">· ' + esc(c.nick) + '</span>' : '') + '</div>' +
+        '<div class="small text-body-secondary">' + esc([c.name, c.exp].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="btn btn-sm btn-link" data-a="cardEdit" data-id="' + c.id + '">' + esc(t('btn.edit')) + '</button>' +
+        '<button class="btn btn-sm btn-link text-danger" data-a="cardRemove" data-id="' + c.id + '"><i class="far fa-trash-can"></i></button></div>';
+    }).join('') || '<div class="hint">' + esc(t('card.none')) + '</div>';
+    cardsCache = x.cards || [];
+    $('fhCount').textContent = t('fh.count', x.formHistory || 0);
+
     // password health
     const pws = x.passwords || [];
     const weak = pws.filter(function (p) { return p.weak; }).length, reused = pws.filter(function (p) { return p.reused; }).length;
+    const leaked = pws.filter(function (p) { return p.leaked; }).length;
+    $('pwLeakStatus').textContent = x.leakStatus || '';
+    if (leaked) $('pwLeakStatus').innerHTML = '<i class="fas fa-circle-exclamation text-danger me-1"></i>' + esc(t('leak.found', leaked));
     $('pwHealth').innerHTML = pws.length ? (weak || reused
       ? '<i class="fas fa-triangle-exclamation text-warning me-1"></i>' + esc(t('pw.health', weak, reused))
       : '<i class="fas fa-circle-check text-success me-1"></i>' + esc(t('pw.healthy'))) : '';
@@ -303,6 +333,7 @@
       return '<li class="list-group-item d-flex align-items-center gap-3">' + acb.icon(p.favicon, p.origin.replace(/^https?:\/\//, ''), p.origin, 18) +
         '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate">' + esc(p.origin.replace(/^https?:\/\//, '')) + '</div><div class="hint text-truncate">' + esc(p.user || '—') + '</div></div>' +
         (p.weak ? '<span class="badge text-bg-warning">' + esc(t('pw.weak')) + '</span>' : '') + (p.reused ? '<span class="badge text-bg-danger">' + esc(t('pw.reused')) + '</span>' : '') +
+        (p.leaked ? '<span class="badge text-bg-danger"><i class="fas fa-circle-exclamation me-1"></i>' + esc(t('leak.badge')) + '</span>' : '') +
         '<span class="pw" data-pw="' + esc(p.id) + '">' + (p.shown ? esc(p.shown) : '••••••••') + '</span>' +
         '<button class="btn btn-sm btn-link" data-a="revealPw" data-id="' + esc(p.id) + '" title="' + esc(t('set.pwShow')) + '"><i class="far ' + (p.shown ? 'fa-eye-slash' : 'fa-eye') + '"></i></button>' +
         '<button class="btn btn-sm btn-link" data-a="copyPw" data-id="' + esc(p.id) + '" title="' + esc(t('set.pwCopy')) + '"><i class="far fa-copy"></i></button>' +
@@ -334,7 +365,8 @@
       case 'importProfile': {
         const id = el.dataset.id;
         const f = document.getElementById('pf-' + id), h = document.getElementById('ph-' + id);
-        send('action', { a: a, id: id, fav: !!(f && f.checked), hist: !!(h && h.checked) });
+        const pw = document.getElementById('pp-' + id), cc = document.getElementById('pc-' + id);
+        send('action', { a: a, id: id, fav: !!(f && f.checked), hist: !!(h && h.checked), pw: !!(pw && pw.checked), cards: !!(cc && cc.checked) });
         break;
       }
       case 'revealPw': {
@@ -366,6 +398,16 @@
       case 'extOptions': case 'extRemove': send('action', { a: a, id: el.dataset.id }); break;
       case 'accent': renderAccents(el.dataset.v); send('action', { a: a, v: el.dataset.v }); break;
       case 'tbMove': send('action', { a: a, id: el.dataset.id, d: +el.dataset.d }); break;
+      case 'cardNew': case 'cardEdit': {
+        const c = a === 'cardEdit' ? cardsCache.find(function (x) { return x.id === el.dataset.id; }) : null;
+        editCard = c ? c.id : '';
+        $('cfNumber').value = ''; $('cfNumber').placeholder = c ? c.masked : '';
+        $('cfExp').value = c ? c.exp : ''; $('cfName').value = c ? c.name : ''; $('cfNick').value = c ? c.nick : ''; $('cfErr').textContent = '';
+        $('cardForm').classList.remove('d-none'); $('cfNumber').focus(); break;
+      }
+      case 'cardCancel': $('cardForm').classList.add('d-none'); break;
+      case 'cardSave': send('action', { a: a, id: editCard, number: $('cfNumber').value, exp: $('cfExp').value, name: $('cfName').value, nick: $('cfNick').value }); break;
+      case 'cardRemove': send('action', { a: a, id: el.dataset.id }); break;
       default: send('action', { a: a });
     }
   });

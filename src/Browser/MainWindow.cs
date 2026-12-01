@@ -192,6 +192,7 @@ namespace ArtCore.Browser
         public void Activate(BrowserTab t)
         {
             if (!Tabs.Contains(t)) return;
+            if (t != Active && AutofillOpen) HideAutofill();
             if (Active != null && Active != t && Active.View != null && !Active.InPip && !(InSplit(Active) && InSplit(t))) Active.View.Visible = false;
             if (Active != null) Active.LastActive = DateTime.UtcNow;
             Active = t;
@@ -399,6 +400,9 @@ namespace ArtCore.Browser
                 home = s.ShowHomeButton, favBtn = s.ShowFavoritesButton, histBtn = s.ShowHistoryButton, dlBtn = s.ShowDownloadsButton, priv = IsPrivate,
                 profile = ProfileBadge(), sideBtn = s.SidebarButton, update = App.Ready?.Version ?? "", media = MediaTabs().Count > 0, onTop = Topmost,
                 ext = ExtensionManager.Loaded && s.Extensions.Any(x => x.Enabled),
+                eff = EfficiencyActive,
+                ws = CurrentWorkspace is Workspace cw ? new { name = cw.Name, color = cw.Color } : null,
+                wsAny = s.Workspaces.Count > 0,
                 toolbar = Toolbar.Layout(s).Select(x => new { x.id, x.mode }).ToList(),
             };
         }
@@ -559,6 +563,13 @@ namespace ArtCore.Browser
         public void AskSavePassword(BrowserTab t, string origin, string user)
         {
             var site = origin.Replace("https://", "").Replace("http://", "");
+            // the same account with another password: offer to update it (like Edge)
+            bool update = App.Passwords.Data.Logins.Any(l => l.Origin == origin && l.User == user);
+            if (update)
+            {
+                ShowInfo("pw", Loc.T("pw.askUpdate", site, user), "fa-key", Loc.T("pw.update"), Loc.T("btn.no"), a => t.AnswerPassword(a == "yes" ? "yes" : "skip"));
+                return;
+            }
             ShowInfo("pw", Loc.T(user.Length > 0 ? "pw.ask" : "pw.askNoUser", site, user), "fa-key", Loc.T("pw.save"), Loc.T("pw.never"),
                      a => t.AnswerPassword(a));
         }
@@ -611,6 +622,7 @@ namespace ArtCore.Browser
                 if (r.Check) { App.Settings.ConfirmCloseTabs = false; App.SaveSettings(); }
             }
             _closing = true;
+            if (WorkspaceId.Length > 0) { SaveWorkspace(); App.SaveSettings(); }
             _sleepTimer?.Stop();
             DisposeSide();
             Flyout.Close();
@@ -635,6 +647,7 @@ namespace ArtCore.Browser
             Tabs = Tabs.Select(t => t.ToSession()).ToList(),
             Groups = GroupsSnapshot(),
             Active = Active != null ? Tabs.IndexOf(Active) : 0,
+            Workspace = WorkspaceId,
         };
 
         // ------------------------------------------------------------------ moving the window from the HTML title bar

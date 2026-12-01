@@ -271,7 +271,7 @@ namespace ArtCore.Browser
                 ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
-                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["SystemMediaControls"] = s.SystemMediaControls, ["NewTabBackground"] = s.NewTabBackground, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
+                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["SystemMediaControls"] = s.SystemMediaControls, ["NewTabBackground"] = s.NewTabBackground, ["SaveCards"] = s.SaveCards, ["FormHistory"] = s.FormHistory, ["EfficiencyMode"] = s.EfficiencyMode, ["ClearOnExitKeep"] = s.ClearOnExitKeep, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
                 ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
@@ -307,10 +307,14 @@ namespace ArtCore.Browser
                     total = App.AdStats.Data.Total.ToString("N0", Loc.Culture), since = App.AdStats.Data.Since.ToLocalTime().ToString("d", Loc.Culture),
                     top = App.AdStats.Top(10).Select(x => new { x.host, x.count }).ToList(),
                 },
-                ["profiles"] = SafeProfiles().Select(p => new { id = p.Id, title = p.Title, browser = p.Browser, fav = p.HasBookmarks, hist = p.HasHistory, firefox = p.Firefox }).ToList(),
+                ["profiles"] = SafeProfiles().Select(p => new { id = p.Id, title = p.Title, browser = p.Browser, fav = p.HasBookmarks, hist = p.HasHistory, firefox = p.Firefox, pw = p.HasLogins, cards = p.HasCards }).ToList(),
                 ["sleepChoices"] = TabTools.SleepChoices.Select(x => new { value = x.ToString(), name = x < 60 ? Loc.T("sleep.min", x) : Loc.T("sleep.hours", x / 60) }).ToList(),
                 ["about"] = new { version = AppInfo.Version, engine = CefSetup.EngineVersion, data = AppPaths.DataDir, portable = AppPaths.IsPortable },
                 ["passwords"] = PasswordRows(),
+                ["cards"] = App.Cards.Data.Cards.Select(c => new { id = c.Id, masked = CardTools.Masked(c), name = c.Name, exp = CardTools.Expiry(c), nick = c.Nickname }).ToList(),
+                ["formHistory"] = App.FormHistory.Data.Entries.Count,
+                ["leakStatus"] = LeakStatus,
+                ["clearWhat"] = s.ClearOnExitWhat,
                 ["sites"] = App.Sites.Data.Sites.OrderBy(x => x.Host).Select(x => new
                 {
                     host = x.Host, zoom = x.Zoom, dark = x.DarkMode, httpOk = x.HttpOk,
@@ -343,6 +347,41 @@ namespace ArtCore.Browser
             };
         }
 
+        /// <summary>Logins whose password was found in known leaks (the last check; kept while the browser runs).</summary>
+        public static HashSet<string> Leaked = new HashSet<string>();
+        public static string LeakStatus = "";
+
+        /// <summary>Have I Been Pwned, k-anonymity: only the first 5 letters of each password's SHA-1 leave the computer.</summary>
+        async void CheckLeaks(BrowserTab t)
+        {
+            LeakStatus = Loc.T("leak.checking");
+            Reply(t);
+            var found = new HashSet<string>();
+            int failed = 0;
+            try
+            {
+                var byPrefix = App.Passwords.Data.Logins.Select(l => (l, h: PwnedPasswords.Split(App.Passwords.Reveal(l)))).GroupBy(x => x.h.prefix).ToList();
+                using (var http = Updater.Http())
+                {
+                    http.DefaultRequestHeaders.Add("Add-Padding", "true");
+                    foreach (var g in byPrefix)
+                    {
+                        try
+                        {
+                            var answer = await http.GetStringAsync(PwnedPasswords.RangeUrl + g.Key);
+                            foreach (var x in g) if (PwnedPasswords.Count(answer, x.h.suffix) > 0) found.Add(x.l.Id);
+                        }
+                        catch (Exception) { failed++; }
+                    }
+                }
+                Leaked = found;
+                LeakStatus = failed > 0 && failed == byPrefix.Count ? Loc.T("leak.failed")
+                           : found.Count == 0 ? Loc.T("leak.none", App.Passwords.Data.Logins.Count) : "";
+            }
+            catch (Exception ex) { LeakStatus = Loc.T("leak.failed") + " " + ex.Message; }
+            Reply(t);
+        }
+
         static object PasswordRows()
         {
             var logins = App.Passwords.Data.Logins.OrderBy(l => l.Origin).ToList();
@@ -350,7 +389,7 @@ namespace ArtCore.Browser
             return logins.Select(l => new
             {
                 id = l.Id, origin = l.Origin, user = l.User, favicon = App.History.FaviconForHost(UrlInput.HostOf(l.Origin)), shown = "",
-                weak = weak.Contains(l.Id), reused = reused.Contains(l.Id),
+                weak = weak.Contains(l.Id), reused = reused.Contains(l.Id), leaked = Leaked.Contains(l.Id),
             }).ToList();
         }
 
@@ -413,6 +452,10 @@ namespace ArtCore.Browser
                 case "CheckUpdates": s.CheckUpdates = b; break;
                 case "AutoInstallUpdates": s.AutoInstallUpdates = b; break;
                 case "TabPreviews": s.TabPreviews = b; break;
+                case "SaveCards": s.SaveCards = b; break;
+                case "EfficiencyMode": s.EfficiencyMode = str == "battery" || str == "always" ? str : ""; foreach (var w in App.Windows) w.SendState(); break;
+                case "ClearOnExitKeep": s.ClearOnExitKeep = str; break;
+                case "FormHistory": s.FormHistory = b; break;
                 case "NewTabBackground":
                     s.NewTabBackground = str == "bing" || str == "image" ? str : "";
                     if (s.NewTabBackground == "image" && !File.Exists(s.NewTabImage)) { s.NewTabBackground = ""; App.SaveSettings(); NewTabLook.PickImage(_w); }
@@ -645,6 +688,31 @@ namespace ArtCore.Browser
                 case "extToggle": _w.ExtensionCommand("toggle", m, t); break;
                 case "extRestart": App.Restart(); break;
                 case "adStatsReset": App.AdStats.Reset(); Reply(t); break;
+                case "pwLeaks": CheckLeaks(t); break;
+                case "coeWhat":
+                    s.ClearOnExitWhat = m.TryGetProperty("what", out var wh) && wh.ValueKind == JsonValueKind.Array
+                        ? wh.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : new List<string>();
+                    App.SaveSettings();
+                    break;
+                case "fhClear": App.FormHistory.Clear(); App.FormHistory.Save(); Reply(t); break;
+                case "cardRemove": App.Cards.Remove(WebUi.Str(m, "id")); Reply(t); break;
+                case "cardSave":
+                {
+                    var id = WebUi.Str(m, "id");
+                    var number = CardTools.Digits(WebUi.Str(m, "number"));
+                    var (mo, yr) = CardTools.ParseExpiry(WebUi.Str(m, "exp"));
+                    string err = "";
+                    if (id.Length == 0 || number.Length > 0) { if (!CardTools.Luhn(number)) err = Loc.T("card.badNumber"); }
+                    if (WebUi.Str(m, "exp").Trim().Length > 0 && mo == 0) err = Loc.T("card.badExp");
+                    if (err.Length == 0)
+                    {
+                        var old = App.Cards.Data.Cards.FirstOrDefault(c => c.Id == id);
+                        App.Cards.Save(number.Length > 0 ? number : (old != null ? App.Cards.Reveal(old) : ""), WebUi.Str(m, "name"), mo, yr, id, WebUi.Str(m, "nick"));
+                    }
+                    t.PageUi?.Send(new { type = "cardSaved", ok = err.Length == 0, error = err });
+                    if (err.Length == 0) Reply(t);
+                    break;
+                }
                 case "accent":
                     s.AccentColor = WebUi.Str(m, "v");
                     App.SaveSettings();
@@ -719,6 +787,16 @@ namespace ArtCore.Browser
                     {
                         if (WebUi.Bool(m, "fav") && p.HasBookmarks) parts.Add(Loc.T("imp.favDone", await Task.Run(() => Importer.Favorites(p))));
                         if (WebUi.Bool(m, "hist") && p.HasHistory) parts.Add(Loc.T("imp.histDone", await Task.Run(() => Importer.History(p))));
+                        if (WebUi.Bool(m, "pw") && p.HasLogins)
+                        {
+                            var (n, locked) = await Task.Run(() => Importer.ChromiumPasswords(p));
+                            parts.Add(Loc.T("imp.pwFromProfile", n) + (locked > 0 ? " " + Loc.T("imp.locked", locked) : ""));
+                        }
+                        if (WebUi.Bool(m, "cards") && p.HasCards)
+                        {
+                            var (n, locked) = await Task.Run(() => Importer.ChromiumCards(p));
+                            parts.Add(Loc.T("imp.cardsDone", n) + (locked > 0 ? " " + Loc.T("imp.locked", locked) : ""));
+                        }
                         Status(t, "import", p.Title + ": " + (parts.Count > 0 ? string.Join(", ", parts) : Loc.T("set.syncNothing")));
                     }
                     catch (Exception ex) { Status(t, "import", p.Title + ": " + ex.Message); }

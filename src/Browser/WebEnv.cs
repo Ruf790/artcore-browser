@@ -240,6 +240,80 @@ namespace ArtCore.Browser
             "if(b){var f=b.form||b.closest('form');grab(f||document);}},true);" +
             "document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.type==='password')grab(e.target.form||document);},true);})();";
 
+        /// <summary>2.5: the fields of a page tell the browser when they get the cursor (for the list under the field, like Edge),
+        /// what is typed, and what is sent (form history, cards); arrows / Enter / Esc work the list while it is open.</summary>
+        public const string FieldScript =
+            "(function(){if(window.__acbField)return;window.__acbField=1;" +
+            "var SKIP=['hidden','checkbox','radio','submit','button','file','image','reset','range','color','date','datetime-local','month','week','time','number'];" +
+            "function post(o){try{CefSharp.PostMessage(JSON.stringify(o));}catch(e){}}" +
+            "function hint(el){return [el.name,el.id,el.placeholder,el.getAttribute('aria-label')||'',el.labels&&el.labels[0]?el.labels[0].textContent:''].join(' ');}" +
+            "function kind(el){var t=(el.type||'text').toLowerCase(),ac=(el.getAttribute('autocomplete')||'').toLowerCase(),h=hint(el);" +
+            "if(t==='password'){var f=el.form||document;var n=f.querySelectorAll('input[type=password]').length;" +
+            "if(ac.indexOf('new-password')>=0||n>1||/new|confirm|repeat|again|retype|regist|signup|sign-up|повтор|подтвер|нов|придума/i.test(h+' '+(f.action||'')))return 'newpassword';return 'password';}" +
+            "if(/cc-number|cardnumber|card-number/.test(ac)||/card.?num|cc.?num|номер.?карт|card number/i.test(h))return 'cc-number';" +
+            "if(/cc-name/.test(ac)||/card.?holder|name.?on.?card|cc.?name|владел/i.test(h))return 'cc-name';" +
+            "if(/cc-exp-month/.test(ac)||/exp.*month|cc.?month/i.test(h))return 'cc-exp-month';" +
+            "if(/cc-exp-year/.test(ac)||/exp.*year|cc.?year/i.test(h))return 'cc-exp-year';" +
+            "if(/cc-exp/.test(ac)||/expir|exp.?date|mm.?\\/.?yy|срок/i.test(h))return 'cc-exp';" +
+            "if(/cc-csc/.test(ac)||/cvc|cvv|csc|security.?code/i.test(h))return 'cc-csc';" +
+            "var f2=el.form||document;var pw=f2.querySelector('input[type=password]');" +
+            "if(pw&&(t==='text'||t==='email'||t==='tel')){var ins=Array.prototype.slice.call(f2.querySelectorAll('input'));if(ins.indexOf(el)<ins.indexOf(pw))return 'user';}" +
+            "if(ac==='username'||/^(login|username|user)$/i.test(el.name||''))return 'user';" +
+            "if(t==='email'||/email/.test(ac))return 'email';if(t==='tel'||/^tel/.test(ac))return 'phone';" +
+            "if(t==='search')return 'search';return 'text';}" +
+            "function keyOf(el){return [(el.getAttribute('autocomplete')||''),el.name||'',el.id||''];}" +
+            "function ok(el){if(!el||!el.tagName)return false;var tg=el.tagName.toLowerCase();if(tg!=='input'&&tg!=='textarea')return false;" +
+            "if(tg==='textarea')return false;return SKIP.indexOf((el.type||'text').toLowerCase())<0&&!el.disabled&&!el.readOnly;}" +
+            "function tell(el,why){var r=el.getBoundingClientRect();post({type:'acb-field',why:why,kind:kind(el),key:keyOf(el),value:el.value||''," +
+            "x:r.left,y:r.top,w:r.width,h:r.height,dpr:window.devicePixelRatio||1});}" +
+            "document.addEventListener('focusin',function(e){if(ok(e.target))tell(e.target,'focus');},true);" +
+            "document.addEventListener('mousedown',function(e){if(ok(e.target)&&document.activeElement===e.target)setTimeout(function(){tell(e.target,'click');},0);},true);" +
+            "document.addEventListener('input',function(e){if(ok(e.target)&&e.isTrusted)tell(e.target,'input');},true);" +
+            "document.addEventListener('focusout',function(e){if(ok(e.target))post({type:'acb-field-blur'});},true);" +
+            "window.addEventListener('scroll',function(){if(window.__acbAfOpen)post({type:'acb-field-blur',scroll:1});},true);" +
+            "document.addEventListener('keydown',function(e){if(!window.__acbAfOpen||!ok(e.target))return;" +
+            "if(['ArrowDown','ArrowUp','Enter','Escape','Tab','Delete'].indexOf(e.key)<0)return;" +
+            "if(e.key==='Delete'&&!e.shiftKey)return;if(e.key!=='Tab'){e.preventDefault();e.stopPropagation();}" +
+            "post({type:'acb-field-key',key:e.key});},true);" +
+            // what is sent: form history and cards
+            "function sent(root){var fields=[],card={};(root||document).querySelectorAll('input').forEach(function(el){if(!ok(el)||!el.value)return;var k=kind(el);" +
+            "if(k.indexOf('cc-')===0){if(k!=='cc-csc')card[k]=el.value;return;}if(k==='password'||k==='newpassword')return;" +
+            "fields.push({key:keyOf(el),value:el.value});});if(fields.length||card['cc-number'])post({type:'acb-form',fields:fields,card:card});}" +
+            "document.addEventListener('submit',function(e){sent(e.target);},true);" +
+            "document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button,input[type=submit]');if(b){var f=b.form||b.closest('form');if(f)sent(f);}},true);" +
+            "document.addEventListener('keydown',function(e){if(e.key==='Enter'&&ok(e.target)&&!window.__acbAfOpen&&e.target.form)sent(e.target.form);},true);})();";
+
+        /// <summary>One value into the focused field (a form history entry).</summary>
+        public static string SetFocusedScript(string value) =>
+            "(function(v){var el=document.activeElement;if(!el||!('value' in el))return;var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');" +
+            "if(d&&d.set)d.set.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})(" +
+            JsonSerializer.Serialize(value) + ")";
+
+        /// <summary>A login into the form of the focused field: the name before the password field, the password itself.</summary>
+        public static string FillLoginHereScript(string user, string pass) =>
+            "(function(u,p){var a=document.activeElement;var f=(a&&a.form)||document;var pw=f.querySelector('input[type=password]');" +
+            "function set(el,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,v);" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}" +
+            "if(a&&a.type!=='password'&&u)set(a,u);" +
+            "if(pw){var ins=Array.prototype.slice.call(f.querySelectorAll('input'));var i=ins.indexOf(pw);" +
+            "if(!(a&&a.type!=='password'))for(var k=i-1;k>=0;k--){var t=(ins[k].type||'text').toLowerCase();if(t==='text'||t==='email'||t==='tel'){if(u)set(ins[k],u);break;}}" +
+            "set(pw,p);}})(" + JsonSerializer.Serialize(user) + "," + JsonSerializer.Serialize(pass) + ");";
+
+        /// <summary>A card into the card fields of the form (number, name, expiry; never the security code).</summary>
+        public static string CardFillScript(string number, string name, int month, int year) =>
+            "(function(c){var a=document.activeElement;var f=(a&&a.form)||document;" +
+            "function hint(el){return [el.name,el.id,el.placeholder,el.getAttribute('aria-label')||''].join(' ');}" +
+            "function set(el,v){if(el.tagName==='SELECT'){for(var i=0;i<el.options.length;i++){var o=el.options[i];if(o.value==v||o.text==v||(+o.value===+v&&v!=='')){el.selectedIndex=i;break;}}}" +
+            "else{var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el),'value');if(d&&d.set)d.set.call(el,v);else el.value=v;}" +
+            "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}" +
+            "f.querySelectorAll('input,select').forEach(function(el){var ac=(el.getAttribute('autocomplete')||'').toLowerCase(),h=hint(el);" +
+            "if(/cc-number/.test(ac)||/card.?num|cc.?num|номер.?карт/i.test(h))set(el,c.number);" +
+            "else if(/cc-name/.test(ac)||/card.?holder|name.?on.?card|cc.?name|владел/i.test(h))set(el,c.name);" +
+            "else if(/cc-exp-month/.test(ac)||/exp.*month|cc.?month/i.test(h))set(el,el.tagName==='SELECT'?String(c.month):c.mm);" +
+            "else if(/cc-exp-year/.test(ac)||/exp.*year|cc.?year/i.test(h)){var y=String(c.year);set(el,el.tagName==='SELECT'?y:((el.maxLength===2)?y.slice(2):y));}" +
+            "else if(/cc-exp/.test(ac)||/expir|exp.?date|срок/i.test(h))set(el,c.mm+'/'+String(c.year).slice(2));});})(" +
+            JsonSerializer.Serialize(new { number, name, month, year, mm = month.ToString("00") }) + ")";
+
         /// <summary>Fills a saved login into the sign-in form of the page.</summary>
         public static string FillScript(string user, string pass) =>
             "(function(u,p){var pw=document.querySelector('input[type=password]');if(!pw||pw.value)return;" +

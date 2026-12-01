@@ -213,11 +213,115 @@ namespace ArtCore.Browser
             await V22(w, pageUrl);
             await V23(w, pageUrl);
             await V24(w, pageUrl);
+            await V25(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.5
+
+        const string FormHtml =
+            "<h2>Sign in</h2><form id='f1' action='#'><input name='email' id='e'><input name='login' id='u'><input type='password' id='p'><button type='button'>Go</button></form>" +
+            "<form id='f2' action='#'><input autocomplete='cc-name' id='cn'><input autocomplete='cc-number' id='cc'><input autocomplete='cc-exp' id='cx'><input autocomplete='cc-csc' id='cv'></form>" +
+            "<form id='f3' action='#'><input name='fullname' id='fn'><input type='password' autocomplete='new-password' id='np'><input type='password' id='np2' name='confirm'></form>";
+
+        static async Task<bool> AutofillShows(MainWindow w, BrowserTab t, string id, Func<bool>? extra = null)
+        {
+            w.HideAutofill();
+            await JsTrue(t.View, "(function(){document.activeElement&&document.activeElement.blur();document.getElementById('" + id + "').focus();return true;})()");
+            return await WaitFor(() => w.AutofillOpen && (extra == null || extra()), 4000);
+        }
+
+        static async Task V25(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+            tab.Navigate("https://example.com/");
+            await Loaded(tab);
+            if (tab.Url.StartsWith("https://example.com"))
+            {
+                await Task.Delay(1500);
+                await JsTrue(tab.View, "(function(){document.body.innerHTML=" + JsonSerializer.Serialize(FormHtml) + ";return true;})()");
+                App.Passwords.Save("https://example.com/", "alice", "pw-alice");
+                App.Passwords.Save("https://example.com/", "bob", "pw-bob");
+                App.FormHistory.Add("email", "ivan@example.com");
+                var card = App.Cards.Save("4111111111111111", "IVAN PETROV", 12, 2029);
+
+                // two accounts: the list under the field, pick the second
+                Check("autofill list under the login field", await AutofillShows(w, tab, "u") && w.AutofillCount >= 3, w.AutofillCount);
+                w.AutofillCommand(JsonDocument.Parse("{\"i\":1}").RootElement);
+                Check("the chosen account is filled in", await JsWait(tab, "document.getElementById('u').value==='bob'&&document.getElementById('p').value==='pw-bob'"));
+
+                // what was typed before; the keyboard works the list
+                Check("form history under the field", await AutofillShows(w, tab, "e"));
+                await JsTrue(tab.View, "(function(){var e=document.getElementById('e');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
+                Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('e').value==='ivan@example.com'"));
+
+                // a card (never the code)
+                Check("card in the list", await AutofillShows(w, tab, "cc"));
+                w.AutofillCommand(JsonDocument.Parse("{\"i\":0}").RootElement);
+                Check("card filled in, CVC left empty", await JsWait(tab, "document.getElementById('cc').value==='4111111111111111'&&document.getElementById('cx').value==='12/29'" +
+                                                                         "&&document.getElementById('cn').value==='IVAN PETROV'&&document.getElementById('cv').value===''"));
+
+                // a strong password on a sign-up form
+                Check("strong password offered", await AutofillShows(w, tab, "np"));
+                w.AutofillCommand(JsonDocument.Parse("{\"i\":0}").RootElement);
+                Check("strong password in both fields", await JsWait(tab, "document.getElementById('np').value.length===16&&document.getElementById('np2').value===document.getElementById('np').value"));
+
+                // sent forms are remembered
+                await JsTrue(tab.View, "(function(){document.getElementById('fn').value='Ivan Selftest';document.getElementById('f3').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true;})()");
+                Check("form history remembers what was sent", await WaitFor(() => App.FormHistory.Suggest("fullname", "Ivan").Contains("Ivan Selftest"), 3000));
+                w.HideAutofill();
+
+                App.Passwords.Remove(App.Passwords.Data.Logins.First(l => l.User == "alice").Id);
+                App.Passwords.Remove(App.Passwords.Data.Logins.First(l => l.User == "bob").Id);
+                App.Cards.Remove(card.Id);
+            }
+            else Program.Trace("autofill checks skipped: " + tab.Url);
+
+            Check("kept sites for clearing at close", string.Join(",", ClearTools.KeepHosts("artcore-gangsta.eu, https://www.rutracker.org/\nlocalhost")) == "artcore-gangsta.eu,rutracker.org,localhost");
+
+            // efficiency mode
+            App.Settings.EfficiencyMode = "always";
+            foreach (var x in App.Windows) x.SendState();
+            Check("efficiency mode: leaf on the toolbar", MainWindow.EfficiencyActive && await JsTrue(w.ShellView, "!document.getElementById('bEff').classList.contains('d-none')", 3000));
+            App.Settings.EfficiencyMode = "";
+            foreach (var x in App.Windows) x.SendState();
+
+            // workspaces: a window of its own, its tabs kept when it closes
+            int wins = App.Windows.Count;
+            w.NewWorkspace("Selftest area", false);
+            var ws = App.Settings.Workspaces.LastOrDefault();
+            var ww = App.Windows.FirstOrDefault(x => ws != null && x.WorkspaceId == ws.Id);
+            Check("workspace opens a window", ws != null && ww != null && App.Windows.Count == wins + 1);
+            if (ww != null && ws != null)
+            {
+                ww.AddTab("https://example.org/ws-test");
+                await Task.Delay(800);
+                ww.Close();
+                await Task.Delay(800);
+                Check("workspace keeps its tabs", ws.Tabs.Any(x => x.Url.Contains("example.org/ws-test")), string.Join(",", ws.Tabs.Select(x => x.Url)));
+                w.OpenWorkspace(ws.Id);
+                await Task.Delay(800);
+                var again = App.Windows.FirstOrDefault(x => x.WorkspaceId == ws.Id);
+                Check("workspace opens again with its tabs", again != null && again.Tabs.Any(x => x.PendingOrUrl().Contains("example.org/ws-test")));
+                again?.Close();
+                App.Settings.Workspaces.Remove(ws);
+            }
+            App.BringToFront(w);
+
+            // passwords and cards of Chromium browsers on this computer (often none on a build server)
+            foreach (var p in Importer.Profiles().Where(x => x.HasLogins))
+            {
+                try { var r = Importer.ChromiumPasswords(p); Program.Trace("import passwords " + p.Title + ": " + r.imported + " locked " + r.locked); }
+                catch (Exception ex) { Program.Trace("import passwords " + p.Title + ": " + ex.Message); }
+            }
+            tab.Navigate(pageUrl);
+            await Loaded(tab);
+        }
 
         // ------------------------------------------------------------------ 2.4
 
@@ -1027,6 +1131,43 @@ namespace ArtCore.Browser
             await JsTrue(w.Active!.View, "(function(){var e=document.getElementById('stTotal');if(e)e.scrollIntoView();return true;})()");
             await Shot(w, dir, "29-light-adblock-stats.png");
             w.CloseTab(w.Active!);
+
+            // 2.5: the list under a field, workspaces, cards and form suggestions, leak check
+            w.Activate(wiki);
+            wiki.Navigate("https://example.com/");
+            await Loaded(wiki);
+            if (wiki.Url.StartsWith("https://example.com"))
+            {
+                await Task.Delay(1500);
+                await JsTrue(wiki.View, "(function(){document.body.innerHTML=" + JsonSerializer.Serialize("<div style='font:15px Segoe UI;margin:40px auto;width:360px'><h2>Sign in</h2>" +
+                    "<form><input name='login' id='u' placeholder='Login' style='width:100%;padding:8px;margin:6px 0'><input type='password' id='p' placeholder='Password' style='width:100%;padding:8px'></form></div>") + ";return true;})()");
+                App.Passwords.Save("https://example.com/", "ruffneck", "x1");
+                App.Passwords.Save("https://example.com/", "ruffneck-uploads", "x2");
+                await AutofillShows(w, wiki, "u");
+                await Task.Delay(500);
+                await Shot(w, dir, "30-light-autofill.png");
+                w.HideAutofill();
+                foreach (var l in App.Passwords.Data.Logins.Where(l => l.Origin == "https://example.com").ToList()) App.Passwords.Remove(l.Id);
+            }
+            App.Settings.Workspaces.Add(new Workspace { Name = "Трекер", Color = "#c239b3", Tabs = { new SessionTab { Url = "https://artcore-gangsta.eu/" } } });
+            App.Settings.Workspaces.Add(new Workspace { Name = "Музыка", Color = "#107c10" });
+            App.Settings.Workspaces.Add(new Workspace { Name = "ИИ", Color = "#ca5010" });
+            foreach (var x in App.Windows) x.SendState();
+            w.OpenFlyout("workspaces", default(JsonElement));
+            await Task.Delay(700);
+            await Shot(w, dir, "31-light-workspaces.png");
+            w.Flyout.Hide();
+            App.Settings.Workspaces.Clear();
+            foreach (var x in App.Windows) x.SendState();
+
+            var card2 = App.Cards.Save("5500000000000004", "RUFFNECK", 8, 2028, "", "Основная");
+            w.OpenSettings("forms");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await JsTrue(w.Active!.View, "(function(){var e=document.getElementById('cardList');if(e)e.scrollIntoView();return true;})()");
+            await Shot(w, dir, "32-light-settings-cards.png");
+            w.CloseTab(w.Active!);
+            App.Cards.Remove(card2.Id);
         }
 
         /// <summary>A tiny extension with a content script, installed before Chromium starts.</summary>

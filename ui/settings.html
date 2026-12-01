@@ -89,6 +89,9 @@
         <ul class="list-group" id="sideApps"></ul>
       </div></div>
       <div class="card"><div class="card-header"><i class="fas fa-moon me-2 text-primary"></i><span data-t="sleep.title"></span></div><div class="card-body">
+        <div class="opt-row"><span><i class="fas fa-leaf me-2" style="color:#22a356"></i><span data-t="eff.title"></span></span><select class="form-select" data-set="EfficiencyMode">
+          <option value="" data-t="eff.off"></option><option value="battery" data-t="eff.battery"></option><option value="always" data-t="eff.always"></option></select></div>
+        <div class="hint mb-2" data-t="eff.hint"></div>
         <div class="sw"><label for="slp" data-t="sleep.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="slp" data-set="SleepTabs"></div></div>
         <div class="opt-row"><span data-t="sleep.after"></span><select class="form-select" id="sleepChoices" data-set="SleepAfterMinutes"></select></div>
         <div class="hint mb-2" data-t="sleep.hint"></div>
@@ -191,6 +194,10 @@
         <div class="d-flex align-items-center gap-3 mt-3"><button class="btn btn-primary" data-a="clearData"><i class="far fa-trash-can me-1"></i><span data-t="set.clearNow"></span></button>
           <span class="hint" id="clearStatus"></span></div>
         <div class="sw mt-3"><label for="coe" data-t="set.clearOnExit"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="coe" data-set="ClearOnExit"></div></div>
+        <div class="d-flex flex-wrap gap-3 mt-1" id="coeWhat"></div>
+        <label class="small text-body-secondary mt-2" data-t="coe.keep"></label>
+        <textarea class="form-control mono" rows="2" data-set="ClearOnExitKeep" placeholder="artcore-gangsta.eu, rutracker.org"></textarea>
+        <div class="hint" data-t="coe.hint"></div>
       </div></div>
     </section>
 
@@ -204,7 +211,9 @@
       </div></div>
       <div class="card"><div class="card-header d-flex align-items-center"><span data-t="set.savedPasswords"></span><span class="badge text-bg-secondary ms-2" id="pwCount">0</span>
         <input class="form-control form-control-sm ms-auto" style="max-width:220px" id="pwFind" data-tp="set.pwSearch"></div>
-        <div class="card-body py-2 small" id="pwHealth"></div>
+        <div class="card-body py-2 small d-flex align-items-center gap-2 flex-wrap"><span id="pwHealth"></span>
+          <button class="btn btn-sm btn-outline-secondary ms-auto" data-a="pwLeaks"><i class="fas fa-shield-halved me-1"></i><span data-t="leak.check"></span></button>
+          <span class="w-100 hint" id="pwLeakStatus"></span></div>
         <ul class="list-group list-group-flush" id="pwList"></ul></div>
       <div class="card"><div class="card-header"><i class="fas fa-wand-magic-sparkles me-2 text-primary"></i><span data-t="gen.title"></span></div><div class="card-body">
         <div class="hint mb-2" data-t="gen.hint"></div>
@@ -361,6 +370,28 @@
         <div id="addrList"></div>
         <button class="btn btn-sm btn-outline-primary mt-2" data-a="addrNew"><i class="fas fa-plus me-1"></i><span data-t="addr.add"></span></button>
         <div class="border rounded p-3 mt-3 d-none" id="addrForm"></div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="card.title"></div><div class="card-body">
+        <div class="sw"><label for="svc" data-t="card.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="svc" data-set="SaveCards"></div></div>
+        <div class="hint mb-2" data-t="card.hint"></div>
+        <div id="cardList"></div>
+        <button class="btn btn-sm btn-outline-primary mt-2" data-a="cardNew"><i class="fas fa-plus me-1"></i><span data-t="card.add"></span></button>
+        <div class="border rounded p-3 mt-3 d-none" id="cardForm">
+          <div class="row g-2">
+            <div class="col-md-6"><label class="small text-body-secondary" data-t="card.number"></label><input class="form-control" id="cfNumber" inputmode="numeric" autocomplete="off"></div>
+            <div class="col-md-3"><label class="small text-body-secondary" data-t="card.exp"></label><input class="form-control" id="cfExp" placeholder="MM/YY" autocomplete="off"></div>
+            <div class="col-md-3"><label class="small text-body-secondary" data-t="card.nick"></label><input class="form-control" id="cfNick" autocomplete="off"></div>
+            <div class="col-md-6"><label class="small text-body-secondary" data-t="card.name"></label><input class="form-control" id="cfName" autocomplete="off"></div>
+          </div>
+          <div class="d-flex gap-2 mt-3"><button class="btn btn-primary btn-sm" data-a="cardSave" data-t="btn.save"></button>
+            <button class="btn btn-outline-secondary btn-sm" data-a="cardCancel" data-t="btn.cancel"></button><span class="small text-danger align-self-center" id="cfErr"></span></div>
+        </div>
+      </div></div>
+      <div class="card"><div class="card-header" data-t="fh.title"></div><div class="card-body">
+        <div class="sw"><label for="fhs" data-t="fh.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="fhs" data-set="FormHistory"></div></div>
+        <div class="hint" data-t="fh.hint"></div>
+        <div class="d-flex align-items-center gap-2 mt-2"><span class="small text-body-secondary" id="fhCount"></span>
+          <button class="btn btn-sm btn-outline-danger ms-auto" data-a="fhClear" data-t="fh.clear"></button></div>
       </div></div>
       <div class="card"><div class="card-header" data-t="spell.title"></div><div class="card-body">
         <div class="sw"><label for="spc" data-t="spell.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="spc" data-set="Spellcheck"></div></div>

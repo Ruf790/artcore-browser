@@ -204,6 +204,8 @@ namespace ArtCore.Browser
                 case "trace": if (App.SelfTestMode) Program.Trace(WebUi.Str(m, "text")); break;
                 case "ext": ExtensionCommand(WebUi.Str(m, "cmd"), m); break;
                 case "np": MediaCommand(m); break;
+                case "af": AutofillCommand(m); break;
+                case "ws": WorkspaceCommand(m); break;
                 case "onTop": Flyout.Hide(); ToggleTopmost(); break;
                 case "tearOff": TearOff(WebUi.Int(m, "id"), WebUi.Num(m, "sx"), WebUi.Num(m, "sy")); break;
                 case "dropOpen": DropOpen(WebUi.Str(m, "text"), WebUi.Int(m, "before")); break;
@@ -665,6 +667,7 @@ namespace ArtCore.Browser
                 case "qr": return new { url = t?.DisplayUrl ?? "", title = t?.DisplayTitle ?? "" };
                 case "extensions": return new { list = ExtensionManager.Rows() };
                 case "nowplaying": return NowPlayingData();
+                case "workspaces": return WorkspacesData();
                 case "reading":
                     return new
                     {

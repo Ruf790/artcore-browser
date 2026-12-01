@@ -59,6 +59,12 @@ namespace ArtCore.Browser.Core
         public bool SavePasswords { get; set; } = true;
         public bool Autofill { get; set; } = true;                 // fill saved logins on the sign-in forms
         public bool ClearOnExit { get; set; }
+        /// <summary>2.5: what goes at close (cookies, cache, history, downloads, forms) and the sites whose cookies stay.</summary>
+        public List<string> ClearOnExitWhat { get; set; } = new List<string> { "cookies", "cache", "history" };
+        public string ClearOnExitKeep { get; set; } = "";
+        /// <summary>Efficiency mode: "" off, "battery" on battery power, "always".</summary>
+        public string EfficiencyMode { get; set; } = "battery";
+        public List<Workspace> Workspaces { get; set; } = new List<Workspace>();
 
         // downloads
         public string DownloadFolder { get; set; } = "";         // empty: the Windows Downloads folder
@@ -142,7 +148,10 @@ namespace ArtCore.Browser.Core
         public string ProxyMode { get; set; } = "system";       // system | direct | manual
         public string ProxyServer { get; set; } = "";
         public string ProxyBypass { get; set; } = "localhost;127.0.0.1";
-        public bool AddressFill { get; set; } = true;               // addresses in the page's right-click menu
+        public bool AddressFill { get; set; } = true;
+        /// <summary>2.5: what was typed into sites' fields is offered again; cards are saved and filled.</summary>
+        public bool FormHistory { get; set; } = true;
+        public bool SaveCards { get; set; } = true;               // addresses in the page's right-click menu
         public List<AddressProfile> Addresses { get; set; } = new List<AddressProfile>();
         public bool Spellcheck { get; set; } = true;
         public List<string> SpellLanguages { get; set; } = new List<string> { "ru", "en-US" };
@@ -200,6 +209,9 @@ namespace ArtCore.Browser.Core
             if (HiddenTiles == null) HiddenTiles = new List<string>();
             if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
             if (Extensions == null) Extensions = new List<ExtensionInfo>();
+            if (ClearOnExitWhat == null) ClearOnExitWhat = new List<string> { "cookies", "cache", "history" };
+            if (Workspaces == null) Workspaces = new List<Workspace>();
+            if (ClearOnExitKeep == null) ClearOnExitKeep = "";
             if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
             if (Array.IndexOf(TabTools.SleepChoices, SleepAfterMinutes) < 0) SleepAfterMinutes = 30;
             if (SleepExcept == null) SleepExcept = new List<string>();

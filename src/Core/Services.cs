@@ -287,6 +287,8 @@ namespace ArtCore.Browser.Core
         public List<SessionTab> Tabs { get; set; } = new List<SessionTab>();
         public List<SessionGroup> Groups { get; set; } = new List<SessionGroup>();
         public int Active { get; set; }
+        /// <summary>The workspace the window shows (2.5), "" = none.</summary>
+        public string Workspace { get; set; } = "";
     }
 
     /// <summary>Tab group colors (as in Chrome and Edge).</summary>

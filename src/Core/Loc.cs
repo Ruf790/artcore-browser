@@ -54,6 +54,7 @@ namespace ArtCore.Browser.Core
             V22();
             V23();
             V24();
+            V25();
         }
     }
 }
