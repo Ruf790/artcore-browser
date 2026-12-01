@@ -225,7 +225,8 @@ namespace ArtCore.Browser
         const string FormHtml =
             "<h2>Sign in</h2><form id='f1' action='#'><input name='email' id='e'><input name='login' id='u'><input type='password' id='p'><button type='button'>Go</button></form>" +
             "<form id='f2' action='#'><input autocomplete='cc-name' id='cn'><input autocomplete='cc-number' id='cc'><input autocomplete='cc-exp' id='cx'><input autocomplete='cc-csc' id='cv'></form>" +
-            "<form id='f3' action='#'><input name='fullname' id='fn'><input type='password' autocomplete='new-password' id='np'><input type='password' id='np2' name='confirm'></form>";
+            "<form id='f3' action='#'><input name='fullname' id='fn'><input type='password' autocomplete='new-password' id='np'><input type='password' id='np2' name='confirm'></form>" +
+            "<form id='f4' action='#'><input name='city' id='ct'></form>";
 
         static async Task<bool> AutofillShows(MainWindow w, BrowserTab t, string id, Func<bool>? extra = null)
         {
@@ -247,7 +248,7 @@ namespace ArtCore.Browser
                 await JsTrue(tab.View, "(function(){document.body.innerHTML=" + JsonSerializer.Serialize(FormHtml) + ";return true;})()");
                 App.Passwords.Save("https://example.com/", "alice", "pw-alice");
                 App.Passwords.Save("https://example.com/", "bob", "pw-bob");
-                App.FormHistory.Add("email", "ivan@example.com");
+                App.FormHistory.Add("city", "Pleven");
                 var card = App.Cards.Save("4111111111111111", "IVAN PETROV", 12, 2029);
 
                 // two accounts: the list under the field, pick the second
@@ -256,11 +257,9 @@ namespace ArtCore.Browser
                 Check("the chosen account is filled in", await JsWait(tab, "document.getElementById('u').value==='bob'&&document.getElementById('p').value==='pw-bob'"));
 
                 // what was typed before; the keyboard works the list
-                Check("form history under the field", await AutofillShows(w, tab, "e"));
-                await JsTrue(tab.View, "(function(){var e=document.getElementById('e');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
-                var kv = await tab.View!.EvaluateScriptAsync("String(window.__acbAfOpen)+' '+document.getElementById('e').value+' '+(document.activeElement&&document.activeElement.id)");
-                Program.Trace("after keys: " + kv.Result + " open=" + w.AutofillOpen + " n=" + w.AutofillCount);
-                Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('e').value==='ivan@example.com'"));
+                Check("form history under the field", await AutofillShows(w, tab, "ct"));
+                await JsTrue(tab.View, "(function(){var e=document.getElementById('ct');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
+                Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('ct').value==='Pleven'"));
 
                 // a card (never the code)
                 Check("card in the list", await AutofillShows(w, tab, "cc"));

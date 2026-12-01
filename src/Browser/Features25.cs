@@ -137,7 +137,6 @@ namespace ArtCore.Browser
 
         public void OnFieldKey(BrowserTab t, string key)
         {
-            if (App.SelfTestMode) Program.Trace("field key " + key + " open=" + AutofillOpen + " items=" + _af.Count + " sel=" + _afSel);
             if (!AutofillOpen || _af.Count == 0) return;
             switch (key)
             {
