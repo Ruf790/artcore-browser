@@ -42,6 +42,8 @@
 - **Адресная строка**: `@вкладки`, `@журнал`, `@избранное`, «перейти на вкладку».
 - **Сейчас играет**: медиа всех вкладок и медиаклавиши; окно поверх всех; «Скачать видео» в меню страницы.
 - **Блокировщик**: статистика по сайтам, «Скрыть элемент на странице»; **цвет акцента**, фон новой вкладки (картинка дня Bing или своя), **кнопки панели инструментов** — порядок и видимость.
+- **Автозаполнение как в Edge**: список под полем — аккаунты сайта, адреса, карты, то, что вводили раньше, надёжный пароль; «обновить пароль?»; карты хранятся зашифрованными, CVC не сохраняется.
+- **Проверка паролей на утечки** (Have I Been Pwned, наружу уходят только 5 символов хэша), **очистка при закрытии** с исключениями, **режим эффективности**, **рабочие области**, импорт паролей и карт из Chrome / Edge.
 - **InPrivate**, «не отслеживать» (DNT / GPC), блокировка сторонних cookie, удаление данных, очистка при закрытии.
 - **Светлая и тёмная темы**, русский и английский интерфейс, браузер по умолчанию, автообновление, переносная версия.
 
@@ -72,7 +74,8 @@ command palette (Ctrl+Q), mouse gestures, custom shortcuts, search keywords, coo
 multiple profiles, Chrome extensions (experimental), self-installing updates, crash recovery, tabs dragged between windows,
 tab previews, grouping by site and frozen groups, @tabs / @history / @favorites in the address bar, a "Now playing" panel with media keys,
 always on top, video download from the page menu, blocking statistics and element hiding, accent colours, new tab backgrounds
-(Bing picture of the day or your own), a customizable toolbar, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
+(Bing picture of the day or your own), a customizable toolbar, Edge-style autofill (a list under fields: accounts, addresses, cards, form history, strong passwords),
+leaked-password check, clearing at close with kept sites, efficiency mode, workspaces, passwords and cards imported from Chrome / Edge, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
 
 Limits of the bundled Chromium: no H.264 / AAC codecs, no Widevine DRM, no Chrome Web Store extensions.
 

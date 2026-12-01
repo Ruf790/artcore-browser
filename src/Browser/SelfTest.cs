@@ -231,6 +231,7 @@ namespace ArtCore.Browser
         static async Task<bool> AutofillShows(MainWindow w, BrowserTab t, string id, Func<bool>? extra = null)
         {
             w.HideAutofill();
+            if (w.Active == t) { App.BringToFront(w); w.FocusPage(); await Task.Delay(300); }
             await JsTrue(t.View, "(function(){document.activeElement&&document.activeElement.blur();document.getElementById('" + id + "').focus();return true;})()");
             return await WaitFor(() => w.AutofillOpen && (extra == null || extra()), 4000);
         }
@@ -259,8 +260,6 @@ namespace ArtCore.Browser
                 // what was typed before; the keyboard works the list
                 Check("form history under the field", await AutofillShows(w, tab, "ct"));
                 await JsTrue(tab.View, "(function(){var e=document.getElementById('ct');['ArrowDown','Enter'].forEach(function(k){e.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));});return true;})()");
-                var kv = await tab.View!.EvaluateScriptAsync("String(window.__acbAfOpen)+' ['+document.getElementById('ct').value+'] '+(document.activeElement&&document.activeElement.id)");
-                Program.Trace("after keys: " + kv.Result);
                 Check("arrow and Enter pick a suggestion", await JsWait(tab, "document.getElementById('ct').value==='Pleven'"));
 
                 // a card (never the code)
@@ -278,6 +277,8 @@ namespace ArtCore.Browser
                 await JsTrue(tab.View, "(function(){document.getElementById('fn').value='Ivan Selftest';document.getElementById('f3').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));return true;})()");
                 Check("form history remembers what was sent", await WaitFor(() => App.FormHistory.Suggest("fullname", "Ivan").Contains("Ivan Selftest"), 3000));
                 w.HideAutofill();
+                await Task.Delay(500);
+                w.HideInfo();
 
                 App.Passwords.Remove(App.Passwords.Data.Logins.First(l => l.User == "alice").Id);
                 App.Passwords.Remove(App.Passwords.Data.Logins.First(l => l.User == "bob").Id);
@@ -1136,6 +1137,7 @@ namespace ArtCore.Browser
             w.CloseTab(w.Active!);
 
             // 2.5: the list under a field, workspaces, cards and form suggestions, leak check
+            w.HideInfo();
             w.Activate(wiki);
             wiki.Navigate("https://example.com/");
             await Loaded(wiki);
