@@ -82,8 +82,10 @@ namespace ArtCore.Browser
             if (list.Count == 0) { HideAutofill(); return; }
             if (list.Any(x => x.type == "login")) list.Add(new AfItem { type = "manage", title = Loc.T("af.managePw"), icon = "fa-gear" });
             else if (list.Any(x => x.type == "card")) list.Add(new AfItem { type = "manageCards", title = Loc.T("af.manageCards"), icon = "fa-gear" });
+            // the same list again (the field reported itself twice): the chosen line stays chosen
+            bool same = AutofillOpen && _afTab == t && _af.Count == list.Count && _af.Zip(list, (a, b) => a.type == b.type && a.title == b.title && a.id == b.id).All(x => x);
             _af = list;
-            _afSel = -1;
+            if (!same) _afSel = -1;
             _afTab = t;
             _afKey = key;
             _afKind = kind;
@@ -113,6 +115,7 @@ namespace ArtCore.Browser
         public bool AutofillOpen => Suggest.IsOpen && Suggest.Kind == "autofill";
         public int AutofillCount => _af.Count;
         public string AutofillKind => _afKind;
+        public int AutofillSelected => _afSel;
 
         public void HideAutofill()
         {
