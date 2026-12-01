@@ -1151,7 +1151,8 @@ namespace ArtCore.Browser
                     "<form><input name='login' id='u' placeholder='Login' style='width:100%;padding:8px;margin:6px 0'><input type='password' id='p' placeholder='Password' style='width:100%;padding:8px'></form></div>") + ";return true;})()");
                 App.Passwords.Save("https://example.com/", "ruffneck", "x1");
                 App.Passwords.Save("https://example.com/", "ruffneck-uploads", "x2");
-                await AutofillShows(w, wiki, "u", "user");
+                var shown = await AutofillShows(w, wiki, "u", "user");
+                Program.Trace("screenshot autofill: " + shown + " kind=" + w.AutofillKind + " active=" + (w.Active == wiki) + " logins=" + App.Passwords.For(wiki.DisplayUrl).Count);
                 await Task.Delay(500);
                 await Shot(w, dir, "30-light-autofill.png");
                 w.HideAutofill();

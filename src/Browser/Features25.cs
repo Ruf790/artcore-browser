@@ -37,6 +37,7 @@ namespace ArtCore.Browser
 
         public void OnField(BrowserTab t, JsonElement m)
         {
+            if (App.SelfTestMode) Program.Trace("field " + WebUi.Str(m, "kind") + " " + WebUi.Str(m, "why") + " active=" + (t == Active));
             if (t != Active || t.View == null) return;
             var s = App.Settings;
             var kind = WebUi.Str(m, "kind");
