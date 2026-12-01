@@ -1076,7 +1076,13 @@ namespace ArtCore.Browser
             await Task.Delay(150);
             mouse_event(0x0004u, 0, 0, 0, UIntPtr.Zero);
             await Task.Delay(500);
+            // a drag and drop of Chromium's own that is still going would hold the mouse: Escape ends it
+            keybd_event(0x1B, 0, 0, UIntPtr.Zero);
+            keybd_event(0x1B, 0, 2, UIntPtr.Zero);
+            await Task.Delay(200);
         }
+
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 
         static async Task<System.Windows.Point?> ShellPoint(MainWindow w, string selector)
         {
