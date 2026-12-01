@@ -370,6 +370,8 @@ namespace ArtCore.Browser
                 var rulesBefore = FilterLists.LoadCustomRules();
                 w.PickElement(tab);
                 await Task.Delay(500);
+                var st = await tab.View!.EvaluateScriptAsync("String(window.__acbPick)+' '+typeof CefSharp");
+                Program.Trace("picker state: " + st.Success + " " + st.Result + " " + st.Message);
                 await JsTrue(tab.View, "(function(){var p=document.querySelector('h1');p.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:p.getBoundingClientRect().left+5,clientY:p.getBoundingClientRect().top+5}));" +
                                        "p.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return true;})()");
                 Check("element hidden by a site rule", await WaitFor(() => FilterLists.LoadCustomRules().Contains("example.com##"), 4000) && await JsTrue(tab.View, "getComputedStyle(document.querySelector('h1')).display==='none'", 3000),

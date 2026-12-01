@@ -597,6 +597,7 @@ namespace ArtCore.Browser
 
         public void OnPicked(BrowserTab t, string selector)
         {
+            if (App.SelfTestMode) Program.Trace("picked: " + t.Host + " " + selector);
             var rule = ElementPicker.Rule(t.Host, selector);
             if (rule.Length == 0) return;
             var before = FilterLists.LoadCustomRules();
