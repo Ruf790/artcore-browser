@@ -12,8 +12,9 @@ namespace ArtCore.Browser
     /// <summary>What was right-clicked on a page.</summary>
     public sealed class PageMenuInfo
     {
-        public IFrame? Frame;
-        public IBrowser? Browser;
+        /// <summary>Whether the click was in the main frame. The IFrame / IBrowser objects CefSharp passes to the menu handler
+        /// are disposed when it returns, so the commands look the frame up again (using a kept one threw, and no item worked).</summary>
+        public bool MainFrame = true;
         public string Link = "", LinkText = "", Src = "", Media = "none", Sel = "", Misspelled = "";
         public bool Editable;
         public ContextMenuEditState Edit;
@@ -87,7 +88,14 @@ namespace ArtCore.Browser
             if (App.SelfTestMode) Program.Trace("page menu: " + cmd + " tab=" + (t != null) + " info=" + (info != null) + " known=" + (t != null && Tabs.Contains(t)));
             if (t == null || info == null || !Tabs.Contains(t)) return;
             var arg = WebUi.Str(m, "arg");
-            var f = info.Frame;
+            IBrowser? b = null;
+            IFrame? f = null;
+            try
+            {
+                b = t.View?.GetBrowser();
+                f = b == null ? null : info.MainFrame ? b.MainFrame : (b.FocusedFrame ?? b.MainFrame);
+            }
+            catch (Exception ex) { Program.Trace("page menu frame: " + ex.Message); }
             bool frameOk = f != null && f.IsValid;
             switch (cmd)
             {
@@ -96,7 +104,7 @@ namespace ArtCore.Browser
                 case "linkWindow": App.OpenWindow(false, new[] { info.Link }); break;
                 case "linkPrivate": App.OpenWindow(true, new[] { info.Link }); break;
                 case "linkSplit": OpenSplit(info.Link); break;
-                case "linkSave": info.Browser?.GetHost().StartDownload(info.Link); break;
+                case "linkSave": b?.GetHost().StartDownload(info.Link); break;
                 case "linkCopy": App.Copy(info.Link); break;
                 case "linkReading": App.Reading.Add(info.Link, info.LinkText.Length > 0 ? info.LinkText : UrlInput.TitleFallback(info.Link), ""); Toast(Loc.T("rl.added"), "fa-glasses"); break;
                 case "linkClient": SendLinkToClient(info.Link); break;
@@ -104,7 +112,7 @@ namespace ArtCore.Browser
                 case "linkMusic": _ = MediaTools.Audio(this, t, info.Link); break;
                 // images, video
                 case "imageTab": OpenFromPage(t, info.Src, false); break;
-                case "imageSave": case "videoSave": info.Browser?.GetHost().StartDownload(info.Src); break;
+                case "imageSave": case "videoSave": b?.GetHost().StartDownload(info.Src); break;
                 case "imageCopy": _ = CopyImage(info.Src); break;
                 case "imageCopyLink": case "videoCopyLink": App.Copy(info.Src); break;
                 case "videoPlayer": _ = MediaTools.Play(this, t, MediaSites.IsMediaFile(info.Src) ? info.Src : t.DisplayUrl); break;
@@ -125,8 +133,8 @@ namespace ArtCore.Browser
                     break;
                 case "delete": if (frameOk) f!.Delete(); break;
                 case "selectAll": if (frameOk) f!.SelectAll(); break;
-                case "spell": info.Browser?.GetHost().ReplaceMisspelling(arg); break;
-                case "addWord": info.Browser?.GetHost().AddWordToDictionary(info.Misspelled); break;
+                case "spell": b?.GetHost().ReplaceMisspelling(arg); break;
+                case "addWord": b?.GetHost().AddWordToDictionary(info.Misspelled); break;
                 case "genPassword": GeneratePassword(t, f); break;
                 case "autofill": Autofill(t, f, arg); break;
                 // selection
@@ -154,7 +162,7 @@ namespace ArtCore.Browser
                 case "siteSettings": OpenFlyout("site", default(JsonElement)); break;
                 case "tasks": OpenTaskManager(); break;
                 case "viewSource": ViewSource(t); break;
-                case "inspect": info.Browser?.GetHost().ShowDevTools(null, info.X, info.Y); break;
+                case "inspect": b?.GetHost().ShowDevTools(null, info.X, info.Y); break;
                 case "devtools": Command("devtools", default(JsonElement)); break;
             }
         }
