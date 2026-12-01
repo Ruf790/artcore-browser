@@ -227,6 +227,8 @@ namespace ArtCore.Browser
             var tab = w.Tabs[0];
             w.Activate(tab);
 
+            await RealMouseTabDrag(w, pageUrl);
+
             // the browser's name in the User-Agent
             Check("User-Agent names ArtCore Browser", await JsTrue(tab.View, "/Chrome\\/\\d+\\.0\\.0\\.0 Safari\\/537\\.36 ArtCore\\/" + AppInfo.Version.Replace(".", "\\.") + "$/.test(navigator.userAgent)", 3000));
 
@@ -1057,6 +1059,78 @@ namespace ArtCore.Browser
             await Task.Delay(60);
             mouse_event(right ? 0x0010u : 0x0004u, 0, 0, 0, UIntPtr.Zero);
             await Task.Delay(300);
+        }
+
+        /// <summary>A real drag with the left button: down at one point, moving in steps, up at another.</summary>
+        static async Task RealDrag(System.Windows.Point from, System.Windows.Point to, int steps = 14)
+        {
+            SetCursorPos((int)from.X, (int)from.Y);
+            await Task.Delay(200);
+            mouse_event(0x0002u, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(120);
+            for (int i = 1; i <= steps; i++)
+            {
+                SetCursorPos((int)(from.X + (to.X - from.X) * i / steps), (int)(from.Y + (to.Y - from.Y) * i / steps));
+                await Task.Delay(40);
+            }
+            await Task.Delay(150);
+            mouse_event(0x0004u, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(500);
+            // a drag and drop of Chromium's own that is still going would hold the mouse: Escape ends it
+            keybd_event(0x1B, 0, 0, UIntPtr.Zero);
+            keybd_event(0x1B, 0, 2, UIntPtr.Zero);
+            await Task.Delay(200);
+        }
+
+        [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+        static async Task<System.Windows.Point?> ShellPoint(MainWindow w, string selector)
+        {
+            var r = await w.ShellView.EvaluateScriptAsync("(function(){var e=document.querySelector(" + JsonSerializer.Serialize(selector) +
+                                                          ");if(!e)return '';var b=e.getBoundingClientRect();return (b.left+b.width/2)+','+(b.top+b.height/2);})()");
+            var v = r.Success ? r.Result as string : null;
+            if (string.IsNullOrEmpty(v)) return null;
+            var a = v!.Split(',');
+            return w.ShellView.PointToScreen(new System.Windows.Point(double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture),
+                                                                       double.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>Reordering tabs with the real mouse, horizontal and vertical (2.4.2).</summary>
+        static async Task RealMouseTabDrag(MainWindow w, string pageUrl)
+        {
+            var s = App.Settings;
+            bool wasVertical = s.VerticalTabs;
+            foreach (var (vertical, max, chrome, fav) in new[] { (false, false, false, false), (true, false, false, false), (false, true, true, false),
+                                                                 (false, false, false, true), (true, false, false, true) })
+            {
+                s.VerticalTabs = vertical;
+                App.ApplySettingsEverywhere();
+                w.WindowState = max ? WindowState.Maximized : WindowState.Normal;
+                foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+                foreach (var g in w.Groups.ToList()) { foreach (var t0 in w.Tabs) t0.Group = null; w.Groups.Remove(g); }
+                var a = w.Tabs[0];
+                ExtensionManager.ChromeStyle = chrome;
+                var b = w.AddTab(fav ? "https://en.wikipedia.org/wiki/Main_Page" : chrome ? "https://example.com/" : pageUrl);
+                ExtensionManager.ChromeStyle = false;
+                await Loaded(b);
+                App.BringToFront(w);
+                await Task.Delay(1200);
+                await w.ShellView.EvaluateScriptAsync("window.__acbTrace=1");
+                if (fav) await Task.Delay(2500);
+                var pb = await ShellPoint(w, "[data-id='" + b.Id + "']" + (fav ? " img" : ""));
+                if (fav && pb == null) { Program.Trace("tab drag: no favicon picture, skipped"); w.CloseTab(b); continue; }
+                var pa = await ShellPoint(w, "[data-id='" + a.Id + "']");
+                if (pa == null || pb == null) { Check("tab drag (" + (vertical ? "vertical" : "horizontal") + "): tabs found", false); continue; }
+                var to = vertical ? new System.Windows.Point(pa.Value.X, pa.Value.Y - 12) : new System.Windows.Point(pa.Value.X - 40, pa.Value.Y);
+                await RealDrag(pb.Value, to);
+                Check("real mouse: drag a tab before another (" + (vertical ? "vertical" : "horizontal") + (max ? ", maximized" : "") + (chrome ? ", Chrome style" : "") + (fav ? ", from the favicon" : "") + ")", w.Tabs.IndexOf(b) < w.Tabs.IndexOf(a),
+                      string.Join(",", w.Tabs.Select(x => x.Id)) + " a=" + a.Id + " b=" + b.Id + " windows=" + App.Windows.Count);
+                foreach (var extra in App.Windows.Where(x => x != w).ToList()) extra.Close();
+                if (w.Tabs.Contains(b)) w.CloseTab(b);
+            }
+            s.VerticalTabs = wasVertical;
+            w.WindowState = WindowState.Normal;
+            App.ApplySettingsEverywhere();
         }
 
         static async Task<System.Windows.Point?> FlyoutItem(MainWindow w, string selector)
