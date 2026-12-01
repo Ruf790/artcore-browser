@@ -15,6 +15,11 @@ namespace ArtCore.Browser.Tests
     {
         public static void True(bool v, string what = "") { if (!v) throw new Exception("expected true " + what); }
         public static void False(bool v, string what = "") { if (v) throw new Exception("expected false " + what); }
+        public static void Throws(Action a, string what = "")
+        {
+            try { a(); } catch (Exception) { return; }
+            throw new Exception("expected an exception " + what);
+        }
         public static void Eq<T>(T expected, T actual, string what = "")
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))

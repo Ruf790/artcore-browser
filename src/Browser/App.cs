@@ -116,6 +116,7 @@ namespace ArtCore.Browser
             ClearProfileIfAsked();
             Program.Trace("settings loaded, starting Chromium " + Cef.ChromiumVersion);
             bool cefOk;
+            if (SelfTestMode) SelfTest.PrepareExtension();
             try { cefOk = CefSetup.Initialize(); }
             catch (Exception ex) { Program.Crash(ex); Program.Trace("Chromium failed: " + ex.Message); throw; }
             Program.Trace("Chromium started: " + cefOk);
@@ -601,6 +602,18 @@ namespace ArtCore.Browser
             Settings.ReadyUpdatePath = Settings.ReadyUpdateVersion = "";
             SaveSettings();
             Updater.RunInstaller(path);
+            ExitAll();
+        }
+
+        /// <summary>Closes the browser and starts it again with the same tabs (extensions are read at start).</summary>
+        public static void Restart()
+        {
+            Settings.RestoreOnce = true;
+            SaveSettings();
+            var exe = Process.GetCurrentProcess().MainModule!.FileName;
+            var args = AppPaths.Profile.Length > 0 ? " --profile \"" + AppPaths.Profile + "\"" : "";
+            var inner = "ping -n 4 127.0.0.1 >nul & start \"\" \"" + exe + "\"" + args;
+            Process.Start(new ProcessStartInfo("cmd.exe", "/d /s /c \"" + inner + "\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
             ExitAll();
         }
 

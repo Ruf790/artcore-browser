@@ -44,6 +44,7 @@
       <a class="nav-link" href="#" data-s="security"><i class="fas fa-lock"></i><span data-t="settings.security"></span></a>
       <a class="nav-link" href="#" data-s="forms"><i class="far fa-address-card"></i><span data-t="settings.forms"></span></a>
       <a class="nav-link" href="#" data-s="shortcuts"><i class="far fa-keyboard"></i><span data-t="settings.shortcuts"></span></a>
+      <a class="nav-link" href="#" data-s="extensions"><i class="fas fa-puzzle-piece"></i><span data-t="settings.extensions"></span></a>
       <a class="nav-link" href="#" data-s="downloads"><i class="fas fa-download"></i><span data-t="settings.downloads"></span></a>
       <a class="nav-link" href="#" data-s="artcore"><i class="fas fa-circle-play"></i><span data-t="settings.artcore"></span></a>
       <a class="nav-link" href="#" data-s="tools"><i class="fas fa-book-open"></i><span data-t="settings.tools"></span></a>
@@ -374,6 +375,23 @@
         <button class="btn btn-sm btn-outline-primary" data-a="kwAdd"><i class="fas fa-plus me-1"></i><span data-t="kw.add"></span></button>
         <button class="btn btn-sm btn-primary" data-a="kwSave"><i class="fas fa-check me-1"></i><span data-t="btn.save"></span></button>
       </div></div>
+    </section>
+
+    <!-- ======================================================== extensions -->
+    <section id="extensions">
+      <h4 class="mb-3" data-t="settings.extensions"></h4>
+      <div class="card"><div class="card-body">
+        <div class="sw"><label for="extOn" data-t="ext.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="extOn" data-set="ExtensionsOn"></div></div>
+        <div class="hint" data-t="ext.hint"></div>
+        <div class="input-group mt-3"><input class="form-control" id="extUrl" data-tp="ext.urlPh">
+          <button class="btn btn-primary" data-a="extStore"><i class="fas fa-plus me-1"></i><span data-t="ext.add"></span></button></div>
+        <div class="d-flex gap-2 mt-2">
+          <button class="btn btn-sm btn-outline-secondary" data-a="extOpenStore"><i class="fab fa-chrome me-1"></i><span data-t="ext.openStore"></span></button>
+          <button class="btn btn-sm btn-outline-secondary" data-a="extFolder"><i class="far fa-folder-open me-1"></i><span data-t="ext.folder"></span></button>
+          <button class="btn btn-sm btn-outline-primary ms-auto" data-a="extRestart"><i class="fas fa-rotate me-1"></i><span data-t="upd.restart"></span></button>
+        </div>
+      </div></div>
+      <div class="card"><ul class="list-group list-group-flush" id="extList"></ul></div>
     </section>
 
     <!-- ======================================================== import -->

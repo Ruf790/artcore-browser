@@ -109,7 +109,7 @@ namespace ArtCore.Browser
         {
             if (View != null) return;
             if (Asleep) { Asleep = false; _restoreState = Zoom != 100 || Muted; }
-            var b = new FormsBrowser(PendingUrl, Window.IsPrivate ? App.PrivateContext : null)
+            var b = new PageView(PendingUrl, Window.IsPrivate ? App.PrivateContext : null)
             {
                 Dock = System.Windows.Forms.DockStyle.Fill,
                 Visible = false,
@@ -338,6 +338,7 @@ namespace ArtCore.Browser
                 if (App.Sites.Get(UrlInput.HostOf(url), "Sound") == "block") Ui(() => { if (!Muted) ToggleMute(); });
             }
             if (!http) return;
+            Ui(() => Window.OfferStoreInstall(this));
             var s = App.Settings;
             if (Window.IsPrivate) return;
             if (s.SavePasswords) e.Frame.ExecuteJavaScriptAsync(WebEnv.PasswordWatchScript);

@@ -35,6 +35,7 @@ namespace ArtCore.Browser
             s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
             s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
             DnsOverHttps(s);
+            ExtensionManager.Apply(s);
             CefSharpSettings.ShutdownOnExit = false;
             return Cef.Initialize(s, performDependencyCheck: true, browserProcessHandler: null);
         }
@@ -75,7 +76,7 @@ namespace ArtCore.Browser
     public sealed class ArtCoreSchemeFactory : ISchemeHandlerFactory
     {
         static readonly string[] SettingsSections =
-            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import", "sites", "security", "forms", "shortcuts", "profiles" };
+            { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import", "sites", "security", "forms", "shortcuts", "profiles", "extensions" };
 
         public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
         {

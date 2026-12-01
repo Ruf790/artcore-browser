@@ -211,11 +211,34 @@ namespace ArtCore.Browser
             await V21(w, pageUrl);
             await V22(w, pageUrl);
             await V23(w, pageUrl);
+            await V24(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.4
+
+        static async Task V24(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+
+            // extensions: loaded at start; a tab in Chrome style runs the content script
+            Check("extension installed", App.Settings.Extensions.Count == 1 && ExtensionManager.Loaded, App.Settings.Extensions.Count + " " + ExtensionManager.Loaded);
+            ExtensionManager.ChromeStyle = true;
+            var et = w.AddTab(pageUrl);
+            ExtensionManager.ChromeStyle = false;
+            await Loaded(et);
+            await Task.Delay(1500);
+            var ran = await JsWait(et, "document.documentElement.getAttribute('data-acb-ext')==='1'", 6000);
+            Program.Trace("extension content script in Chrome style: " + ran);
+            Check("extension runs in a Chrome-style tab", ran);
+            Check("Chrome-style tab still talks to the browser", await JsWait(et, "typeof CefSharp!=='undefined'", 3000) && et.Title.Length > 0, et.Title);
+            w.CloseTab(et);
+        }
 
         // ------------------------------------------------------------------ 2.3
 
@@ -806,6 +829,25 @@ namespace ArtCore.Browser
             await Loaded(w.Active!);
             await Task.Delay(800);
             await Shot(w, dir, "23-light-settings-security.png");
+        }
+
+        /// <summary>A tiny extension with a content script, installed before Chromium starts.</summary>
+        public static void PrepareExtension()
+        {
+            try
+            {
+                var src = Path.Combine(Path.GetTempPath(), "acb-selftest-ext");
+                if (Directory.Exists(src)) Directory.Delete(src, true);
+                Directory.CreateDirectory(src);
+                File.WriteAllText(Path.Combine(src, "manifest.json"),
+                    "{\"manifest_version\": 3, \"name\": \"Selftest extension\", \"version\": \"1.0\", \"action\": {\"default_popup\": \"popup.html\"}," +
+                    "\"content_scripts\": [{\"matches\": [\"<all_urls>\"], \"js\": [\"c.js\"], \"run_at\": \"document_end\"}]}");
+                File.WriteAllText(Path.Combine(src, "c.js"), "document.documentElement.setAttribute('data-acb-ext', '1');");
+                File.WriteAllText(Path.Combine(src, "popup.html"), "<!doctype html><title>Popup</title><body>Selftest popup</body>");
+                App.Settings.Extensions.Clear();
+                ExtensionManager.InstallFolder(src);
+            }
+            catch (Exception ex) { Program.Trace("selftest extension: " + ex.Message); }
         }
 
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);

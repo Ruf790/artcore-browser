@@ -748,6 +748,22 @@
       '<div class="px-3 pt-1 small muted">' + esc(t('prof.hint')) + '</div>';
   }
 
+  // the extensions button
+  function extensions() {
+    box.className = 'dropdown-menu show flyout menu py-2';
+    box.style.width = '320px';
+    const list = (data.list || []).filter(function (e) { return e.enabled; });
+    box.innerHTML = '<div class="px-3 pb-1 small muted">' + esc(t('settings.extensions')) + '</div>' +
+      (list.length ? list.map(function (e) {
+        return '<div class="dropdown-item" data-c="ext" data-cmd="popup" data-id="' + e.id + '">' +
+          (e.icon ? '<img src="' + e.icon + '" width="18" height="18" style="border-radius:4px">' : '<i class="fas fa-puzzle-piece"></i>') +
+          '<span class="flex-grow-1 text-truncate">' + esc(e.name) + '</span>' +
+          (e.options ? '<button class="tb-btn" data-c="ext" data-cmd="options" data-id="' + e.id + '" title="' + esc(t('ext.options')) + '"><i class="fas fa-gear"></i></button>' : '') + '</div>';
+      }).join('') : '<div class="px-3 py-2 small muted">' + esc(t('ext.none')) + '</div>') + hr +
+      item('fas fa-sliders', t('ext.manage'), 'data-c="settings" data-s="extensions"') +
+      item('fab fa-chrome', t('ext.openStore'), 'data-c="open" data-url="https://chromewebstore.google.com/" data-new="1"');
+  }
+
   // ------------------------------------------------------------------ clicks
 
   box.addEventListener('mousedown', function (e) {
@@ -778,6 +794,7 @@
       case 'media': send('media', { cmd: ds.cmd }); return;
       case 'run': send('run', { kind: 'cmd', cmd: ds.cmd }); return;
       case 'pm': send('pm', { cmd: ds.cmd, arg: ds.arg || '' }); return;
+      case 'ext': e.stopPropagation(); send('ext', { cmd: ds.cmd, id: ds.id }); return;
       case 'pmMore': pmSub = true; pagemenu(); size(); return;
       case 'pmBack': pmSub = false; pagemenu(); size(); return;
       case 'sitePermReset': send('sitePerm', { perm: 'reset' }); return;
@@ -818,7 +835,7 @@
   const kinds = { menu: menu, tabactions: tabactions, tabmenu: tabmenu, favorites: favorites, folder: folder, favmenu: favmenu,
                   star: star, history: history, downloads: downloads, site: site, suggest: suggest,
                   edit: edit, groupmenu: groupmenu, media: media, translate: translate, capture: capture,
-                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles };
+                  pagemenu: pagemenu, qr: qr, reading: reading, palette: palette, profiles: profiles, extensions: extensions };
   acb.on('show', function (m) {
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';

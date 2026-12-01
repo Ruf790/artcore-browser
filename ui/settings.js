@@ -42,6 +42,7 @@
   }
 
   document.addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.ext) { send('action', { a: 'extToggle', id: e.target.dataset.ext, on: e.target.checked }); return; }
     const el = e.target.closest('[data-set]');
     if (!el) return;
     let v;
@@ -90,6 +91,7 @@
         '<button class="btn btn-sm btn-primary" data-a="importProfile" data-id="' + esc(p.id) + '">' + esc(t('imp.do')) + '</button></li>';
     }).join('') : '<li class="list-group-item hint">' + esc(t('set.importNone')) + '</li>';
     renderV23(x);
+    renderV24(x);
     if (x.sleepChoices) $('sleepChoices').innerHTML = x.sleepChoices.map(function (q) { return '<option value="' + q.value + '">' + esc(q.name) + '</option>'; }).join('');
     if (x.about) {
       $('aVersion').textContent = t('about.version', x.about.version);
@@ -137,6 +139,21 @@
 
   const permVals = ['', 'allow', 'block'];
   let editAddr = null;
+  function renderV24(x) {
+    if (x.extensions) {
+      $('extList').innerHTML = x.extensions.length ? x.extensions.map(function (e) {
+        return '<li class="list-group-item d-flex align-items-center gap-3">' +
+          (e.icon ? '<img src="' + e.icon + '" width="28" height="28" style="border-radius:6px">' : '<i class="fas fa-puzzle-piece fa-lg text-body-secondary" style="width:28px;text-align:center"></i>') +
+          '<div class="flex-grow-1 overflow-hidden"><div class="fw-semibold">' + esc(e.name) + ' <span class="small text-body-secondary fw-normal">' + esc(e.version) +
+          (e.source === 'folder' ? ' · ' + esc(t('ext.unpacked')) : '') + '</span></div>' +
+          '<div class="small text-body-secondary text-truncate">' + esc(e.missing ? t('ext.missing') : e.description) + '</div></div>' +
+          (e.options ? '<button class="btn btn-sm btn-link" data-a="extOptions" data-id="' + e.id + '">' + esc(t('ext.options')) + '</button>' : '') +
+          '<div class="form-switch"><input class="form-check-input" type="checkbox" data-ext="' + e.id + '"' + (e.enabled ? ' checked' : '') + '></div>' +
+          '<button class="btn btn-sm btn-link text-danger" data-a="extRemove" data-id="' + e.id + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></li>';
+      }).join('') : '<li class="list-group-item hint">' + esc(t('ext.none')) + '</li>';
+    }
+  }
+
   function renderV23(x) {
     // sites
     const names = x.permNames || {};
@@ -313,6 +330,8 @@
       case 'genPassword': send('action', { a: a, length: +$('genLen').value, symbols: $('genSym').checked }); break;
       case 'sideRemove': send('action', { a: a, url: el.dataset.url }); break;
       case 'setSyncKey': send('action', { a: a, key: $('syncKey').value }); $('syncKey').value = ''; break;
+      case 'extStore': send('action', { a: a, url: $('extUrl').value }); $('extUrl').value = ''; break;
+      case 'extOptions': case 'extRemove': send('action', { a: a, id: el.dataset.id }); break;
       default: send('action', { a: a });
     }
   });

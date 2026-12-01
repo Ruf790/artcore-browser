@@ -103,6 +103,10 @@ namespace ArtCore.Browser.Core
         /// <summary>The next start brings the tabs back whatever "On start" says (after a restart for an update).</summary>
         public bool RestoreOnce { get; set; }
 
+        // extensions (2.4)
+        public bool ExtensionsOn { get; set; }
+        public List<ExtensionInfo> Extensions { get; set; } = new List<ExtensionInfo>();
+
         // window
         public double WinLeft { get; set; } = double.NaN;
         public double WinTop { get; set; } = double.NaN;
@@ -181,6 +185,7 @@ namespace ArtCore.Browser.Core
             if (PinnedTiles == null) PinnedTiles = new List<Tile>();
             if (HiddenTiles == null) HiddenTiles = new List<string>();
             if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
+            if (Extensions == null) Extensions = new List<ExtensionInfo>();
             if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
             if (Array.IndexOf(TabTools.SleepChoices, SleepAfterMinutes) < 0) SleepAfterMinutes = 30;
             if (SleepExcept == null) SleepExcept = new List<string>();
