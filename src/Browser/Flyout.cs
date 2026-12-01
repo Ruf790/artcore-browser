@@ -45,6 +45,7 @@ namespace ArtCore.Browser
             };
             _popup.Closed += (s, e) =>
             {
+                StopWatching();
                 _closedKind = Kind;
                 _closedAt = DateTime.UtcNow;
                 Kind = "";
@@ -80,6 +81,56 @@ namespace ArtCore.Browser
             if (_ui.Ready) _ui.Send(Init());
         }
 
+        // A menu opened from the page itself: Chromium's page window lives on another thread and takes the mouse capture back,
+        // so a popup that closes by itself (StaysOpen = false) shut on the first click inside it before the item got it.
+        // Such a menu stays open and closes on a click outside it, another program in front, or Escape.
+        DispatcherTimer? _watch;
+        bool _wasDown = true;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+        void WatchOutside()
+        {
+            _popup.StaysOpen = true;
+            _wasDown = true;     // the right button that opened the menu may still be down
+            if (_watch == null)
+            {
+                _watch = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
+                _watch.Tick += (s, e) => CheckOutside();
+            }
+            _watch.Start();
+        }
+
+        void StopWatching()
+        {
+            _watch?.Stop();
+            if (!_suggest) _popup.StaysOpen = false;
+        }
+
+        void CheckOutside()
+        {
+            if (!_popup.IsOpen) { StopWatching(); return; }
+            GetWindowThreadProcessId(GetForegroundWindow(), out var pid);
+            if (pid != (uint)System.Diagnostics.Process.GetCurrentProcess().Id) { Hide(); return; }
+            bool down = (GetAsyncKeyState(0x01) & 0x8000) != 0 || (GetAsyncKeyState(0x02) & 0x8000) != 0 || (GetAsyncKeyState(0x04) & 0x8000) != 0;
+            if (down && !_wasDown)
+            {
+                var c = System.Windows.Forms.Cursor.Position;
+                bool inside = false;
+                try
+                {
+                    var tl = _view.PointToScreen(new Point(0, 0));
+                    var br = _view.PointToScreen(new Point(_view.ActualWidth, _view.ActualHeight));
+                    inside = c.X >= tl.X && c.X < br.X && c.Y >= tl.Y && c.Y < br.Y;
+                }
+                catch (InvalidOperationException) { }
+                if (!inside) Hide();
+            }
+            _wasDown = down;
+        }
+
         public void Show(string kind, object data, Rect anchor, bool alignRight, bool atPoint)
         {
             // a second click on the button that opened the panel closes it (the click itself already closed it)
@@ -94,6 +145,8 @@ namespace ArtCore.Browser
             _atPoint = atPoint;
             _ui.Send(new { type = "show", kind, data });
             Position();
+            bool fromPage = kind == "pagemenu" || (_popup.IsOpen && _popup.StaysOpen && !_suggest);
+            if (fromPage && !_suggest) WatchOutside();
             if (!_popup.IsOpen) _popup.IsOpen = true;
             if (!_suggest) _w.Dispatcher.BeginInvoke(new Action(() => _view.Focus()), DispatcherPriority.Input);
         }
