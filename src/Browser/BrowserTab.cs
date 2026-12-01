@@ -34,6 +34,7 @@ namespace ArtCore.Browser
         /// <summary>The failed address while the error page is shown (the address bar keeps it).</summary>
         public string ErrorUrl { get; private set; } = "";
         public string PendingUrl { get; private set; }
+        public string PendingOrUrl() => DisplayUrl.Length > 0 ? DisplayUrl : PendingUrl;
         public TabGroup? Group { get; set; }
 
         // what the page script reported (main frame): language, an article to read, a video

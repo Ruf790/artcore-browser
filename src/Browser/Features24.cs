@@ -477,6 +477,16 @@ namespace ArtCore.Browser
             if (list.Count == 0) list.Add(new Sugg { kind = "none", text = Loc.T("scope.nothing"), url = "acb-scope:" + q });
         }
 
+        /// <summary>The self-test: what "@…" in the address bar offers (kind and address).</summary>
+        internal List<string> ScopedFor(string q)
+        {
+            var list = new List<Sugg>();
+            ScopedSuggestions(q, list);
+            return list.Select(x => x.kind + " " + x.url).ToList();
+        }
+
+        internal bool OpenSuggestion(string url) => OpenSpecial(url);
+
         /// <summary>Open tabs of all windows whose title or address has the text ("Switch to tab").</summary>
         List<Sugg> TabMatches(string q, int max)
         {
