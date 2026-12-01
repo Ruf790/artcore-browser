@@ -378,6 +378,9 @@ namespace ArtCore.Browser
                       "item=" + c5 + " overlay=" + overlay + " file=" + Capture.LastFile);
             }
 
+            // the page menu with the real mouse (2.3.3): right-click on the page, click an item
+            await RealMousePageMenu(w, tab);
+
             // a favorites-bar folder: subfolders open (2.3.1)
             var bf = App.Bookmarks.AddFolder("Selftest bar folder", App.Bookmarks.Bar);
             var sub = App.Bookmarks.AddFolder("Selftest subfolder", bf);
@@ -803,6 +806,68 @@ namespace ArtCore.Browser
             await Loaded(w.Active!);
             await Task.Delay(800);
             await Shot(w, dir, "23-light-settings-security.png");
+        }
+
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+        static async Task RealClick(System.Windows.Point screen, bool right)
+        {
+            SetCursorPos((int)screen.X, (int)screen.Y);
+            await Task.Delay(150);
+            mouse_event(right ? 0x0008u : 0x0002u, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(60);
+            mouse_event(right ? 0x0010u : 0x0004u, 0, 0, 0, UIntPtr.Zero);
+            await Task.Delay(300);
+        }
+
+        static async Task<System.Windows.Point?> FlyoutItem(MainWindow w, string selector)
+        {
+            var r = await w.Flyout.View.EvaluateScriptAsync("(function(){var e=document.querySelector(" + System.Text.Json.JsonSerializer.Serialize(selector) +
+                                                            ");if(!e)return '';var b=e.getBoundingClientRect();return (b.left+b.width/2)+','+(b.top+b.height/2);})()");
+            var v = r.Success ? r.Result as string : null;
+            if (string.IsNullOrEmpty(v)) return null;
+            var a = v!.Split(',');
+            var pt = new System.Windows.Point(double.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), double.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture));
+            return ((UIElement)w.Flyout.View).PointToScreen(pt);
+        }
+
+        static async Task RealMousePageMenu(MainWindow w, BrowserTab tab)
+        {
+            App.BringToFront(w);
+            await Task.Delay(1000);
+            var v = tab.View!;
+            var centre = v.PointToScreen(new System.Drawing.Point(v.Width / 3, v.Height / 2));
+            var at = new System.Windows.Point(centre.X, centre.Y);
+
+            // an item that opens another panel
+            await RealClick(at, true);
+            var open = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 4000);
+            await Task.Delay(700);
+            var qr = open ? await FlyoutItem(w, "[data-cmd=qr]") : null;
+            try
+            {
+                var tl = ((UIElement)w.Flyout.View).PointToScreen(new System.Windows.Point(0, 0));
+                Program.Trace("pagemenu at " + tl + " size " + ((FrameworkElement)w.Flyout.View).ActualWidth + "x" + ((FrameworkElement)w.Flyout.View).ActualHeight + " item " + qr);
+            }
+            catch (Exception ex) { Program.Trace("pagemenu pos: " + ex.Message); }
+            await w.Flyout.View.EvaluateScriptAsync("document.addEventListener('mousedown',function(e){CefSharp.PostMessage(JSON.stringify({type:'trace',text:'flyout mousedown '+e.clientX+','+e.clientY}));},true)");
+            if (qr != null) await RealClick(qr.Value, false);
+            Check("real mouse: page menu → QR code", open && qr != null && await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "qr", 4000),
+                  "menu=" + open + " item=" + qr + " kind=" + w.Flyout.Kind + " open=" + w.Flyout.IsOpen);
+            w.Flyout.Hide();
+            await Task.Delay(500);
+
+            // an item that acts on the page
+            await JsTrue(v, "(function(){window.__acbMark=1;return true;})()");
+            await RealClick(at, true);
+            open = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 4000);
+            await Task.Delay(700);
+            var reload = open ? await FlyoutItem(w, "[data-cmd=reload]") : null;
+            if (reload != null) await RealClick(reload.Value, false);
+            Check("real mouse: page menu → Refresh", open && reload != null && await JsWait(tab, "window.__acbMark===undefined", 6000),
+                  "menu=" + open + " item=" + reload + " open=" + w.Flyout.IsOpen);
+            await Loaded(tab);
         }
 
         [DllImport("user32.dll")]

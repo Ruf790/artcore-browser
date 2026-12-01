@@ -338,7 +338,7 @@ namespace ArtCore.Browser
         {
             var info = new PageMenuInfo
             {
-                Frame = frame, Browser = browser, Link = p.LinkUrl ?? "", LinkText = "", Src = p.SourceUrl ?? "",
+                MainFrame = frame == null || frame.IsMain, Link = p.LinkUrl ?? "", LinkText = "", Src = p.SourceUrl ?? "",
                 Media = p.MediaType.ToString().ToLowerInvariant(), Sel = (p.SelectionText ?? "").Trim(), Editable = p.IsEditable,
                 Edit = p.EditStateFlags, Misspelled = p.MisspelledWord ?? "", Suggestions = (p.DictionarySuggestions ?? new List<string>()).Take(5).ToList(),
                 X = p.XCoord, Y = p.YCoord, Screen = System.Windows.Forms.Cursor.Position,
