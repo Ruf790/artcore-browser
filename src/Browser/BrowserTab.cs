@@ -13,7 +13,8 @@ namespace ArtCore.Browser
     {
         static int _ids;
         public int Id { get; } = Interlocked.Increment(ref _ids);
-        public MainWindow Window { get; }
+        public MainWindow Window { get; private set; }
+        internal void MoveToWindow(MainWindow w) => Window = w;
         public FormsBrowser? View { get; private set; }
         public WebUi? PageUi { get; private set; }     // our own pages (new tab, settings) in this tab
         public string Url { get; private set; }
@@ -23,6 +24,9 @@ namespace ArtCore.Browser
         public bool Pinned { get; set; }
         public bool Muted { get; private set; }
         public bool Audible { get; private set; }
+        /// <summary>The page has a paused video or song (the "Now playing" panel shows it).</summary>
+        public bool MediaPaused { get; private set; }
+        public DateTime LastPlayed { get; set; }
         public bool CanBack { get; private set; }
         public bool CanForward { get; private set; }
         public int Zoom { get; private set; } = 100;
@@ -30,6 +34,7 @@ namespace ArtCore.Browser
         /// <summary>The failed address while the error page is shown (the address bar keeps it).</summary>
         public string ErrorUrl { get; private set; } = "";
         public string PendingUrl { get; private set; }
+        public string PendingOrUrl() => DisplayUrl.Length > 0 ? DisplayUrl : PendingUrl;
         public TabGroup? Group { get; set; }
 
         // what the page script reported (main frame): language, an article to read, a video
@@ -63,6 +68,8 @@ namespace ArtCore.Browser
         /// <summary>A sleeping tab: its page was closed to free memory; it loads again when the tab is opened.</summary>
         public bool Asleep { get; private set; }
         public DateTime LastActive { get; set; } = DateTime.UtcNow;
+        /// <summary>A small JPEG of the page (data: URL) for the hover preview on the tab.</summary>
+        public string Thumb { get; set; } = "";
         bool _restoreState;
         public bool IsNewTab => UrlInput.IsNewTab(Url);
         public bool IsSettings => UrlInput.IsSettings(Url);
@@ -109,7 +116,7 @@ namespace ArtCore.Browser
         {
             if (View != null) return;
             if (Asleep) { Asleep = false; _restoreState = Zoom != 100 || Muted; }
-            var b = new FormsBrowser(PendingUrl, Window.IsPrivate ? App.PrivateContext : null)
+            var b = new PageView(PendingUrl, Window.IsPrivate ? App.PrivateContext : null)
             {
                 Dock = System.Windows.Forms.DockStyle.Fill,
                 Visible = false,
@@ -227,6 +234,7 @@ namespace ArtCore.Browser
         public void CountBlocked()
         {
             Interlocked.Increment(ref _blocked);
+            if (!Window.IsPrivate) App.AdStats.Count(Host);
             if (_blockedDirty) return;
             _blockedDirty = true;
             // at most a few updates a second for pages with hundreds of ads
@@ -338,6 +346,7 @@ namespace ArtCore.Browser
                 if (App.Sites.Get(UrlInput.HostOf(url), "Sound") == "block") Ui(() => { if (!Muted) ToggleMute(); });
             }
             if (!http) return;
+            Ui(() => Window.OfferStoreInstall(this));
             var s = App.Settings;
             if (Window.IsPrivate) return;
             if (s.SavePasswords) e.Frame.ExecuteJavaScriptAsync(WebEnv.PasswordWatchScript);
@@ -396,9 +405,18 @@ namespace ArtCore.Browser
                         var m = doc.RootElement;
                         var type = WebUi.Str(m, "type");
                         // what any web page may tell us: sound playing, a sign-in to save
-                        if (type == "acb-audio") { Audible = WebUi.Bool(m, "on"); Window.OnTabChanged(this); return; }
+                        if (type == "acb-audio")
+                        {
+                            Audible = WebUi.Bool(m, "on");
+                            MediaPaused = WebUi.Bool(m, "paused");
+                            if (Audible) LastPlayed = DateTime.UtcNow;
+                            Window.OnTabChanged(this);
+                            App.MediaChanged();
+                            return;
+                        }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
                         if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
+                        if (type == "acb-pick" && main) { Window.OnPicked(this, WebUi.Str(m, "sel")); return; }
                         if (type == "acb-gesture" && main) { Window.RunGesture(this, WebUi.Str(m, "g")); return; }
                         if (type == "acb-page" && main)
                         {
@@ -523,7 +541,7 @@ namespace ArtCore.Browser
             Window.OnPipChanged(this);
         }
 
-        void ClosePip()
+        internal void ClosePip()
         {
             if (_pip == null) return;
             var p = _pip;

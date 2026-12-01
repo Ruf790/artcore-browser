@@ -42,6 +42,12 @@ namespace ArtCore.Browser
                 case "media": OpenFlyout("media", default(JsonElement)); break;
                 case "sleepOthers": case "closeDuplicates": case "saveSet": TabsCommand(cmd, default(JsonElement)); break;
                 case "clearData": AddTab(AppInfo.SettingsUrl + "privacy", true, t); break;
+                case "mediaToggle": case "mediaNext": case "mediaPrev": case "mediaStop": MediaKey(cmd); break;
+                case "alwaysOnTop": ToggleTopmost(); break;
+                case "nowPlaying": OpenFlyout("nowplaying", default(JsonElement)); break;
+                case "extensions": OpenSettings("extensions"); break;
+                case "groupBySite": TabsCommand("groupBySite", default(JsonElement)); break;
+                case "pickElement": if (t != null) PickElement(t); break;
             }
         }
 
@@ -316,7 +322,7 @@ namespace ArtCore.Browser
             "newTab", "newWindow", "newPrivate", "reopen", "savePage", "print", "printPreview", "capture", "readAloud", "reader", "translate",
             "split", "sidebar", "readingList", "addReading", "qr", "darkSite", "siteSettings", "taskManager", "historyPage", "downloads", "favorites",
             "settings", "profiles", "media", "pip", "sleepOthers", "closeDuplicates", "saveSet", "toggleVertical", "fullscreen", "devtools", "viewSource",
-            "clearData", "zoomIn", "zoomOut", "zoomReset", "find",
+            "clearData", "zoomIn", "zoomOut", "zoomReset", "find", "alwaysOnTop", "nowPlaying", "groupBySite", "pickElement", "extensions",
         };
 
         object PaletteData()

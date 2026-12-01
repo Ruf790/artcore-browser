@@ -3,7 +3,7 @@
 ; Expects the published program in dist\ArtCoreBrowser\.
 
 #define AppName      "ArtCore Browser"
-#define AppVersion   "2.3.4"
+#define AppVersion   "2.4.0"
 #define AppPublisher "ArtCore"
 #define AppURL       "https://github.com/Ruf790/artcore-browser"
 #define AppExe       "ArtCoreBrowser.exe"
@@ -108,7 +108,7 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; silent update from the browser itself: start it again afterwards
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: LaunchAfterSilent
 
 [InstallDelete]
 ; an older Chromium goes away completely (its file names change between versions)
@@ -118,3 +118,10 @@ Type: filesandordirs; Name: "{app}\ui"
 [UninstallDelete]
 ; Settings, favorites, passwords and the profile (%APPDATA% / %LOCALAPPDATA%\ArtCoreBrowser) are kept on purpose.
 Type: filesandordirs; Name: "{app}"
+
+[Code]
+{ a silent update started by the browser itself runs it again afterwards, unless it was installed when the browser closed (/NOLAUNCH) }
+function LaunchAfterSilent: Boolean;
+begin
+  Result := WizardSilent and (Pos('/NOLAUNCH', UpperCase(GetCmdTail)) = 0);
+end;

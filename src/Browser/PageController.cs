@@ -84,12 +84,12 @@ namespace ArtCore.Browser
                 case "newtab":
                     return new
                     {
-                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, priv = _w.IsPrivate,
-                        engine = s.Engine().Name, showTiles = s.NewTabShowTiles && !_w.IsPrivate, tiles = Tiles(),
+                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate, priv = _w.IsPrivate,
+                        engine = s.Engine().Name, showTiles = s.NewTabShowTiles && !_w.IsPrivate, tiles = Tiles(), bg = _w.IsPrivate ? null : NewTabLook.Background(),
                     };
                 case "settings":
                     var section = t.Url.Length > AppInfo.SettingsUrl.Length ? t.Url.Substring(AppInfo.SettingsUrl.Length).Trim('/') : "";
-                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark, settings = Values(), extra = Extra(), section };
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark, settings = Values(), extra = Extra(), section };
                 case "reader":
                 {
                     object? article = null;
@@ -99,21 +99,21 @@ namespace ArtCore.Browser
                     }
                     return new
                     {
-                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, article, source = t.DisplayUrl,
+                        type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate, article, source = t.DisplayUrl,
                         prefs = new { size = s.ReaderFontSize, theme = s.ReaderTheme, serif = s.ReaderSerif, width = s.ReaderWidth },
                     };
                 }
-                case "history": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, entries = HistoryEntries() };
-                case "tasks": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+                case "history": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate, entries = HistoryEntries() };
+                case "tasks": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
                 case "source":
                 {
                     var page = UrlInput.SourcePage(t.Url);
                     if (t.SourceText.Length == 0) _ = LoadSource(t, page);
-                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate, page,
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate, page,
                                  text = t.SourceText, loading = t.SourceText.Length == 0 };
                 }
                 default:
-                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
             }
         }
 
@@ -271,7 +271,7 @@ namespace ArtCore.Browser
                 ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
-                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
+                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["SystemMediaControls"] = s.SystemMediaControls, ["NewTabBackground"] = s.NewTabBackground, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
                 ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
@@ -299,6 +299,14 @@ namespace ArtCore.Browser
                 ["allowed"] = s.AdBlockAllowSites.ToList(),
                 ["dlFolder"] = Downloads.Folder(),
                 ["client"] = ArtCoreApps.FindClient(s.ClientPath),
+                ["extensions"] = ExtensionManager.Rows(),
+                ["accent"] = Theme.Accent,
+                ["toolbar"] = Toolbar.Layout(s).Select(x => new { x.id, x.mode, auto = Toolbar.CanAuto(x.id) }).ToList(),
+                ["adStats2"] = new
+                {
+                    total = App.AdStats.Data.Total.ToString("N0", Loc.Culture), since = App.AdStats.Data.Since.ToLocalTime().ToString("d", Loc.Culture),
+                    top = App.AdStats.Top(10).Select(x => new { x.host, x.count }).ToList(),
+                },
                 ["profiles"] = SafeProfiles().Select(p => new { id = p.Id, title = p.Title, browser = p.Browser, fav = p.HasBookmarks, hist = p.HasHistory, firefox = p.Firefox }).ToList(),
                 ["sleepChoices"] = TabTools.SleepChoices.Select(x => new { value = x.ToString(), name = x < 60 ? Loc.T("sleep.min", x) : Loc.T("sleep.hours", x / 60) }).ToList(),
                 ["about"] = new { version = AppInfo.Version, engine = CefSetup.EngineVersion, data = AppPaths.DataDir, portable = AppPaths.IsPortable },
@@ -403,6 +411,16 @@ namespace ArtCore.Browser
                 case "TorrentsToClient": s.TorrentsToClient = b; break;
                 case "MagnetsToClient": s.MagnetsToClient = b; break;
                 case "CheckUpdates": s.CheckUpdates = b; break;
+                case "AutoInstallUpdates": s.AutoInstallUpdates = b; break;
+                case "TabPreviews": s.TabPreviews = b; break;
+                case "NewTabBackground":
+                    s.NewTabBackground = str == "bing" || str == "image" ? str : "";
+                    if (s.NewTabBackground == "image" && !File.Exists(s.NewTabImage)) { s.NewTabBackground = ""; App.SaveSettings(); NewTabLook.PickImage(_w); }
+                    App.BroadcastPages();
+                    break;
+                case "SystemMediaControls": s.SystemMediaControls = b; _w.Toast(Loc.T("ext.restartAny"), "fa-rotate", Loc.T("upd.restart"), App.Restart, 15); break;
+                case "FreezeCollapsedGroups": s.FreezeCollapsedGroups = b; break;
+                case "ExtensionsOn": s.ExtensionsOn = b; _w.Toast(Loc.T("ext.restart"), "fa-puzzle-piece", Loc.T("upd.restart"), App.Restart, 15); break;
                 case "MediaButton": s.MediaButton = b; break;
                 case "PlayerQuality": s.PlayerQuality = int.TryParse(str, out var q) ? q : 1080; break;
                 case "TranslateTo": s.TranslateTo = str; break;
@@ -620,6 +638,23 @@ namespace ArtCore.Browser
                     break;
                 case "siteSet": App.Sites.Set(WebUi.Str(m, "host"), WebUi.Str(m, "perm"), WebUi.Str(m, "value")); Reply(t); break;
                 case "siteReset": App.Sites.Reset(WebUi.Str(m, "host")); Reply(t); break;
+                case "extStore": _w.ExtensionCommand("store", m, t); break;
+                case "extFolder": _w.ExtensionCommand("folder", m, t); break;
+                case "extOptions": _w.ExtensionCommand("options", m, t); break;
+                case "extRemove": _w.ExtensionCommand("remove", m, t); break;
+                case "extToggle": _w.ExtensionCommand("toggle", m, t); break;
+                case "extRestart": App.Restart(); break;
+                case "adStatsReset": App.AdStats.Reset(); Reply(t); break;
+                case "accent":
+                    s.AccentColor = WebUi.Str(m, "v");
+                    App.SaveSettings();
+                    App.ApplyTheme();
+                    break;
+                case "ntbPick": NewTabLook.PickImage(_w); Reply(t); break;
+                case "tbMode": Toolbar.SetMode(s, WebUi.Str(m, "id"), WebUi.Str(m, "mode")); App.SaveSettings(); App.ApplySettingsEverywhere(); break;
+                case "tbMove": Toolbar.Move(s, WebUi.Str(m, "id"), WebUi.Int(m, "d")); App.SaveSettings(); App.ApplySettingsEverywhere(); break;
+                case "tbReset": Toolbar.Reset(s); App.SaveSettings(); App.ApplySettingsEverywhere(); break;
+                case "extOpenStore": _w.AddTab("https://chromewebstore.google.com/"); break;
                 case "siteZoomReset":
                     App.Sites.SetZoom(WebUi.Str(m, "host"), 100);
                     Reply(t);

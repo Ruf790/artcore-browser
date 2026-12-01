@@ -242,6 +242,13 @@ namespace ArtCore.Browser
 
         static string? FindFixed(Keys k, bool ctrl, bool shift, bool alt, bool inPage)
         {
+            switch (k)
+            {
+                case Keys.MediaPlayPause: return App.Settings.SystemMediaControls ? null : "mediaToggle";
+                case Keys.MediaNextTrack: return App.Settings.SystemMediaControls ? null : "mediaNext";
+                case Keys.MediaPreviousTrack: return App.Settings.SystemMediaControls ? null : "mediaPrev";
+                case Keys.MediaStop: return App.Settings.SystemMediaControls ? null : "mediaStop";
+            }
             if (ctrl && !alt)
             {
                 switch (k)

@@ -70,6 +70,13 @@ namespace ArtCore.Browser
         {
             switch (cmd)
             {
+                case "groupBySite":
+                {
+                    Flyout.Hide();
+                    int n = GroupBySite();
+                    Toast(n > 0 ? Loc.T("grp.bySiteDone", n) : Loc.T("grp.bySiteNone"), "fa-layer-group");
+                    break;
+                }
                 case "sleepOthers":
                 {
                     Flyout.Hide();

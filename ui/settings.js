@@ -42,6 +42,8 @@
   }
 
   document.addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.ext) { send('action', { a: 'extToggle', id: e.target.dataset.ext, on: e.target.checked }); return; }
+    if (e.target.dataset && e.target.dataset.tb) { send('action', { a: 'tbMode', id: e.target.dataset.tb, mode: e.target.value }); return; }
     const el = e.target.closest('[data-set]');
     if (!el) return;
     let v;
@@ -90,6 +92,7 @@
         '<button class="btn btn-sm btn-primary" data-a="importProfile" data-id="' + esc(p.id) + '">' + esc(t('imp.do')) + '</button></li>';
     }).join('') : '<li class="list-group-item hint">' + esc(t('set.importNone')) + '</li>';
     renderV23(x);
+    renderV24(x);
     if (x.sleepChoices) $('sleepChoices').innerHTML = x.sleepChoices.map(function (q) { return '<option value="' + q.value + '">' + esc(q.name) + '</option>'; }).join('');
     if (x.about) {
       $('aVersion').textContent = t('about.version', x.about.version);
@@ -137,6 +140,52 @@
 
   const permVals = ['', 'allow', 'block'];
   let editAddr = null;
+  const ACCENTS = ['', '#0f6cbd', '#7a3cf0', '#c239b3', '#d13438', '#e3008c', '#ca5010', '#c19c00', '#107c10', '#038387', '#5c6b7a'];
+  function renderAccents(cur) {
+    $('accents').innerHTML = ACCENTS.map(function (c) {
+      return '<button class="gsw' + ((cur || '') === c ? ' on' : '') + '" data-a="accent" data-v="' + c + '" title="' + esc(c || t('acc.default')) + '" style="width:26px;height:26px;border-radius:50%;border:2px solid var(--bs-body-bg);' +
+        'outline:2px solid ' + ((cur || '') === c ? 'var(--bs-body-color)' : 'transparent') + ';background:' + (c || 'linear-gradient(135deg,#4f5bd5 50%,#8b96ff 50%)') + '"></button>';
+    }).join('');
+  }
+
+  const TBI = { split: 'fas fa-table-columns', read: 'fas fa-glasses', fav: 'far fa-bookmark', hist: 'fas fa-clock-rotate-left', now: 'fas fa-music',
+                ext: 'fas fa-puzzle-piece', capture: 'fas fa-camera', top: 'fas fa-thumbtack', dl: 'fas fa-download' };
+  function renderV24(x) {
+    if (x.accent !== undefined) renderAccents(x.accent);
+    if (x.toolbar) {
+      const n = x.toolbar.length;
+      $('tbList').innerHTML = x.toolbar.map(function (b, i) {
+        return '<li class="list-group-item d-flex align-items-center gap-3 py-1"><i class="' + TBI[b.id] + ' text-body-secondary" style="width:18px;text-align:center"></i>' +
+          '<span class="flex-grow-1 text-truncate" style="min-width:0">' + esc(t('tb.' + b.id)) + '</span>' +
+          '<select class="form-select form-select-sm" style="width:auto" data-tb="' + b.id + '">' +
+          '<option value="show"' + (b.mode === 'show' ? ' selected' : '') + '>' + esc(t('tb.show')) + '</option>' +
+          (b.auto ? '<option value="auto"' + (b.mode === 'auto' ? ' selected' : '') + '>' + esc(t('tb.auto')) + '</option>' : '') +
+          '<option value="hide"' + (b.mode === 'hide' ? ' selected' : '') + '>' + esc(t('tb.hide')) + '</option></select>' +
+          '<button class="btn btn-sm btn-link px-1" data-a="tbMove" data-id="' + b.id + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '><i class="fas fa-arrow-up"></i></button>' +
+          '<button class="btn btn-sm btn-link px-1" data-a="tbMove" data-id="' + b.id + '" data-d="1"' + (i === n - 1 ? ' disabled' : '') + '><i class="fas fa-arrow-down"></i></button></li>';
+      }).join('');
+    }
+    if (x.adStats2) {
+      $('stTotal').textContent = t('stats.total', x.adStats2.total);
+      $('stSince').textContent = t('stats.since', x.adStats2.since);
+      $('stTop').innerHTML = x.adStats2.top.length ? x.adStats2.top.map(function (r) {
+        return '<tr><td>' + acb.icon('', r.host, 'https://' + r.host, 16) + ' <span class="ms-1">' + esc(r.host) + '</span></td><td class="text-end fw-semibold">' + r.count.toLocaleString() + '</td></tr>';
+      }).join('') : '<tr><td class="hint">' + esc(t('stats.none')) + '</td></tr>';
+    }
+    if (x.extensions) {
+      $('extList').innerHTML = x.extensions.length ? x.extensions.map(function (e) {
+        return '<li class="list-group-item d-flex align-items-center gap-3">' +
+          (e.icon ? '<img src="' + e.icon + '" width="28" height="28" style="border-radius:6px">' : '<i class="fas fa-puzzle-piece fa-lg text-body-secondary" style="width:28px;text-align:center"></i>') +
+          '<div class="flex-grow-1 overflow-hidden"><div class="fw-semibold">' + esc(e.name) + ' <span class="small text-body-secondary fw-normal">' + esc(e.version) +
+          (e.source === 'folder' ? ' · ' + esc(t('ext.unpacked')) : '') + '</span></div>' +
+          '<div class="small text-body-secondary text-truncate">' + esc(e.missing ? t('ext.missing') : e.description) + '</div></div>' +
+          (e.options ? '<button class="btn btn-sm btn-link" data-a="extOptions" data-id="' + e.id + '">' + esc(t('ext.options')) + '</button>' : '') +
+          '<div class="form-switch"><input class="form-check-input" type="checkbox" data-ext="' + e.id + '"' + (e.enabled ? ' checked' : '') + '></div>' +
+          '<button class="btn btn-sm btn-link text-danger" data-a="extRemove" data-id="' + e.id + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></li>';
+      }).join('') : '<li class="list-group-item hint">' + esc(t('ext.none')) + '</li>';
+    }
+  }
+
   function renderV23(x) {
     // sites
     const names = x.permNames || {};
@@ -313,6 +362,10 @@
       case 'genPassword': send('action', { a: a, length: +$('genLen').value, symbols: $('genSym').checked }); break;
       case 'sideRemove': send('action', { a: a, url: el.dataset.url }); break;
       case 'setSyncKey': send('action', { a: a, key: $('syncKey').value }); $('syncKey').value = ''; break;
+      case 'extStore': send('action', { a: a, url: $('extUrl').value }); $('extUrl').value = ''; break;
+      case 'extOptions': case 'extRemove': send('action', { a: a, id: el.dataset.id }); break;
+      case 'accent': renderAccents(el.dataset.v); send('action', { a: a, v: el.dataset.v }); break;
+      case 'tbMove': send('action', { a: a, id: el.dataset.id, d: +el.dataset.d }); break;
       default: send('action', { a: a });
     }
   });

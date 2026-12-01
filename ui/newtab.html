@@ -22,6 +22,14 @@
   .private-ntp { background: radial-gradient(900px 500px at 50% -10%, rgba(124,77,255,.35), transparent 65%), #17141f !important; }
   .tiles { grid-template-columns: repeat(auto-fill, 108px); width: min(640px, 90%); justify-content: center; }
   footer { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--ac-muted); }
+  body.has-bg { background: #222 center / cover no-repeat fixed; }
+  body.has-bg::before { content: ""; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.05) 40%, rgba(0,0,0,.35)); pointer-events: none; }
+  body.has-bg .ntp { position: relative; background: transparent !important; }
+  body.has-bg .brand .n, body.has-bg footer { color: #fff !important; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
+  body.has-bg .tile { background: rgba(255,255,255,.88); backdrop-filter: blur(6px); }
+  [data-bs-theme=dark] body.has-bg .tile { background: rgba(30,30,36,.82); }
+  .bg-credit { position: fixed; right: 14px; bottom: 10px; max-width: 46%; font-size: 11.5px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); text-decoration: none; opacity: .85; }
+  .bg-credit:hover { opacity: 1; text-decoration: underline; color: #fff; }
 </style>
 </head>
 <body data-page="newtab">
@@ -51,6 +59,14 @@
     document.title = t('tab.new');
     const p = !!m.priv;
     document.getElementById('ntp').classList.toggle('private-ntp', p);
+    const bg = m.bg;
+    document.body.classList.toggle('has-bg', !!bg);
+    document.body.style.backgroundImage = bg ? 'url("' + bg.url.replace(/"/g, '%22') + '")' : '';
+    let cr = document.getElementById('bgCredit');
+    if (!cr) { cr = document.createElement('a'); cr.id = 'bgCredit'; cr.className = 'bg-credit'; document.body.appendChild(cr); }
+    cr.textContent = bg && bg.credit ? bg.credit : '';
+    cr.href = bg && bg.link ? bg.link : '#';
+    cr.classList.toggle('d-none', !(bg && bg.credit));
     document.getElementById('priv').classList.toggle('d-none', !p);
     document.getElementById('q').placeholder = p ? t('newtab.searchPrivate', m.engine) : t('newtab.search', m.engine);
     const box = document.getElementById('tiles');

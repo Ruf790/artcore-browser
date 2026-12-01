@@ -192,9 +192,41 @@ namespace ArtCore.Browser
 
         /// <summary>Tells the browser when the page plays sound (for the speaker icon on the tab).</summary>
         public const string AudioWatchScript =
-            "(function(){if(window.__acbAudio)return;window.__acbAudio=1;var last=null;setInterval(function(){var on=false;" +
-            "document.querySelectorAll('video,audio').forEach(function(m){if(!m.paused&&!m.muted&&m.volume>0&&m.readyState>2)on=true;});" +
-            "if(on!==last){last=on;try{CefSharp.PostMessage(JSON.stringify({type:'acb-audio',on:on}));}catch(e){}}},1000);})();";
+            "(function(){if(window.__acbAudio)return;window.__acbAudio=1;var last=null;setInterval(function(){var on=false,paused=false;" +
+            "document.querySelectorAll('video,audio').forEach(function(m){if(!m.paused&&!m.muted&&m.volume>0&&m.readyState>2)on=true;" +
+            "else if(m.paused&&m.currentTime>1&&!m.ended)paused=true;});var k=on+'|'+paused;" +
+            "if(k!==last){last=k;try{CefSharp.PostMessage(JSON.stringify({type:'acb-audio',on:on,paused:paused&&!on}));}catch(e){}}},1000);})();";
+
+        /// <summary>"Hide an element": the element under the mouse is outlined; a click hides it for good (a rule for the site).</summary>
+        public static string PickerScript(string hint) =>
+            "(function(hint){if(window.__acbPick)return;window.__acbPick=1;var box=document.createElement('div');" +
+            "box.style.cssText='position:fixed;z-index:2147483646;pointer-events:none;background:rgba(122,60,240,.18);outline:2px solid #7a3cf0;border-radius:3px;display:none';" +
+            "var h=document.createElement('div');h.textContent=hint;h.style.cssText='position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:2147483647;background:#1f1f25;color:#fff;" +
+            "font:13px Segoe UI,sans-serif;padding:7px 14px;border-radius:8px;pointer-events:none';document.documentElement.appendChild(box);document.documentElement.appendChild(h);" +
+            "var cur=null;function esc(s){return window.CSS&&CSS.escape?CSS.escape(s):s.replace(/[^\\w-]/g,'\\\\$&');}" +
+            "function sel(e){var parts=[];while(e&&e.nodeType===1&&e!==document.documentElement&&parts.length<5){if(e.id&&!/\\d{3,}/.test(e.id)){parts.unshift('#'+esc(e.id));break;}" +
+            "var p=e.tagName.toLowerCase();var cls=Array.prototype.filter.call(e.classList,function(c){return !/\\d{3,}|^(active|show|open|hover|focus)$/.test(c);}).slice(0,2);" +
+            "if(cls.length)p+='.'+cls.map(esc).join('.');var par=e.parentElement;if(par){var same=Array.prototype.filter.call(par.children,function(x){return x.tagName===e.tagName;});" +
+            "if(same.length>1&&!cls.length)p+=':nth-of-type('+(same.indexOf(e)+1)+')';}parts.unshift(p);e=par;}return parts.join(' > ');}" +
+            "function move(ev){var e=document.elementFromPoint(ev.clientX,ev.clientY);if(!e||e===box||e===h)return;cur=e;var r=e.getBoundingClientRect();" +
+            "box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px';}" +
+            "function done(s){window.__acbPick=0;box.remove();h.remove();document.removeEventListener('mousemove',move,true);document.removeEventListener('click',click,true);" +
+            "document.removeEventListener('keydown',key,true);CefSharp.PostMessage(JSON.stringify({type:'acb-pick',sel:s}));}" +
+            "function click(ev){ev.preventDefault();ev.stopPropagation();if(cur){var s=sel(cur);cur.style.setProperty('display','none','important');done(s);}}" +
+            "function key(ev){if(ev.key==='Escape'){ev.preventDefault();done('');}}" +
+            "document.addEventListener('mousemove',move,true);document.addEventListener('click',click,true);document.addEventListener('keydown',key,true);})(" + JsonSerializer.Serialize(hint) + ")";
+
+        /// <summary>Media keys and the "Now playing" panel: play / pause, next, previous on the page.</summary>
+        public static string MediaScript(string cmd) =>
+            "(function(c){var ms=Array.prototype.slice.call(document.querySelectorAll('video,audio'));" +
+            "var playing=ms.filter(function(m){return !m.paused;})[0];var cand=playing||ms.filter(function(m){return m.currentTime>0;})[0]||ms[0];" +
+            "function click(sel){var e=document.querySelector(sel);if(e){e.click();return true;}return false;}" +
+            "if(c==='toggle'){if(playing){playing.pause();return 'paused';}if(cand){cand.play();return 'playing';}return '';}" +
+            "if(c==='pause'){ms.forEach(function(m){m.pause();});return 'paused';}" +
+            "if(c==='next'){if(click('.ytp-next-button')||click('[data-testid=control-button-skip-forward]')||click('button[aria-label*=\"Next\" i]')||click('button[aria-label*=\"Следующ\" i]'))return 'next';" +
+            "if(cand){cand.currentTime=Math.min(cand.duration||1e9,cand.currentTime+10);return 'seek';}return '';}" +
+            "if(c==='prev'){if(click('[data-testid=control-button-skip-back]')||click('button[aria-label*=\"Previous\" i]')||click('button[aria-label*=\"Предыдущ\" i]'))return 'prev';" +
+            "if(cand){cand.currentTime=Math.max(0,cand.currentTime-10);return 'seek';}return '';}return '';})(" + JsonSerializer.Serialize(cmd) + ")";
 
         /// <summary>Catches a sign-in (form with a password) so the browser can offer to save it.</summary>
         public const string PasswordWatchScript =

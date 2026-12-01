@@ -19,6 +19,7 @@ window.acb = (function () {
     if (m.strings) { strings = m.strings; }
     if (m.lang) { lang = m.lang; document.documentElement.lang = lang; }
     if (typeof m.dark === 'boolean') theme(m.dark);
+    if (typeof m.accent === 'string') accent(m.accent, document.documentElement.dataset.bsTheme === 'dark');
     if (m.strings) applyTexts(document);
     (handlers[m.type] || []).forEach(function (f) {
       try { f(m); } catch (e) { console.error(e); }
@@ -41,6 +42,18 @@ window.acb = (function () {
   }
 
   function theme(dark) { document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light'; }
+
+  // the accent colour from Settings; in the dark theme a lighter shade of it
+  function accent(hex, dark) {
+    const st = document.documentElement.style;
+    const names = ['--bs-primary', '--bs-primary-rgb', '--bs-link-color', '--bs-link-color-rgb', '--bs-link-hover-color'];
+    if (!/^#[0-9a-f]{6}$/i.test(hex || '')) { names.forEach(function (n) { st.removeProperty(n); }); return; }
+    let r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
+    if (dark) { r = Math.round(r + (255 - r) * 0.35); g = Math.round(g + (255 - g) * 0.35); b = Math.round(b + (255 - b) * 0.35); }
+    const c = 'rgb(' + r + ',' + g + ',' + b + ')', rgb = r + ',' + g + ',' + b;
+    st.setProperty('--bs-primary', c); st.setProperty('--bs-primary-rgb', rgb);
+    st.setProperty('--bs-link-color', c); st.setProperty('--bs-link-color-rgb', rgb); st.setProperty('--bs-link-hover-color', c);
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {

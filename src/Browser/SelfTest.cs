@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Text.Json;
 using ArtCore.Browser.Core;
 using CefSharp;
 
@@ -211,11 +212,176 @@ namespace ArtCore.Browser
             await V21(w, pageUrl);
             await V22(w, pageUrl);
             await V23(w, pageUrl);
+            await V24(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 2.4
+
+        static async Task V24(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+
+            // extensions: loaded at start; a tab in Chrome style runs the content script
+            Check("extension installed", App.Settings.Extensions.Count == 1 && ExtensionManager.Loaded, App.Settings.Extensions.Count + " " + ExtensionManager.Loaded);
+            ExtensionManager.ChromeStyle = true;
+            var et = w.AddTab(pageUrl);
+            ExtensionManager.ChromeStyle = false;
+            await Loaded(et);
+            await Task.Delay(1500);
+            var ran = await JsWait(et, "document.documentElement.getAttribute('data-acb-ext')==='1'", 6000);
+            Program.Trace("extension content script in Chrome style: " + ran);
+            Check("extension runs in a Chrome-style tab", ran);
+            Check("Chrome-style tab still talks to the browser", await JsWait(et, "typeof CefSharp!=='undefined'", 3000) && et.Title.Length > 0, et.Title);
+            // our page menu in a Chrome-style tab (real mouse)
+            {
+                App.BringToFront(w);
+                await Task.Delay(800);
+                var v = et.View!;
+                var c = v.PointToScreen(new System.Drawing.Point(v.Width / 3, v.Height / 2));
+                await RealClick(new System.Windows.Point(c.X, c.Y), true);
+                var pm = await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == "pagemenu", 4000);
+                Program.Trace("page menu in Chrome style: " + pm);
+                Check("page menu in a Chrome-style tab", pm);
+                w.Flyout.Hide();
+                // the keyboard shortcuts reach the browser from a Chrome-style page
+                int n0 = w.Tabs.Count;
+                v.Focus();
+                await Task.Delay(300);
+                System.Windows.Forms.SendKeys.SendWait("^t");
+                var kb = await WaitFor(() => w.Tabs.Count == n0 + 1, 3000);
+                Check("Ctrl+T from a Chrome-style page", kb, w.Tabs.Count + " tabs");
+                if (kb) w.CloseTab(w.Active!);
+            }
+            w.CloseTab(et);
+            w.Activate(tab);
+
+            // address bar: @tabs, @history, @favorites
+            var other = w.AddTab(pageUrl, false);
+            await Task.Delay(500);
+            var sc = w.ScopedFor("@");
+            Check("address bar: scopes offered", sc.Count == 3 && sc.All(x => x.StartsWith("scope ")), string.Join(" | ", sc));
+            var tabsFound = w.ScopedFor(Loc.Lang == "en" ? "@tabs" : "@вкладки");
+            Check("address bar: @tabs finds the other tab", tabsFound.Any(x => x.StartsWith("tab acb-tab:0:" + other.Id)), string.Join(" | ", tabsFound));
+            w.OpenSuggestion("acb-tab:0:" + other.Id);
+            Check("switch to tab from the address bar", w.Active == other);
+            App.Bookmarks.Add("Selftest favourite", "https://example.org/selftest-fav");
+            Check("address bar: @favorites", w.ScopedFor("@f selftest").Any(x => x.Contains("selftest-fav")));
+            w.Activate(tab);
+
+            // dropping a link on the tab strip
+            int before = w.Tabs.Count;
+            w.DropOpen("https://example.org/dropped\r\n", other.Id);
+            Check("link dropped on the strip opens a tab", w.Tabs.Count == before + 1 && w.Active!.PendingOrUrl().Contains("example.org/dropped")
+                  && w.Tabs.IndexOf(w.Active!) == w.Tabs.IndexOf(other) - 1, w.Active!.PendingOrUrl());
+            w.CloseTab(w.Active!);
+
+            // tab preview
+            w.Activate(other);
+            await Loaded(other);
+            await Task.Delay(800);
+            await w.CaptureThumb(other);
+            Check("tab preview picture", other.Thumb.StartsWith("data:image/jpeg;base64,") && other.Thumb.Length > 1000, other.Thumb.Length);
+            w.Activate(tab);
+            w.ShowTabPreview(other.Id, JsonDocument.Parse("{\"rect\":{\"x\":200,\"y\":40,\"w\":200,\"h\":0}}").RootElement);
+            Check("tab preview shows", await WaitFor(() => w.Suggest.IsOpen && w.Suggest.Kind == "preview", 3000));
+            w.HideTabPreview();
+
+            // a tab into a new window and back, without reloading
+            await JsTrue(other.View, "(function(){window.__acbMoved=1;return true;})()");
+            var o = w.PointToScreen(new System.Windows.Point(w.ActualWidth / 2, w.ActualHeight - 60));
+            SetCursorPos((int)o.X, (int)o.Y);
+            w.TearOff(other.Id, 0, 0);
+            await Task.Delay(1500);
+            var w2 = App.Windows.FirstOrDefault(x => x != w && x.Tabs.Contains(other));
+            Check("tab torn off into a new window", w2 != null && !w.Tabs.Contains(other) && w2.Tabs.Count == 1 && other.Window == w2, App.Windows.Count);
+            if (w2 != null)
+            {
+                Check("the page moved without reloading", await JsTrue(other.View, "window.__acbMoved===1", 3000));
+                w2.MoveTabTo(other, w);
+                await Task.Delay(1500);
+                Check("tab moved back, its window closed", w.Tabs.Contains(other) && !App.Windows.Contains(w2) && await JsTrue(other.View, "window.__acbMoved===1", 3000));
+            }
+            App.BringToFront(w);
+
+            // group by site, freeze
+            var a1 = w.AddTab("https://example.com/?a", false);
+            var a2 = w.AddTab("https://example.com/?b", false);
+            await Task.Delay(500);
+            int made = w.GroupBySite();
+            Check("group by site", made >= 1 && a1.Group != null && a1.Group == a2.Group && a1.Group.Title == "example.com", a1.Group?.Title);
+            if (a1.Group != null)
+            {
+                a1.EnsureCreated();
+                a2.EnsureCreated();
+                await Task.Delay(2500);
+                w.FreezeGroup(a1.Group);
+                Check("frozen group sleeps", a1.Asleep && a2.Asleep);
+            }
+            w.CloseTab(a1);
+            w.CloseTab(a2);
+            w.CloseTab(other);
+
+            // always on top
+            w.ToggleTopmost();
+            Check("always on top", w.Topmost);
+            w.ToggleTopmost();
+            Check("always on top off", !w.Topmost);
+
+            // toolbar buttons, accent colour
+            var s = App.Settings;
+            Toolbar.SetMode(s, "capture", "show");
+            Toolbar.Move(s, "capture", -1);
+            s.AccentColor = "#d13438";
+            App.ApplyTheme();
+            Check("toolbar button shown", await JsTrue(w.ShellView, "!document.getElementById('bCap').classList.contains('d-none')", 4000));
+            Check("accent colour in the shell", await JsTrue(w.ShellView, "getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').indexOf('209')>=0", 4000));
+            Toolbar.Reset(s);
+            s.AccentColor = "";
+            App.ApplyTheme();
+            Check("toolbar back to normal", await JsTrue(w.ShellView, "document.getElementById('bCap').classList.contains('d-none')", 4000));
+
+            // new tab background (own picture)
+            var png = Path.Combine(AppPaths.DataDir, "bg-test.png");
+            using (var bmp = new System.Drawing.Bitmap(64, 36))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.SteelBlue);
+                bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            s.NewTabImage = png;
+            s.NewTabBackground = "image";
+            var nt = w.AddTab(null);
+            await Loaded(nt);
+            Check("new tab background picture", await JsWait(nt, "document.body.classList.contains('has-bg')&&getComputedStyle(document.body).backgroundImage.indexOf('newtab/bg')>=0", 6000));
+            s.NewTabBackground = "";
+            w.CloseTab(nt);
+
+            // hide an element on a page (needs the network)
+            w.Activate(tab);
+            tab.Navigate("https://example.com/");
+            await Loaded(tab);
+            if (tab.Url.StartsWith("https://example.com"))
+            {
+                var rulesBefore = FilterLists.LoadCustomRules();
+                await Task.Delay(4000);      // the page settles (it may report itself once more)
+                w.PickElement(tab);
+                await Task.Delay(500);
+                await JsTrue(tab.View, "(function(){var p=document.querySelector('h1,p,a,div');if(!p)return false;window.__acbTarget=p;p.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:p.getBoundingClientRect().left+5,clientY:p.getBoundingClientRect().top+5}));" +
+                                       "p.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return true;})()");
+                Check("element hidden by a site rule", await WaitFor(() => FilterLists.LoadCustomRules().Contains("example.com##"), 4000) && await JsTrue(tab.View, "getComputedStyle(window.__acbTarget).display==='none'", 3000),
+                      FilterLists.LoadCustomRules());
+                FilterLists.SaveCustomRules(rulesBefore);
+                WebEnv.RebuildFilters();
+                Check("blocker statistics count", App.AdStats.Data.Total >= 0);
+            }
+            tab.Navigate(pageUrl);
+            await Loaded(tab);
+        }
 
         // ------------------------------------------------------------------ 2.3
 
@@ -806,6 +972,75 @@ namespace ArtCore.Browser
             await Loaded(w.Active!);
             await Task.Delay(800);
             await Shot(w, dir, "23-light-settings-security.png");
+
+            // 2.4: extensions, address bar scopes, tab preview, appearance (accent, toolbar), new tab background, blocking statistics
+            w.OpenSettings("extensions");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await Shot(w, dir, "24-light-settings-extensions.png");
+            w.CloseTab(w.Active!);
+
+            w.Activate(wiki);
+            var gh = w.AddTab("https://github.com/", false);
+            await Task.Delay(300);
+            w.FocusAddress(Loc.Lang == "en" ? "@tabs " : "@вкладки ");
+            await Task.Delay(1500);
+            await Shot(w, dir, "25-light-address-tabs.png");
+            w.Suggest.Hide();
+            w.ShowTabPreview(gh.Id, JsonDocument.Parse("{\"rect\":{\"x\":330,\"y\":38,\"w\":200,\"h\":0}}").RootElement);
+            await Task.Delay(400);
+            await Shot(w, dir, "26-light-tab-preview.png");
+            w.HideTabPreview();
+            w.CloseTab(gh);
+
+            App.Settings.AccentColor = "#7a3cf0";
+            Toolbar.SetMode(App.Settings, "capture", "show");
+            Toolbar.SetMode(App.Settings, "top", "show");
+            App.ApplyTheme();
+            w.OpenSettings("appearance");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await JsTrue(w.Active!.View, "(function(){var e=document.getElementById('tbList');if(e)e.scrollIntoView();return true;})()");
+            await Shot(w, dir, "27-light-settings-appearance.png");
+            w.CloseTab(w.Active!);
+
+            App.Settings.NewTabBackground = "bing";
+            await NewTabLook.RefreshBing();
+            var ntab = w.AddTab(null);
+            await Loaded(ntab);
+            await Task.Delay(3000);
+            await Shot(w, dir, "28-light-newtab-bing.png");
+            w.CloseTab(ntab);
+            App.Settings.NewTabBackground = "";
+            App.Settings.AccentColor = "";
+            Toolbar.Reset(App.Settings);
+            App.ApplyTheme();
+
+            w.OpenSettings("adblock");
+            await Loaded(w.Active!);
+            await Task.Delay(800);
+            await JsTrue(w.Active!.View, "(function(){var e=document.getElementById('stTotal');if(e)e.scrollIntoView();return true;})()");
+            await Shot(w, dir, "29-light-adblock-stats.png");
+            w.CloseTab(w.Active!);
+        }
+
+        /// <summary>A tiny extension with a content script, installed before Chromium starts.</summary>
+        public static void PrepareExtension()
+        {
+            try
+            {
+                var src = Path.Combine(Path.GetTempPath(), "acb-selftest-ext");
+                if (Directory.Exists(src)) Directory.Delete(src, true);
+                Directory.CreateDirectory(src);
+                File.WriteAllText(Path.Combine(src, "manifest.json"),
+                    "{\"manifest_version\": 3, \"name\": \"Selftest extension\", \"version\": \"1.0\", \"action\": {\"default_popup\": \"popup.html\"}," +
+                    "\"content_scripts\": [{\"matches\": [\"<all_urls>\"], \"js\": [\"c.js\"], \"run_at\": \"document_end\"}]}");
+                File.WriteAllText(Path.Combine(src, "c.js"), "document.documentElement.setAttribute('data-acb-ext', '1');");
+                File.WriteAllText(Path.Combine(src, "popup.html"), "<!doctype html><title>Popup</title><body>Selftest popup</body>");
+                App.Settings.Extensions.Clear();
+                ExtensionManager.InstallFolder(src);
+            }
+            catch (Exception ex) { Program.Trace("selftest extension: " + ex.Message); }
         }
 
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);

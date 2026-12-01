@@ -104,6 +104,7 @@ namespace ArtCore.Browser
             switch (type)
             {
                 case "newTab": Flyout.Hide(); AddTab(null); break;
+                case "restartUpdate": Flyout.Hide(); App.RestartForUpdate(); break;
                 case "newWindow": Flyout.Hide(); App.OpenWindow(false, null); break;
                 case "newPrivate": Flyout.Hide(); App.OpenWindow(true, null); break;
                 case "zoom":
@@ -201,6 +202,17 @@ namespace ArtCore.Browser
                 case "capture": Flyout.Hide(); CaptureCommand(WebUi.Str(m, "mode")); break;
                 case "tabs": TabsCommand(WebUi.Str(m, "cmd"), m); break;
                 case "trace": if (App.SelfTestMode) Program.Trace(WebUi.Str(m, "text")); break;
+                case "ext": ExtensionCommand(WebUi.Str(m, "cmd"), m); break;
+                case "np": MediaCommand(m); break;
+                case "onTop": Flyout.Hide(); ToggleTopmost(); break;
+                case "tearOff": TearOff(WebUi.Int(m, "id"), WebUi.Num(m, "sx"), WebUi.Num(m, "sy")); break;
+                case "dropOpen": DropOpen(WebUi.Str(m, "text"), WebUi.Int(m, "before")); break;
+                case "tabPreview": ShowTabPreview(WebUi.Int(m, "id"), m); break;
+                case "tabPreviewHide": HideTabPreview(); break;
+                case "tabCentres":
+                    _tabCentres = m.TryGetProperty("xs", out var xs) && xs.ValueKind == JsonValueKind.Array
+                        ? xs.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.Number).Select(v => v.GetDouble()).ToList() : new List<double>();
+                    break;
                 case "pm": PageMenuCommand(WebUi.Str(m, "cmd"), m); break;
                 case "side": SideCommand(WebUi.Str(m, "cmd"), m); break;
                 case "run": if (!(WebUi.Str(m, "kind") == "cmd" && OpensPanel.Contains(WebUi.Str(m, "cmd")))) Flyout.Hide(); RunPalette(m); break;
@@ -375,6 +387,8 @@ namespace ArtCore.Browser
         {
             var sel = Suggest.IsOpen && Suggest.Kind == "suggest" && _suggSel > 0 && _suggSel < _sugg.Count ? _sugg[_suggSel].url : null;
             Suggest.Hide();
+            if (sel != null && OpenSpecial(sel)) return;
+            if (sel == null && text.Trim().StartsWith("@") && _sugg.Count > 0 && OpenSpecial(_sugg[0].url)) return;
             var kw = sel == null ? SearchKeywords.Expand(text, App.Settings.KeywordList()) : null;
             var url = sel ?? (kw != null ? kw.Value.url : UrlInput.Resolve(text, App.Settings.Engine()));
             Navigate(url, newTab);
@@ -396,6 +410,7 @@ namespace ArtCore.Browser
         {
             var url = WebUi.Str(m, "url");
             if (url.Length == 0) return;
+            if (OpenSpecial(url)) return;
             Flyout.Hide();
             Suggest.Hide();
             if (WebUi.Bool(m, "window")) App.OpenWindow(false, new[] { url });
@@ -539,7 +554,8 @@ namespace ArtCore.Browser
             var s = App.Settings;
             switch (kind)
             {
-                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader) };
+                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader), update = App.Ready?.Version ?? "",
+                                          onTop = Topmost };
                 case "groupmenu":
                 {
                     var g = GroupById(WebUi.Str(m, "gid"));
@@ -640,13 +656,15 @@ namespace ArtCore.Browser
                     {
                         host = t.Host.Length > 0 ? t.Host : t.DisplayUrl, secure = t.IsSecure,
                         file = t.DisplayUrl.StartsWith("file:", StringComparison.OrdinalIgnoreCase),
-                        adOn = s.AdBlock, adHere = s.AdBlock && !s.IsAdBlockAllowed(t.Host), blocked = t.Blocked, popups = t.Popups,
+                        adOn = s.AdBlock, adHere = s.AdBlock && !s.IsAdBlockAllowed(t.Host), blocked = t.Blocked, popups = t.Popups, blockedSite = App.AdStats.Site(t.Host),
                         logins = App.Passwords.For(t.DisplayUrl).Count,
                         web = t.IsWeb, dark = WebEnv.DarkFor(t.Host), zoom = App.Sites.Zoom(t.Host),
                         perms = SiteSetting.Permissions.Select(p => new { key = p, value = App.Sites.Get(t.Host, p), name = Loc.T("perm." + p) }).ToList(),
                     };
                 }
                 case "qr": return new { url = t?.DisplayUrl ?? "", title = t?.DisplayTitle ?? "" };
+                case "extensions": return new { list = ExtensionManager.Rows() };
+                case "nowplaying": return NowPlayingData();
                 case "reading":
                     return new
                     {
@@ -697,6 +715,14 @@ namespace ArtCore.Browser
             if (q.Length == 0) { Suggest.Hide(); return; }
             var engine = App.Settings.Engine();
             var list = new List<Sugg>();
+            if (q.StartsWith("@"))
+            {
+                ScopedSuggestions(q, list);
+                _sugg = list;
+                _suggSel = 0;
+                if (list.Count == 0) Suggest.Hide(); else ShowSuggest();
+                return;
+            }
             var kw = SearchKeywords.Expand(q, App.Settings.KeywordList());
             if (kw != null)
                 list.Add(new Sugg { kind = "search", text = q.Substring(q.IndexOf(' ') + 1), detail = Loc.T("address.searchIn", kw.Value.kw.Name), url = kw.Value.url });
@@ -704,6 +730,7 @@ namespace ArtCore.Browser
                 list.Add(new Sugg { kind = "go", text = q, detail = Loc.T("address.open"), url = url });
             list.Add(new Sugg { kind = "search", text = q, detail = Loc.T("address.searchIn", engine.Name), url = engine.UrlFor(q) });
             var seen = new HashSet<string>(list.Select(x => x.url));
+            foreach (var s in TabMatches(q, 2)) { list.Add(s); seen.Add(s.detail); }
             if (!IsPrivate)
                 foreach (var h in App.History.Suggest(q, 5))
                     if (seen.Add(h.Url))

@@ -96,6 +96,16 @@ namespace ArtCore.Browser.Core
         public bool CheckUpdates { get; set; } = true;
         public DateTime LastUpdateCheck { get; set; }
         public string SkippedVersion { get; set; } = "";
+        /// <summary>2.4: updates download by themselves and install when the browser closes (or at "Restart").</summary>
+        public bool AutoInstallUpdates { get; set; } = true;
+        public string ReadyUpdatePath { get; set; } = "";
+        public string ReadyUpdateVersion { get; set; } = "";
+        /// <summary>The next start brings the tabs back whatever "On start" says (after a restart for an update).</summary>
+        public bool RestoreOnce { get; set; }
+
+        // extensions (2.4)
+        public bool ExtensionsOn { get; set; }
+        public List<ExtensionInfo> Extensions { get; set; } = new List<ExtensionInfo>();
 
         // window
         public double WinLeft { get; set; } = double.NaN;
@@ -107,6 +117,20 @@ namespace ArtCore.Browser.Core
 
         // tabs and memory
         public bool SleepTabs { get; set; } = true;
+        public bool TabPreviews { get; set; } = true;
+        public List<string> ToolbarOrder { get; set; } = new List<string>();
+        public Dictionary<string, string> ToolbarModes { get; set; } = new Dictionary<string, string>();
+        // themes (2.4)
+        public string AccentColor { get; set; } = "";
+        public string NewTabBackground { get; set; } = "";    // "" | bing | image
+        public string NewTabImage { get; set; } = "";
+        public string BingImage { get; set; } = "";
+        public string BingCopyright { get; set; } = "";
+        public string BingLink { get; set; } = "";
+        public DateTime BingDay { get; set; }
+        /// <summary>Chromium's own media keys and the Windows media overlay (global keys; may compete with ArtCore Music).</summary>
+        public bool SystemMediaControls { get; set; }
+        public bool FreezeCollapsedGroups { get; set; }
         public int SleepAfterMinutes { get; set; } = 30;
         public List<string> SleepExcept { get; set; } = new List<string>();
         public bool ImportOffered { get; set; }
@@ -175,6 +199,7 @@ namespace ArtCore.Browser.Core
             if (PinnedTiles == null) PinnedTiles = new List<Tile>();
             if (HiddenTiles == null) HiddenTiles = new List<string>();
             if (AdBlockAllowSites == null) AdBlockAllowSites = new List<string>();
+            if (Extensions == null) Extensions = new List<ExtensionInfo>();
             if (Array.IndexOf(YtDlp.Qualities, PlayerQuality) < 0) PlayerQuality = 1080;
             if (Array.IndexOf(TabTools.SleepChoices, SleepAfterMinutes) < 0) SleepAfterMinutes = 30;
             if (SleepExcept == null) SleepExcept = new List<string>();

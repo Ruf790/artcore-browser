@@ -7,6 +7,9 @@
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
 <link rel="stylesheet" href="app.css">
 <style>
+  body.tearing, body.tearing * { cursor: copy !important; }
+  body.tearing .htab.active, body.tearing .vtab.active { opacity: .55; }
+  body.dropping #titlebar, body.dropping #vpane { box-shadow: inset 0 0 0 2px var(--bs-primary); }
   body { user-select: none; }
   .titlebar { position: relative; }
   .titlebar .drag { flex: 1; align-self: stretch; min-width: 40px; }
@@ -118,11 +121,15 @@
       <button class="tb-btn d-none" id="bStar" style="width:30px;height:28px" data-tt="fav.addTip"><i class="far fa-star" id="starIcon"></i></button>
     </div>
     <button class="tb-btn" id="bSplit" data-tt="cmd.split"><i class="fas fa-table-columns"></i></button>
+    <button class="tb-btn d-none" id="bNow" data-tt="np.title"><i class="fas fa-music"></i></button>
+    <button class="tb-btn d-none" id="bExt" data-tt="settings.extensions"><i class="fas fa-puzzle-piece"></i></button>
+    <button class="tb-btn d-none" id="bCap" data-tt="cmd.capture"><i class="fas fa-camera"></i></button>
+    <button class="tb-btn d-none" id="bTop" data-tt="cmd.alwaysOnTop"><i class="fas fa-thumbtack"></i></button>
     <button class="tb-btn" id="bRead" data-tt="cmd.readingList"><i class="fas fa-glasses"></i></button>
     <button class="tb-btn" id="bFav" data-tt="fav.tip"><i class="far fa-bookmark"></i></button>
     <button class="tb-btn" id="bHist" data-tt="hist.tip"><i class="fas fa-clock-rotate-left"></i></button>
     <button class="tb-btn position-relative" id="bDl" data-tt="dl.tip"><i class="fas fa-download"></i><span class="dl-dot d-none" id="dlDot"></span></button>
-    <button class="tb-btn" id="bMenu" data-tt="menu.tip"><i class="fas fa-ellipsis"></i></button>
+    <button class="tb-btn position-relative" id="bMenu" data-tt="menu.tip"><i class="fas fa-ellipsis"></i><span class="dl-dot upd-dot d-none" id="updDot"></span></button>
   </div>
 
   <div class="favbar d-none" id="favbar"><div class="items" id="favItems"></div><a href="#" id="otherFav" class="d-none"><i class="fas fa-folder text-warning"></i><span data-t="fav.other"></span></a></div>

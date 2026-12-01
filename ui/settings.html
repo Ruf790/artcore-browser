@@ -44,6 +44,7 @@
       <a class="nav-link" href="#" data-s="security"><i class="fas fa-lock"></i><span data-t="settings.security"></span></a>
       <a class="nav-link" href="#" data-s="forms"><i class="far fa-address-card"></i><span data-t="settings.forms"></span></a>
       <a class="nav-link" href="#" data-s="shortcuts"><i class="far fa-keyboard"></i><span data-t="settings.shortcuts"></span></a>
+      <a class="nav-link" href="#" data-s="extensions"><i class="fas fa-puzzle-piece"></i><span data-t="settings.extensions"></span></a>
       <a class="nav-link" href="#" data-s="downloads"><i class="fas fa-download"></i><span data-t="settings.downloads"></span></a>
       <a class="nav-link" href="#" data-s="artcore"><i class="fas fa-circle-play"></i><span data-t="settings.artcore"></span></a>
       <a class="nav-link" href="#" data-s="tools"><i class="fas fa-book-open"></i><span data-t="settings.tools"></span></a>
@@ -64,6 +65,10 @@
           <input type="radio" class="btn-check" name="theme" id="th-light" value="light" data-set="Theme"><label class="btn btn-outline-primary" for="th-light"><i class="fas fa-sun me-2"></i><span data-t="set.themeLight"></span></label>
           <input type="radio" class="btn-check" name="theme" id="th-dark" value="dark" data-set="Theme"><label class="btn btn-outline-primary" for="th-dark"><i class="fas fa-moon me-2"></i><span data-t="set.themeDark"></span></label>
         </div>
+        <div class="opt-row mt-3"><span data-t="acc.title"></span><div class="d-flex gap-2 flex-wrap" id="accents"></div></div>
+        <div class="opt-row"><span data-t="ntb.title"></span><select class="form-select" data-set="NewTabBackground" id="ntbSel">
+          <option value="" data-t="ntb.none"></option><option value="bing" data-t="ntb.bing"></option><option value="image" data-t="ntb.image"></option></select>
+          <button class="btn btn-sm btn-outline-secondary ms-2" data-a="ntbPick"><i class="far fa-image me-1"></i><span data-t="ntb.pick"></span></button></div>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.language"></div><div class="card-body">
         <select class="form-select" style="max-width:260px" data-set="Language"><option value="ru">Русский</option><option value="en">English</option></select>
@@ -89,6 +94,8 @@
         <div class="hint mb-2" data-t="sleep.hint"></div>
         <label class="form-label small" data-t="sleep.except"></label>
         <textarea class="form-control mono" rows="3" data-set="SleepExcept" placeholder="youtube.com"></textarea>
+        <div class="sw mt-3"><label for="frz" data-t="grp.freezeCollapsed"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="frz" data-set="FreezeCollapsedGroups"></div></div>
+        <div class="sw"><label for="tpv" data-t="pv.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="tpv" data-set="TabPreviews"></div></div>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.toolbar"></div><div class="card-body">
         <div class="opt-row"><span data-t="set.favBar"></span><select class="form-select" data-set="FavoritesBar">
@@ -96,9 +103,10 @@
         <div class="sw"><label for="hb" data-t="set.homeButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="hb" data-set="ShowHomeButton"></div></div>
         <input class="form-control mb-1" data-set="HomePage" data-tp="set.homePlaceholder">
         <div class="hint mb-2" data-t="set.homeHint"></div>
-        <div class="sw"><label for="fb" data-t="set.favButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="fb" data-set="ShowFavoritesButton"></div></div>
-        <div class="sw"><label for="hib" data-t="set.histButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="hib" data-set="ShowHistoryButton"></div></div>
-        <div class="sw"><label for="db" data-t="set.dlButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="db" data-set="ShowDownloadsButton"></div></div>
+        <div class="d-flex align-items-center mt-3 mb-1"><span class="fw-semibold" data-t="tb.buttons"></span>
+          <button class="btn btn-sm btn-link ms-auto" data-a="tbReset" data-t="keys.resetAll"></button></div>
+        <div class="hint mb-2" data-t="tb.hint"></div>
+        <ul class="list-group" id="tbList"></ul>
       </div></div>
       <div class="card"><div class="card-header" data-t="set.newTabPage"></div><div class="card-body">
         <div class="sw"><label for="st" data-t="set.showTiles"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="st" data-set="NewTabShowTiles"></div></div>
@@ -139,6 +147,11 @@
         <div class="hint" data-t="set.adblockHint"></div>
         <div class="hint mt-1" id="adStats"></div>
       </div></div>
+      <div class="card"><div class="card-header d-flex align-items-center"><i class="fas fa-chart-simple me-2 text-primary"></i><span data-t="stats.title"></span>
+        <button class="btn btn-sm btn-link ms-auto" data-a="adStatsReset" data-t="stats.reset"></button></div>
+        <div class="card-body"><div class="fs-4 fw-semibold" id="stTotal"></div><div class="hint mb-2" id="stSince"></div>
+        <table class="table table-sm mb-0"><tbody id="stTop"></tbody></table>
+        <div class="hint mt-2" data-t="pick.hintSettings"></div></div></div>
       <div class="card"><div class="card-header d-flex align-items-center"><span data-t="set.lists"></span>
         <button class="btn btn-sm btn-outline-primary ms-auto" data-a="updateLists"><i class="fas fa-rotate me-1"></i><span data-t="set.updateLists"></span></button></div>
         <ul class="list-group list-group-flush" id="lists"></ul>
@@ -231,6 +244,8 @@
         <div class="card-body">
           <div class="hint mb-2" data-t="set.appsHint"></div>
           <div class="sw"><label for="mb" data-t="set.mediaButton"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="mb" data-set="MediaButton"></div></div>
+          <div class="sw"><label for="smc" data-t="np.system"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="smc" data-set="SystemMediaControls"></div></div>
+          <div class="hint" data-t="np.systemHint"></div>
           <div class="opt-row"><span data-t="set.quality"></span><select class="form-select" id="qualities" data-set="PlayerQuality"></select></div>
         </div></div>
       <div class="card"><div class="card-header"><i class="fas fa-music me-2" style="color:#7a3cf0"></i><span data-t="set.musicFolder"></span></div><div class="card-body">
@@ -376,6 +391,23 @@
       </div></div>
     </section>
 
+    <!-- ======================================================== extensions -->
+    <section id="extensions">
+      <h4 class="mb-3" data-t="settings.extensions"></h4>
+      <div class="card"><div class="card-body">
+        <div class="sw"><label for="extOn" data-t="ext.on"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="extOn" data-set="ExtensionsOn"></div></div>
+        <div class="hint" data-t="ext.hint"></div>
+        <div class="input-group mt-3"><input class="form-control" id="extUrl" data-tp="ext.urlPh">
+          <button class="btn btn-primary" data-a="extStore"><i class="fas fa-plus me-1"></i><span data-t="ext.add"></span></button></div>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <button class="btn btn-sm btn-outline-secondary text-nowrap" data-a="extOpenStore"><i class="fab fa-chrome me-1"></i><span data-t="ext.openStore"></span></button>
+          <button class="btn btn-sm btn-outline-secondary text-nowrap" data-a="extFolder"><i class="far fa-folder-open me-1"></i><span data-t="ext.folder"></span></button>
+          <button class="btn btn-sm btn-outline-primary text-nowrap ms-auto" data-a="extRestart"><i class="fas fa-rotate me-1"></i><span data-t="upd.restart"></span></button>
+        </div>
+      </div></div>
+      <div class="card"><ul class="list-group list-group-flush" id="extList"></ul></div>
+    </section>
+
     <!-- ======================================================== import -->
     <section id="import">
       <h4 class="mb-3" data-t="settings.import"></h4>
@@ -400,6 +432,8 @@
         <div class="d-flex gap-3 align-items-center mb-3"><img src="logo.png" width="56" height="56">
           <div><div class="fs-5 fw-semibold">ArtCore Browser</div><div id="aVersion"></div><div class="hint" id="aEngine"></div></div></div>
         <div class="sw"><label for="au" data-t="set.autoUpdate"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="au" data-set="CheckUpdates"></div></div>
+        <div class="sw"><label for="aui" data-t="upd.auto"></label><div class="form-switch"><input class="form-check-input" type="checkbox" id="aui" data-set="AutoInstallUpdates"></div></div>
+        <div class="hint" data-t="upd.autoHint"></div>
         <div class="d-flex align-items-center gap-3 mt-2"><button class="btn btn-outline-primary" data-a="checkUpdate"><i class="fas fa-rotate me-1"></i><span data-t="about.check"></span></button>
           <span class="hint" id="updStatus"></span></div>
         <div class="hint mt-3" data-t="about.license"></div>

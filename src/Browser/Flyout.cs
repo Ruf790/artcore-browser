@@ -75,7 +75,7 @@ namespace ArtCore.Browser
             }));
         }
 
-        object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || _w.IsPrivate };
+        object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
 
         /// <summary>Theme or language changed.</summary>
         public void Reinit()
