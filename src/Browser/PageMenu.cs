@@ -84,6 +84,7 @@ namespace ArtCore.Browser
             if (!OpensPanel.Contains(cmd)) Flyout.Hide();
             var t = _menuTab;
             var info = _menu;
+            if (App.SelfTestMode) Program.Trace("page menu: " + cmd + " tab=" + (t != null) + " info=" + (info != null) + " known=" + (t != null && Tabs.Contains(t)));
             if (t == null || info == null || !Tabs.Contains(t)) return;
             var arg = WebUi.Str(m, "arg");
             var f = info.Frame;
