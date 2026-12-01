@@ -34,10 +34,24 @@ namespace ArtCore.Browser
             // smooth video in the windowed pages, no Google services, no "Chrome is being controlled" bars
             if (!App.Settings.SystemMediaControls) s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
             s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
+            s.UserAgent = UserAgent;
             DnsOverHttps(s);
             ExtensionManager.Apply(s);
             CefSharpSettings.ShutdownOnExit = false;
             return Cef.Initialize(s, performDependencyCheck: true, browserProcessHandler: null);
+        }
+
+        /// <summary>Chrome's own User-Agent with the browser's name at the end, the way Edge adds "Edg/…":
+        /// sites keep treating it as Chrome, statistics (and the tracker) see ArtCore Browser.</summary>
+        public static string UserAgent
+        {
+            get
+            {
+                var major = "156";
+                try { var v = Cef.ChromiumVersion; if (!string.IsNullOrEmpty(v)) major = v.Split('.')[0]; } catch (Exception) { }
+                return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + major + ".0.0.0 Safari/537.36 " +
+                       AppInfo.UserAgentToken;
+            }
         }
 
         public static string EngineVersion

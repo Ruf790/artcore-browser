@@ -227,6 +227,9 @@ namespace ArtCore.Browser
             var tab = w.Tabs[0];
             w.Activate(tab);
 
+            // the browser's name in the User-Agent
+            Check("User-Agent names ArtCore Browser", await JsTrue(tab.View, "/Chrome\\/\\d+\\.0\\.0\\.0 Safari\\/537\\.36 ArtCore\\/" + AppInfo.Version.Replace(".", "\\.") + "$/.test(navigator.userAgent)", 3000));
+
             // extensions: loaded at start; a tab in Chrome style runs the content script
             Check("extension installed", App.Settings.Extensions.Count == 1 && ExtensionManager.Loaded, App.Settings.Extensions.Count + " " + ExtensionManager.Loaded);
             ExtensionManager.ChromeStyle = true;
