@@ -66,6 +66,10 @@
   })();
   $('bSplit').onclick = function () { send('run', { kind: 'cmd', cmd: 'split' }); };
   $('bRead').onclick = function () { send('flyout', { kind: 'reading', rect: rectOf($('bRead')) }); };
+  $('bNow').onclick = function () { send('flyout', { kind: 'nowplaying', rect: rectOf($('bNow')) }); };
+  $('bExt').onclick = function () { send('flyout', { kind: 'extensions', rect: rectOf($('bExt')) }); };
+  $('bCap').onclick = function () { send('flyout', { kind: 'capture', rect: rectOf($('bCap')) }); };
+  $('bTop').onclick = function () { send('onTop'); };
   $('profBadge').onclick = function () { send('flyout', { kind: 'profiles', rect: rectOf($('profBadge')) }); };
   window.addEventListener('resize', reportLayout);
 
@@ -381,7 +385,7 @@
 
   function focusAddress(text) {
     input.focus();
-    if (text) { input.value = text; input.setSelectionRange(text.length, text.length); }
+    if (text) { input.value = text; input.setSelectionRange(text.length, text.length); if (text[0] === '@') input.dispatchEvent(new Event('input')); }
     else input.select();
   }
 
@@ -466,13 +470,27 @@
     $('vCollapse').title = t(state.collapsed ? 'tabs.expand' : 'tabs.collapse');
     $('vtop').classList.toggle('flex-column', state.collapsed);
     $('bHome').classList.toggle('d-none', !state.home);
-    $('bFav').classList.toggle('d-none', !state.favBtn);
-    $('bHist').classList.toggle('d-none', !state.histBtn);
     $('updDot').classList.toggle('d-none', !state.update);
+    applyToolbar();
     applyFavbarVisibility();
     renderTabs();
     applyNav();
     reportLayout();
+  }
+
+  // the buttons right of the address bar: order and visibility from Settings
+  const TB = { split: 'bSplit', read: 'bRead', fav: 'bFav', hist: 'bHist', now: 'bNow', ext: 'bExt', capture: 'bCap', top: 'bTop', dl: 'bDl' };
+  function applyToolbar() {
+    const list = state.toolbar || [];
+    list.forEach(function (x, i) {
+      const el = $(TB[x.id]);
+      if (!el) return;
+      el.style.order = 10 + i;
+      const auto = x.id === 'now' ? !!state.media : x.id === 'ext' ? !!state.ext : x.id === 'dl' ? !!nav.dlActive : false;
+      el.classList.toggle('d-none', x.mode === 'hide' || (x.mode === 'auto' && !auto));
+    });
+    $('bTop').classList.toggle('on', !!state.onTop);
+    $('bMenu').style.order = 99;
   }
 
   function applyFavbarVisibility() {
@@ -510,7 +528,7 @@
     $('zoomPill').textContent = nav.zoom + '%';
     $('zoomPill').title = t('zoom.tip', nav.zoom);
     $('dlDot').classList.toggle('d-none', !nav.dlActive);
-    $('bDl').classList.toggle('d-none', !state.dlBtn && !nav.dlActive);
+    applyToolbar();
     applyFavbarVisibility();
   }
 

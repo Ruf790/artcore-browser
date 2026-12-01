@@ -48,6 +48,73 @@ namespace ArtCore.Browser.Core
             Add("grp.bySiteNone", "Нет сайтов, открытых в двух вкладках и больше", "No site is open in two tabs or more");
             Add("grp.freeze", "Заморозить группу", "Freeze group");
             Add("grp.frozen", "Вкладок усыплено: {0}", "Tabs put to sleep: {0}");
+            Add("ext.restartAny", "Изменение вступит в силу после перезапуска браузера.", "The change takes effect after the browser restarts.");
+
+            // address bar scopes
+            Add("scope.tabs", "поиск по открытым вкладкам", "search open tabs");
+            Add("scope.history", "поиск в журнале", "search history");
+            Add("scope.favorites", "поиск в избранном", "search favorites");
+            Add("scope.switch", "перейти на вкладку", "switch to tab");
+            Add("scope.nothing", "Ничего не найдено", "Nothing found");
+
+            // media
+            Add("np.title", "Сейчас играет", "Now playing");
+            Add("np.none", "Ни одна вкладка ничего не играет.", "No tab is playing anything.");
+            Add("np.play", "Воспроизвести", "Play");
+            Add("np.pause", "Пауза", "Pause");
+            Add("np.next", "Следующее", "Next");
+            Add("np.prev", "Предыдущее", "Previous");
+            Add("np.pip", "Картинка в картинке", "Picture in picture");
+            Add("np.keys", "Медиаклавиши клавиатуры управляют этой вкладкой, когда браузер на переднем плане.", "The keyboard's media keys control this tab while the browser is in front.");
+            Add("np.keysSystem", "Медиаклавиши и панель мультимедиа Windows управляют вкладками.", "Media keys and the Windows media overlay control the tabs.");
+            Add("np.system", "Медиаклавиши и панель мультимедиа Windows для вкладок (всегда)", "Media keys and the Windows media overlay for tabs (always)");
+            Add("np.systemHint", "Клавиши работают и когда браузер свёрнут, но могут перехватывать их у ArtCore Music. Без этого клавиши работают, пока браузер на переднем плане. Нужен перезапуск.",
+                "The keys work even with the browser minimized, but may take them from ArtCore Music. Without it they work while the browser is in front. Needs a restart.");
+            Add("top.on", "Окно поверх всех окон", "The window stays on top");
+            Add("top.off", "Окно больше не поверх всех", "The window no longer stays on top");
+            Add("pm.videoDownload", "Скачать видео", "Download video");
+            Add("cmd.alwaysOnTop", "Поверх всех окон", "Always on top");
+            Add("cmd.nowPlaying", "Сейчас играет", "Now playing");
+            Add("cmd.groupBySite", "Сгруппировать вкладки по сайтам", "Group tabs by site");
+            Add("cmd.pickElement", "Скрыть элемент на странице", "Hide an element on the page");
+            Add("cmd.extensions", "Расширения", "Extensions");
+            // blocker
+            Add("stats.title", "Статистика блокировки", "Blocking statistics");
+            Add("stats.total", "Заблокировано: {0}", "Blocked: {0}");
+            Add("stats.since", "с {0}", "since {0}");
+            Add("stats.reset", "Обнулить", "Reset");
+            Add("stats.none", "Пока ничего не заблокировано.", "Nothing blocked yet.");
+            Add("stats.site", "На этом сайте заблокировано всего: {0}", "Blocked on this site in all: {0}");
+            Add("pick.hint", "Щёлкните по элементу, который нужно скрыть · Esc — отмена", "Click the element to hide · Esc to cancel");
+            Add("pick.done", "Элемент скрыт — он больше не появится на этом сайте.", "The element is hidden — it won't come back on this site.");
+            Add("pick.undo", "Отменить", "Undo");
+            Add("pick.hintSettings", "Чтобы скрыть баннер или блок на сайте, нажмите на щит в адресной строке → «Скрыть элемент на странице». Правило добавится в «Мои фильтры».",
+                "To hide a banner or a block on a site, click the shield in the address bar → \"Hide an element on the page\". The rule goes into \"My filters\".");
+
+            // themes, toolbar
+            Add("acc.title", "Цвет акцента", "Accent colour");
+            Add("acc.default", "Стандартный", "Standard");
+            Add("ntb.title", "Фон новой вкладки", "New tab background");
+            Add("ntb.none", "Без картинки", "No picture");
+            Add("ntb.bing", "Картинка дня Bing", "Bing picture of the day");
+            Add("ntb.image", "Своя картинка", "My own picture");
+            Add("ntb.pick", "Выбрать…", "Choose…");
+            Add("ntb.filter", "Картинки", "Pictures");
+            Add("tb.buttons", "Кнопки панели инструментов", "Toolbar buttons");
+            Add("tb.hint", "Порядок — стрелками. «Авто» — кнопка появляется, когда есть что показать (что-то играет, идёт загрузка, есть расширения).",
+                "Order them with the arrows. \"Auto\" — the button shows when there is something (something plays, a download runs, there are extensions).");
+            Add("tb.show", "Показывать", "Show");
+            Add("tb.hide", "Скрыть", "Hide");
+            Add("tb.auto", "Авто", "Auto");
+            Add("tb.split", "Разделить экран", "Split screen");
+            Add("tb.read", "Список для чтения", "Reading list");
+            Add("tb.fav", "Избранное", "Favorites");
+            Add("tb.hist", "Журнал", "History");
+            Add("tb.now", "Сейчас играет", "Now playing");
+            Add("tb.ext", "Расширения", "Extensions");
+            Add("tb.capture", "Снимок экрана", "Screenshot");
+            Add("tb.top", "Поверх всех окон", "Always on top");
+            Add("tb.dl", "Загрузки", "Downloads");
             Add("grp.freezeCollapsed", "Свёрнутая группа засыпает (освобождает память)", "A collapsed group falls asleep (frees memory)");
         }
     }

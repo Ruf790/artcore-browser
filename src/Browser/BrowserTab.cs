@@ -24,6 +24,9 @@ namespace ArtCore.Browser
         public bool Pinned { get; set; }
         public bool Muted { get; private set; }
         public bool Audible { get; private set; }
+        /// <summary>The page has a paused video or song (the "Now playing" panel shows it).</summary>
+        public bool MediaPaused { get; private set; }
+        public DateTime LastPlayed { get; set; }
         public bool CanBack { get; private set; }
         public bool CanForward { get; private set; }
         public int Zoom { get; private set; } = 100;
@@ -230,6 +233,7 @@ namespace ArtCore.Browser
         public void CountBlocked()
         {
             Interlocked.Increment(ref _blocked);
+            if (!Window.IsPrivate) App.AdStats.Count(Host);
             if (_blockedDirty) return;
             _blockedDirty = true;
             // at most a few updates a second for pages with hundreds of ads
@@ -400,9 +404,18 @@ namespace ArtCore.Browser
                         var m = doc.RootElement;
                         var type = WebUi.Str(m, "type");
                         // what any web page may tell us: sound playing, a sign-in to save
-                        if (type == "acb-audio") { Audible = WebUi.Bool(m, "on"); Window.OnTabChanged(this); return; }
+                        if (type == "acb-audio")
+                        {
+                            Audible = WebUi.Bool(m, "on");
+                            MediaPaused = WebUi.Bool(m, "paused");
+                            if (Audible) LastPlayed = DateTime.UtcNow;
+                            Window.OnTabChanged(this);
+                            App.MediaChanged();
+                            return;
+                        }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
                         if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
+                        if (type == "acb-pick" && main) { Window.OnPicked(this, WebUi.Str(m, "sel")); return; }
                         if (type == "acb-gesture" && main) { Window.RunGesture(this, WebUi.Str(m, "g")); return; }
                         if (type == "acb-page" && main)
                         {

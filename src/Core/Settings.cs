@@ -118,6 +118,18 @@ namespace ArtCore.Browser.Core
         // tabs and memory
         public bool SleepTabs { get; set; } = true;
         public bool TabPreviews { get; set; } = true;
+        public List<string> ToolbarOrder { get; set; } = new List<string>();
+        public Dictionary<string, string> ToolbarModes { get; set; } = new Dictionary<string, string>();
+        // themes (2.4)
+        public string AccentColor { get; set; } = "";
+        public string NewTabBackground { get; set; } = "";    // "" | bing | image
+        public string NewTabImage { get; set; } = "";
+        public string BingImage { get; set; } = "";
+        public string BingCopyright { get; set; } = "";
+        public string BingLink { get; set; } = "";
+        public DateTime BingDay { get; set; }
+        /// <summary>Chromium's own media keys and the Windows media overlay (global keys; may compete with ArtCore Music).</summary>
+        public bool SystemMediaControls { get; set; }
         public bool FreezeCollapsedGroups { get; set; }
         public int SleepAfterMinutes { get; set; } = 30;
         public List<string> SleepExcept { get; set; } = new List<string>();

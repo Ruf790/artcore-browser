@@ -397,7 +397,9 @@ namespace ArtCore.Browser
             {
                 vertical = s.VerticalTabs, collapsed = s.VerticalTabsCollapsed, paneWidth = s.VerticalTabsWidth, favBar = s.FavoritesBar,
                 home = s.ShowHomeButton, favBtn = s.ShowFavoritesButton, histBtn = s.ShowHistoryButton, dlBtn = s.ShowDownloadsButton, priv = IsPrivate,
-                profile = ProfileBadge(), sideBtn = s.SidebarButton, update = App.Ready?.Version ?? "",
+                profile = ProfileBadge(), sideBtn = s.SidebarButton, update = App.Ready?.Version ?? "", media = MediaTabs().Count > 0, onTop = Topmost,
+                ext = ExtensionManager.Loaded && s.Extensions.Any(x => x.Enabled),
+                toolbar = Toolbar.Layout(s).Select(x => new { x.id, x.mode }).ToList(),
             };
         }
 
@@ -428,7 +430,7 @@ namespace ArtCore.Browser
 
         void OnLanguage()
         {
-            Shell.Send(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || IsPrivate, state = ShellState() });
+            Shell.Send(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || IsPrivate, state = ShellState() });
             SendTabs();
             SendNav();
             SendFavBar();
@@ -443,7 +445,9 @@ namespace ArtCore.Browser
             Theme.ApplyWindow(this, IsPrivate);
             Background = new SolidColorBrush(Theme.FrameColor(IsPrivate));
             _panel.BackColor = Theme.PageColor(IsPrivate);
-            Shell.Send(new { type = "init", dark = Theme.IsDark || IsPrivate });
+            Shell.Send(new { type = "init", accent = Theme.Accent, dark = Theme.IsDark || IsPrivate });
+            Flyout.Reinit();
+            Suggest.Reinit();
         }
 
         // ------------------------------------------------------------------ full screen

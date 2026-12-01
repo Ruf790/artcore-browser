@@ -303,4 +303,186 @@ namespace ArtCore.Browser.Core
         public static List<string> LoadList(IEnumerable<ExtensionInfo> list) =>
             list.Where(e => e.Enabled && Directory.Exists(e.Path) && File.Exists(System.IO.Path.Combine(e.Path, "manifest.json"))).Select(e => e.Path).ToList();
     }
+
+    /// <summary>How much the blocker stopped: in all and per site (the page's site, not the ad's), kept in adstats.json.</summary>
+    public class AdStatsData
+    {
+        public long Total { get; set; }
+        public DateTime Since { get; set; } = DateTime.UtcNow;
+        public Dictionary<string, long> Sites { get; set; } = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public sealed class AdStats
+    {
+        readonly object _lock = new object();
+        readonly string _file;
+        bool _dirty;
+        public AdStatsData Data { get; private set; } = new AdStatsData();
+
+        public AdStats(string file) { _file = file; }
+
+        public static AdStats Open(string file)
+        {
+            var s = new AdStats(file);
+            try { if (File.Exists(file)) s.Data = JsonSerializer.Deserialize<AdStatsData>(File.ReadAllText(file)) ?? new AdStatsData(); }
+            catch (Exception) { }
+            if (s.Data.Sites == null) s.Data.Sites = new Dictionary<string, long>();
+            s.Data.Sites = new Dictionary<string, long>(s.Data.Sites, StringComparer.OrdinalIgnoreCase);
+            return s;
+        }
+
+        public void Count(string host)
+        {
+            host = (host ?? "").ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host.Substring(4);
+            lock (_lock)
+            {
+                Data.Total++;
+                if (host.Length > 0) Data.Sites[host] = (Data.Sites.TryGetValue(host, out var n) ? n : 0) + 1;
+                _dirty = true;
+            }
+        }
+
+        public long Site(string host)
+        {
+            host = (host ?? "").ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host.Substring(4);
+            lock (_lock) return Data.Sites.TryGetValue(host, out var n) ? n : 0;
+        }
+
+        public List<(string host, long count)> Top(int n)
+        {
+            lock (_lock) return Data.Sites.OrderByDescending(kv => kv.Value).Take(n).Select(kv => (kv.Key, kv.Value)).ToList();
+        }
+
+        public void Reset()
+        {
+            lock (_lock) { Data = new AdStatsData(); _dirty = true; }
+            Save();
+        }
+
+        public void Save()
+        {
+            string json;
+            lock (_lock)
+            {
+                if (!_dirty) return;
+                _dirty = false;
+                // the sites with the most, so the file stays small
+                if (Data.Sites.Count > 2000)
+                    Data.Sites = Data.Sites.OrderByDescending(kv => kv.Value).Take(1000).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+                json = JsonSerializer.Serialize(Data);
+            }
+            try { File.WriteAllText(_file, json); } catch (Exception) { }
+        }
+    }
+
+    public static class ElementPicker
+    {
+        /// <summary>The filter line that hides an element on a site ("example.com##.ad-box"), "" if the selector is unusable.</summary>
+        public static string Rule(string host, string selector)
+        {
+            host = (host ?? "").Trim().ToLowerInvariant();
+            if (host.StartsWith("www.")) host = host.Substring(4);
+            selector = (selector ?? "").Trim().Replace("\r", " ").Replace("\n", " ");
+            if (host.Length == 0 || selector.Length == 0 || selector.Length > 500 || selector.Contains("##") || selector.Contains("#@#")) return "";
+            return host + "##" + selector;
+        }
+
+        /// <summary>Adds a line to the user's own filters unless it is there.</summary>
+        public static string AddLine(string rules, string line)
+        {
+            var lines = (rules ?? "").Replace("\r\n", "\n").Split('\n').ToList();
+            if (lines.Any(l => l.Trim() == line)) return rules ?? "";
+            var text = (rules ?? "").TrimEnd();
+            return (text.Length > 0 ? text + "\n" : "") + line + "\n";
+        }
+    }
+
+    public static class BingDaily
+    {
+        /// <summary>The picture of the day from Bing's HPImageArchive answer: full address, credit, link ("" when it can't be read).</summary>
+        public static (string img, string credit, string link) Parse(string json)
+        {
+            try
+            {
+                using (var doc = JsonDocument.Parse(json))
+                {
+                    if (!doc.RootElement.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array || images.GetArrayLength() == 0) return ("", "", "");
+                    var i = images[0];
+                    string S(string n) => i.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+                    var url = S("url");
+                    if (url.Length == 0) return ("", "", "");
+                    if (url.StartsWith("/")) url = "https://www.bing.com" + url;
+                    var link = S("copyrightlink");
+                    return (url, S("copyright"), link.StartsWith("http") ? link : "");
+                }
+            }
+            catch (Exception) { return ("", "", ""); }
+        }
+    }
+
+    /// <summary>The buttons right of the address bar: their order and whether they show (show, hide, auto = when there is something).</summary>
+    public static class Toolbar
+    {
+        public static readonly string[] Ids = { "split", "read", "fav", "hist", "now", "ext", "capture", "top", "dl" };
+        static readonly string[] AutoIds = { "now", "ext", "dl" };
+
+        public static bool CanAuto(string id) => Array.IndexOf(AutoIds, id) >= 0;
+
+        static string DefaultMode(Settings s, string id)
+        {
+            switch (id)
+            {
+                case "fav": return s.ShowFavoritesButton ? "show" : "hide";
+                case "hist": return s.ShowHistoryButton ? "show" : "hide";
+                case "dl": return s.ShowDownloadsButton ? "show" : "auto";
+                case "now": case "ext": return "auto";
+                case "capture": case "top": return "hide";
+                default: return "show";
+            }
+        }
+
+        public static List<(string id, string mode)> Layout(Settings s)
+        {
+            var order = (s.ToolbarOrder ?? new List<string>()).Where(i => Array.IndexOf(Ids, i) >= 0).Distinct().ToList();
+            foreach (var i in Ids) if (!order.Contains(i)) order.Insert(Math.Min(order.Count, Array.IndexOf(Ids, i)), i);
+            return order.Select(i => (i, Mode(s, i))).ToList();
+        }
+
+        public static string Mode(Settings s, string id)
+        {
+            if (s.ToolbarModes != null && s.ToolbarModes.TryGetValue(id, out var m) && (m == "show" || m == "hide" || m == "auto" && CanAuto(id))) return m;
+            return DefaultMode(s, id);
+        }
+
+        public static void SetMode(Settings s, string id, string mode)
+        {
+            if (Array.IndexOf(Ids, id) < 0 || !(mode == "show" || mode == "hide" || mode == "auto" && CanAuto(id))) return;
+            if (s.ToolbarModes == null) s.ToolbarModes = new Dictionary<string, string>();
+            s.ToolbarModes[id] = mode;
+            if (id == "fav") s.ShowFavoritesButton = mode == "show";
+            if (id == "hist") s.ShowHistoryButton = mode == "show";
+            if (id == "dl") s.ShowDownloadsButton = mode == "show";
+        }
+
+        public static void Move(Settings s, string id, int dir)
+        {
+            var order = Layout(s).Select(x => x.id).ToList();
+            int i = order.IndexOf(id), j = i + dir;
+            if (i < 0 || j < 0 || j >= order.Count) return;
+            order[i] = order[j];
+            order[j] = id;
+            s.ToolbarOrder = order;
+        }
+
+        public static void Reset(Settings s)
+        {
+            s.ToolbarOrder = new List<string>();
+            s.ToolbarModes = new Dictionary<string, string>();
+            s.ShowFavoritesButton = true;
+            s.ShowHistoryButton = false;
+            s.ShowDownloadsButton = true;
+        }
+    }
 }

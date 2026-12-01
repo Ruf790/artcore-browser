@@ -73,7 +73,7 @@ namespace ArtCore.Browser
                         switch (WebUi.Str(m, "type"))
                         {
                             case "ready":
-                                _ui.OnReady(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark });
+                                _ui.OnReady(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark });
                                 _ui.Send(new { type = "show", kind = _kind, data = _data });
                                 break;
                             case "size":

@@ -109,6 +109,8 @@ namespace ArtCore.Browser
                 case "linkReading": App.Reading.Add(info.Link, info.LinkText.Length > 0 ? info.LinkText : UrlInput.TitleFallback(info.Link), ""); Toast(Loc.T("rl.added"), "fa-glasses"); break;
                 case "linkClient": SendLinkToClient(info.Link); break;
                 case "linkPlayer": _ = MediaTools.Play(this, t, info.Link); break;
+                case "linkVideoDl": _ = MediaTools.DownloadVideo(this, t, info.Link); break;
+                case "pageVideoDl": _ = MediaTools.DownloadVideo(this, t, t.DisplayUrl); break;
                 case "linkMusic": _ = MediaTools.Audio(this, t, info.Link); break;
                 // images, video
                 case "imageTab": OpenFromPage(t, info.Src, false); break;

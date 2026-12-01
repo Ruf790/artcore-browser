@@ -58,6 +58,7 @@ namespace ArtCore.Browser
         public static DownloadManager Downloads { get; private set; } = null!;
         public static PasswordStore Passwords { get; private set; } = new PasswordStore(null, b => b, b => b);
         public static SessionData Session { get; private set; } = new SessionData();
+        public static AdStats AdStats { get; private set; } = new AdStats(Path.Combine(Path.GetTempPath(), "acb-adstats.json"));
         public static TabSetStore TabSets { get; private set; } = new TabSetStore();
         public static SiteStore Sites { get; private set; } = new SiteStore();
         public static ReadingStore Reading { get; private set; } = new ReadingStore();
@@ -136,6 +137,7 @@ namespace ArtCore.Browser
             TabSets = TabSetStore.Open();
             Sites = SiteStore.Open();
             Reading = ReadingStore.Open();
+            AdStats = AdStats.Open(AppPaths.DataFile("adstats.json"));
             Sites.Changed += () => SitePolicy.Apply();
             WebEnv.RebuildFilters();
             ApplyCookiePolicy();
@@ -408,6 +410,7 @@ namespace ArtCore.Browser
         {
             try { History.Save(); } catch (Exception) { }
             try { Downloads?.Save(); } catch (Exception) { }
+            try { AdStats?.Save(); } catch (Exception) { }
         }
 
         public static void SaveSettings()
@@ -421,6 +424,12 @@ namespace ArtCore.Browser
         {
             Theme.Apply(Settings);
             foreach (var w in Windows) w.ApplySettings();
+        }
+
+        /// <summary>A tab started or stopped playing: the "Now playing" button and panel follow.</summary>
+        public static void MediaChanged()
+        {
+            foreach (var w in Windows) w.OnMediaChanged();
         }
 
         public static void ApplySettingsEverywhere()
@@ -622,8 +631,6 @@ namespace ArtCore.Browser
             var path = Settings.ReadyUpdatePath;
             if (path.Length == 0 || !File.Exists(path) || !Updater.IsNewer(Settings.ReadyUpdateVersion, AppInfo.Version)) return;
             try { Updater.InstallQuietly(path); } catch (Exception) { }
-        }
-            catch (Exception) { }
         }
     }
 

@@ -433,5 +433,230 @@ namespace ArtCore.Browser
             SendTabs();
             return n;
         }
+    
+        // ------------------------------------------------------------------ address bar: @tabs, @history, @favorites
+
+        static readonly (string scope, string[] names, string icon)[] Scopes =
+        {
+            ("tabs", new[] { "@tabs", "@вкладки", "@t", "@в" }, "fa-table-columns"),
+            ("history", new[] { "@history", "@журнал", "@h", "@ж" }, "fa-clock-rotate-left"),
+            ("favorites", new[] { "@favorites", "@bookmarks", "@избранное", "@f", "@и" }, "fa-star"),
+        };
+
+        void ScopedSuggestions(string q, List<Sugg> list)
+        {
+            var sp = q.IndexOf(' ');
+            var word = (sp < 0 ? q : q.Substring(0, sp)).ToLowerInvariant();
+            var rest = sp < 0 ? "" : q.Substring(sp + 1).Trim();
+            var hit = Scopes.FirstOrDefault(x => x.names.Contains(word));
+            if (hit.scope == null)
+            {
+                // "@", "@ж…": the scopes that fit
+                foreach (var sc in Scopes)
+                {
+                    var name = Loc.Lang == "en" ? sc.names[0] : sc.names[1];
+                    if (sc.names.Any(n => n.StartsWith(word)))
+                        list.Add(new Sugg { kind = "scope", text = name, detail = Loc.T("scope." + sc.scope), url = "acb-scope:" + name + " " });
+                }
+                return;
+            }
+            switch (hit.scope)
+            {
+                case "tabs": list.AddRange(TabMatches(rest, 12)); break;
+                case "history":
+                    if (IsPrivate) break;
+                    foreach (var h in App.History.Search(rest, 12))
+                        list.Add(new Sugg { kind = "history", text = h.Title.Length > 0 ? h.Title : HistoryStore.Bare(h.Url), detail = HistoryStore.Bare(h.Url).TrimEnd('/'), url = h.Url, icon = h.Favicon });
+                    break;
+                case "favorites":
+                    foreach (var b in App.Bookmarks.AllLinks().Where(b => rest.Length == 0 || b.Title.IndexOf(rest, StringComparison.OrdinalIgnoreCase) >= 0
+                                                                          || (b.Url ?? "").IndexOf(rest, StringComparison.OrdinalIgnoreCase) >= 0).Take(12))
+                        list.Add(new Sugg { kind = "fav", text = b.Title, detail = HistoryStore.Bare(b.Url!).TrimEnd('/'), url = b.Url! });
+                    break;
+            }
+            if (list.Count == 0) list.Add(new Sugg { kind = "none", text = Loc.T("scope.nothing"), url = "acb-scope:" + q });
+        }
+
+        /// <summary>Open tabs of all windows whose title or address has the text ("Switch to tab").</summary>
+        List<Sugg> TabMatches(string q, int max)
+        {
+            var r = new List<Sugg>();
+            for (int wi = 0; wi < App.Windows.Count; wi++)
+            {
+                var w = App.Windows[wi];
+                if (w.IsPrivate != IsPrivate) continue;
+                foreach (var t in w.Tabs)
+                {
+                    if (t == Active || t.IsNewTab) continue;
+                    if (q.Length > 0 && t.DisplayTitle.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 && t.DisplayUrl.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    r.Add(new Sugg { kind = "tab", text = t.DisplayTitle, detail = Loc.T("scope.switch"), url = "acb-tab:" + wi + ":" + t.Id, icon = t.DisplayFavicon });
+                    if (r.Count >= max) return r;
+                }
+            }
+            return r;
+        }
+
+        /// <summary>A suggestion that isn't an address: a tab to switch to, a scope to type.</summary>
+        bool OpenSpecial(string url)
+        {
+            if (url.StartsWith("acb-scope:"))
+            {
+                Suggest.Hide();
+                FocusAddress(url.Substring(10));
+                return true;
+            }
+            if (!url.StartsWith("acb-tab:")) return false;
+            Flyout.Hide();
+            Suggest.Hide();
+            var p = url.Substring(8).Split(':');
+            if (p.Length == 2 && int.TryParse(p[0], out var wi) && int.TryParse(p[1], out var id) && wi >= 0 && wi < App.Windows.Count)
+            {
+                var w = App.Windows[wi];
+                var t = w.Tabs.FirstOrDefault(x => x.Id == id);
+                if (t != null) { w.Activate(t); App.BringToFront(w); }
+            }
+            return true;
+        }
+    
+        // ------------------------------------------------------------------ now playing, media keys, always on top
+
+        /// <summary>Tabs of all windows that play or hold paused media, the one played last first.</summary>
+        public static List<(MainWindow w, BrowserTab t)> MediaTabs() =>
+            App.Windows.SelectMany(w => w.Tabs.Where(t => t.View != null && (t.Audible || t.MediaPaused || t.InPip)).Select(t => (w, t)))
+               .OrderByDescending(x => x.t.Audible).ThenByDescending(x => x.t.LastPlayed).ToList();
+
+        object NowPlayingData() => new
+        {
+            list = MediaTabs().Select(x => new
+            {
+                win = App.Windows.IndexOf(x.w), id = x.t.Id, title = x.t.DisplayTitle, site = UrlInput.Display(x.t.Host), favicon = x.t.DisplayFavicon,
+                playing = x.t.Audible, muted = x.t.Muted, pip = x.t.InPip,
+            }).ToList(),
+            keys = App.Settings.SystemMediaControls,
+        };
+
+        public void MediaCommand(JsonElement m)
+        {
+            int wi = WebUi.Int(m, "win", -1), id = WebUi.Int(m, "id");
+            var w = wi >= 0 && wi < App.Windows.Count ? App.Windows[wi] : null;
+            var t = w?.Tabs.FirstOrDefault(x => x.Id == id);
+            if (t == null) return;
+            switch (WebUi.Str(m, "cmd"))
+            {
+                case "toggle": case "next": case "prev": t.View?.ExecuteScriptAsync(WebEnv.MediaScript(WebUi.Str(m, "cmd"))); break;
+                case "mute": t.ToggleMute(); break;
+                case "pip": if (t.InPip) t.ExitPip(); else t.EnterPip(); break;
+                case "go": Flyout.Hide(); w!.Activate(t); App.BringToFront(w); return;
+            }
+            Dispatcher.BeginInvoke(new Action(() => { if (Flyout.Kind == "nowplaying") Flyout.Update(NowPlayingData()); }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>A media key while the browser is in front: the tab that plays (or played last; else the active one).</summary>
+        public void MediaKey(string cmd)
+        {
+            var target = MediaTabs().Select(x => x.t).FirstOrDefault() ?? Active;
+            var c = cmd == "mediaNext" ? "next" : cmd == "mediaPrev" ? "prev" : cmd == "mediaStop" ? "pause" : "toggle";
+            target?.View?.ExecuteScriptAsync(WebEnv.MediaScript(c));
+        }
+
+        bool _hadMedia;
+
+        public void OnMediaChanged()
+        {
+            bool has = MediaTabs().Count > 0;
+            if (has != _hadMedia) { _hadMedia = has; SendState(); }
+            if (Flyout.Kind == "nowplaying") Flyout.Update(NowPlayingData());
+        }
+
+        public void ToggleTopmost()
+        {
+            Topmost = !Topmost;
+            Toast(Loc.T(Topmost ? "top.on" : "top.off"), "fa-thumbtack");
+            SendState();
+        }
+    
+        // ------------------------------------------------------------------ blocker: hide an element
+
+        public void PickElement(BrowserTab t)
+        {
+            if (t.View == null || !t.IsWeb) return;
+            Flyout.Hide();
+            t.View.ExecuteScriptAsync(WebEnv.PickerScript(Loc.T("pick.hint")));
+            FocusPage();
+        }
+
+        public void OnPicked(BrowserTab t, string selector)
+        {
+            var rule = ElementPicker.Rule(t.Host, selector);
+            if (rule.Length == 0) return;
+            var before = FilterLists.LoadCustomRules();
+            FilterLists.SaveCustomRules(ElementPicker.AddLine(before, rule));
+            WebEnv.RebuildFilters();
+            Toast(Loc.T("pick.done"), "fa-eye-slash", Loc.T("pick.undo"), () =>
+            {
+                FilterLists.SaveCustomRules(before);
+                WebEnv.RebuildFilters();
+                t.Reload();
+            }, 10);
+        }
+    }
+}
+
+namespace ArtCore.Browser
+{
+    /// <summary>The new tab's background: Bing's picture of the day or your own picture.</summary>
+    public static class NewTabLook
+    {
+        public static object? Background()
+        {
+            var s = App.Settings;
+            if (s.NewTabBackground == "image" && File.Exists(s.NewTabImage))
+                return new { kind = "image", url = AppInfo.Scheme + "://newtab/bg?" + File.GetLastWriteTimeUtc(s.NewTabImage).Ticks, credit = "", link = "" };
+            if (s.NewTabBackground == "bing")
+            {
+                if (s.BingDay.Date != DateTime.Now.Date || s.BingImage.Length == 0) _ = RefreshBing();
+                if (s.BingImage.Length > 0) return new { kind = "bing", url = s.BingImage, credit = s.BingCopyright, link = s.BingLink };
+            }
+            return null;
+        }
+
+        static bool _busy;
+
+        public static async Task RefreshBing()
+        {
+            if (_busy) return;
+            _busy = true;
+            try
+            {
+                var mkt = Loc.Lang == "en" ? "en-US" : "ru-RU";
+                string json;
+                using (var http = Updater.Http())
+                    json = await http.GetStringAsync("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=" + mkt);
+                var (img, credit, link) = BingDaily.Parse(json);
+                if (img.Length == 0) return;
+                var s = App.Settings;
+                s.BingImage = img;
+                s.BingCopyright = credit;
+                s.BingLink = link;
+                s.BingDay = DateTime.Now.Date;
+                App.SaveSettings();
+                App.BroadcastPages();
+            }
+            catch (Exception ex) { Program.Trace("bing: " + ex.Message); }
+            finally { _busy = false; }
+        }
+
+        public static void PickImage(Window owner)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = Loc.T("ntb.filter") + "|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.gif" };
+            if (dlg.ShowDialog(owner) != true) return;
+            var dest = Path.Combine(AppPaths.DataDir, "newtab-bg" + Path.GetExtension(dlg.FileName).ToLowerInvariant());
+            foreach (var old in Directory.GetFiles(AppPaths.DataDir, "newtab-bg.*")) { try { File.Delete(old); } catch (Exception) { } }
+            File.Copy(dlg.FileName, dest, true);
+            App.Settings.NewTabImage = dest;
+            App.Settings.NewTabBackground = "image";
+            App.SaveSettings();
+            App.BroadcastPages();
+        }
     }
 }

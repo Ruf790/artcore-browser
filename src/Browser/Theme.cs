@@ -12,6 +12,8 @@ namespace ArtCore.Browser
     public static class Theme
     {
         public static bool IsDark { get; private set; }
+        /// <summary>The accent colour chosen in Settings ("#rrggbb"), "" = the standard one.</summary>
+        public static string Accent => System.Text.RegularExpressions.Regex.IsMatch(App.Settings?.AccentColor ?? "", "^#[0-9a-fA-F]{6}$") ? App.Settings!.AccentColor : "";
 
         public static bool SystemPrefersDark()
         {

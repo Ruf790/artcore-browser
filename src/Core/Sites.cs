@@ -380,7 +380,8 @@ namespace ArtCore.Browser.Core
             ("zoomReset", "Ctrl+0"), ("fullscreen", "F11"), ("devtools", "F12"), ("viewSource", "Ctrl+U"), ("capture", "Ctrl+Shift+S"),
             ("reader", "F9"), ("readAloud", "Ctrl+Shift+U"), ("palette", "Ctrl+Q"), ("split", "Ctrl+Shift+2"), ("sidebar", "Ctrl+Shift+E"),
             ("readingList", "Ctrl+Shift+R"), ("taskManager", "Shift+Esc"), ("toggleVertical", "Ctrl+Shift+,"), ("settings", ""), ("qr", ""),
-            ("addReading", ""), ("historyPage", ""), ("darkSite", ""),
+            ("addReading", ""), ("historyPage", ""), ("darkSite", ""), ("alwaysOnTop", "Ctrl+Alt+T"), ("nowPlaying", ""), ("groupBySite", ""),
+            ("pickElement", ""),
         };
 
         static readonly string[] Mods = { "Ctrl", "Shift", "Alt" };

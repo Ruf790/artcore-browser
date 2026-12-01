@@ -32,7 +32,7 @@ namespace ArtCore.Browser
                 IsFetchEnabled = true,
             });
             // smooth video in the windowed pages, no Google services, no "Chrome is being controlled" bars
-            s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
+            if (!App.Settings.SystemMediaControls) s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
             s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
             DnsOverHttps(s);
             ExtensionManager.Apply(s);
@@ -85,6 +85,13 @@ namespace ArtCore.Browser
             var host = u.Host.ToLowerInvariant();
             var path = Uri.UnescapeDataString(u.AbsolutePath).Trim('/');
             string file;
+            if (host == "newtab" && path == "bg")
+            {
+                var img = App.Settings.NewTabImage;
+                if (img.Length == 0 || !File.Exists(img)) return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
+                var m = Cef.GetMimeType(Path.GetExtension(img).TrimStart('.'));
+                return ResourceHandler.FromFilePath(img, string.IsNullOrEmpty(m) ? "image/jpeg" : m, autoDisposeStream: true);
+            }
             if (host == "newtab" && path.Length == 0) file = "newtab.html";
             else if (host == "settings" && Array.IndexOf(SettingsSections, path.ToLowerInvariant()) >= 0) file = "settings.html";
             else if (host == "error" && path.Length == 0) file = "error.html";

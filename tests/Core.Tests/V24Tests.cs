@@ -85,5 +85,51 @@ namespace ArtCore.Browser.Tests
 
             A.Throws(() => Extensions.ReadCrx(Encoding.ASCII.GetBytes("nonsense nonsense")));
         }
+    
+        [Test]
+        static void ToolbarStatsPickerBing()
+        {
+            var s = new Settings();
+            var l = Toolbar.Layout(s);
+            A.Eq(Toolbar.Ids.Length, l.Count);
+            A.Eq("split", l[0].id);
+            A.Eq("auto", Toolbar.Mode(s, "now"));
+            A.Eq("hide", Toolbar.Mode(s, "capture"));
+            Toolbar.Move(s, "dl", -1);
+            A.Eq("dl", Toolbar.Layout(s)[Toolbar.Ids.Length - 2].id);
+            Toolbar.SetMode(s, "fav", "hide");
+            A.False(s.ShowFavoritesButton);
+            Toolbar.SetMode(s, "split", "auto");
+            A.Eq("show", Toolbar.Mode(s, "split"), "no auto for split");
+            Toolbar.Reset(s);
+            A.Eq("split", Toolbar.Layout(s)[0].id);
+            A.True(s.ShowFavoritesButton);
+
+            var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "acb-adstats-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                var st = AdStats.Open(file);
+                st.Count("www.Example.com"); st.Count("example.com"); st.Count("other.org");
+                A.Eq(3L, st.Data.Total);
+                A.Eq(2L, st.Site("EXAMPLE.com"));
+                A.Eq("example.com", st.Top(1)[0].host);
+                st.Save();
+                A.Eq(3L, AdStats.Open(file).Data.Total);
+            }
+            finally { try { System.IO.File.Delete(file); } catch (Exception) { } }
+
+            A.Eq("example.com##.ad > div:nth-of-type(2)", ElementPicker.Rule("www.example.com", " .ad > div:nth-of-type(2) "));
+            A.Eq("", ElementPicker.Rule("example.com", "a##b"));
+            A.Eq("", ElementPicker.Rule("", ".x"));
+            var r = ElementPicker.AddLine("||ads.com^", "example.com##.x");
+            A.Eq("||ads.com^\nexample.com##.x\n", r);
+            A.Eq(r, ElementPicker.AddLine(r, "example.com##.x"), "no duplicates");
+
+            var (img, credit, link) = BingDaily.Parse("{\"images\":[{\"url\":\"/th?id=OHR.Test_1920x1080.jpg\",\"copyright\":\"A lake (© Someone)\",\"copyrightlink\":\"https://www.bing.com/search?q=lake\"}]}");
+            A.Eq("https://www.bing.com/th?id=OHR.Test_1920x1080.jpg", img);
+            A.Eq("A lake (© Someone)", credit);
+            A.Eq("https://www.bing.com/search?q=lake", link);
+            A.Eq("", BingDaily.Parse("nonsense").img);
+        }
     }
 }
