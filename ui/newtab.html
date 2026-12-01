@@ -24,7 +24,7 @@
   footer { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--ac-muted); }
   body.has-bg { background: #222 center / cover no-repeat fixed; }
   body.has-bg::before { content: ""; position: fixed; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.05) 40%, rgba(0,0,0,.35)); pointer-events: none; }
-  body.has-bg .ntp { position: relative; }
+  body.has-bg .ntp { position: relative; background: transparent !important; }
   body.has-bg .brand .n, body.has-bg footer { color: #fff !important; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
   body.has-bg .tile { background: rgba(255,255,255,.88); backdrop-filter: blur(6px); }
   [data-bs-theme=dark] body.has-bg .tile { background: rgba(30,30,36,.82); }

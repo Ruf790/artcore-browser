@@ -109,7 +109,7 @@ namespace ArtCore.Browser.Tests
             try
             {
                 var st = AdStats.Open(file);
-                st.Count("www.Example.com"); st.Count("example.com"); st.Count("other.org");
+                st.Count("www.Example.com"); st.Count("example.com"); st.Count("other.org"); st.Count("");
                 A.Eq(3L, st.Data.Total);
                 A.Eq(2L, st.Site("EXAMPLE.com"));
                 A.Eq("example.com", st.Top(1)[0].host);

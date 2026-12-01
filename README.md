@@ -36,6 +36,12 @@
 - **Разделённый экран** (Ctrl+Shift+2), **боковая панель** с заметками, Telegram, ChatGPT и любыми сайтами (Ctrl+Shift+E), **список для чтения** с коллекциями, **чтение вслух** голосами Windows.
 - **Палитра команд** (Ctrl+Q), **жесты мышью**, свои сочетания клавиш, ключевые слова поиска («w запрос»), тёмная тема для любого сайта, скрытие окон про cookie.
 - **Страница журнала** с поиском, **диспетчер задач** (Shift+Esc), **несколько профилей** со своими cookie, избранным и паролями; загруженное видео и музыка — в ArtCore Player, Music и Convert прямо из панели загрузок.
+- **Расширения Chrome** (экспериментально): по ссылке из Интернет-магазина Chrome или из распакованной папки.
+- **Обновления сами загружаются** и ставятся при закрытии браузера; **восстановление вкладок** после сбоя; закреплённые вкладки всегда возвращаются.
+- **Вкладки**: перетаскивание в другое окно и обратно без перезагрузки, ссылка или текст на панель вкладок — новая вкладка, превью при наведении, группировка по сайтам, заморозка групп.
+- **Адресная строка**: `@вкладки`, `@журнал`, `@избранное`, «перейти на вкладку».
+- **Сейчас играет**: медиа всех вкладок и медиаклавиши; окно поверх всех; «Скачать видео» в меню страницы.
+- **Блокировщик**: статистика по сайтам, «Скрыть элемент на странице»; **цвет акцента**, фон новой вкладки (картинка дня Bing или своя), **кнопки панели инструментов** — порядок и видимость.
 - **InPrivate**, «не отслеживать» (DNT / GPC), блокировка сторонних cookie, удаление данных, очистка при закрытии.
 - **Светлая и тёмная темы**, русский и английский интерфейс, браузер по умолчанию, автообновление, переносная версия.
 
@@ -63,7 +69,10 @@ history; passwords from CSV), sleeping tabs, tab sets, tab search, page source v
 read aloud with Windows voices), site permissions and per-site zoom / dark mode, HTTPS-only, DNS over HTTPS, proxy, password generator
 and weak / reused check, address autofill, split screen, side panel (notes, Telegram, ChatGPT, any site), reading list with collections,
 command palette (Ctrl+Q), mouse gestures, custom shortcuts, search keywords, cookie-window hiding, history page, task manager,
-multiple profiles, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
+multiple profiles, Chrome extensions (experimental), self-installing updates, crash recovery, tabs dragged between windows,
+tab previews, grouping by site and frozen groups, @tabs / @history / @favorites in the address bar, a "Now playing" panel with media keys,
+always on top, video download from the page menu, blocking statistics and element hiding, accent colours, new tab backgrounds
+(Bing picture of the day or your own), a customizable toolbar, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
 
 Limits of the bundled Chromium: no H.264 / AAC codecs, no Widevine DRM, no Chrome Web Store extensions.
 

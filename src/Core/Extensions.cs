@@ -335,10 +335,11 @@ namespace ArtCore.Browser.Core
         {
             host = (host ?? "").ToLowerInvariant();
             if (host.StartsWith("www.")) host = host.Substring(4);
+            if (host.Length == 0) return;      // files and the browser's own pages
             lock (_lock)
             {
                 Data.Total++;
-                if (host.Length > 0) Data.Sites[host] = (Data.Sites.TryGetValue(host, out var n) ? n : 0) + 1;
+                Data.Sites[host] = (Data.Sites.TryGetValue(host, out var n) ? n : 0) + 1;
                 _dirty = true;
             }
         }
