@@ -239,10 +239,11 @@
     const maxD = horiz ? R[drag.hi].right - r0.right : R[drag.hi].bottom - r0.bottom;
     d = Math.max(minD - 6, Math.min(maxD + 6, d));
     drag.el.style.transform = horiz ? 'translateX(' + d + 'px)' : 'translateY(' + d + 'px)';
-    const centre = (horiz ? r0.left + r0.width / 2 : r0.top + r0.height / 2) + d;
+    // the leading edge of the dragged tab passing the middle of a neighbour moves it (as in Chrome and Edge)
+    const lead = d < 0 ? (horiz ? r0.left : r0.top) + d : (horiz ? r0.right : r0.bottom) + d;
     let t2 = drag.idx;
-    for (let i = drag.idx + 1; i <= drag.hi; i++) if (centre > (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
-    for (let i = drag.idx - 1; i >= drag.lo; i--) if (centre < (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
+    for (let i = drag.idx + 1; i <= drag.hi; i++) if (d > 0 && lead > (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
+    for (let i = drag.idx - 1; i >= drag.lo; i--) if (d < 0 && lead < (horiz ? R[i].left + R[i].width / 2 : R[i].top + R[i].height / 2)) t2 = i;
     drag.target = t2;
     // the others make room: by the dragged tab's size plus the gap between tabs
     const gap = drag.els.length > 1 ? Math.max(0, horiz ? R[Math.min(1, R.length - 1)].left - R[0].right : R[Math.min(1, R.length - 1)].top - R[0].bottom) : 0;
