@@ -371,13 +371,9 @@ namespace ArtCore.Browser
                 await Task.Delay(4000);      // the page settles (it may report itself once more)
                 w.PickElement(tab);
                 await Task.Delay(500);
-                var st = await tab.View!.EvaluateScriptAsync("String(window.__acbPick)+' '+typeof CefSharp");
-                Program.Trace("picker state: " + st.Success + " " + st.Result + " " + st.Message);
-                await JsTrue(tab.View, "(function(){var p=document.querySelector('h1');p.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:p.getBoundingClientRect().left+5,clientY:p.getBoundingClientRect().top+5}));" +
+                await JsTrue(tab.View, "(function(){var p=document.querySelector('h1,p,a,div');if(!p)return false;window.__acbTarget=p;p.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:p.getBoundingClientRect().left+5,clientY:p.getBoundingClientRect().top+5}));" +
                                        "p.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));return true;})()");
-                var st2 = await tab.View!.EvaluateScriptAsync("String(window.__acbPick)+' cur='+String(window.__acbPickLast)+' h1='+getComputedStyle(document.querySelector('h1')).display");
-                Program.Trace("picker after click: " + st2.Success + " " + st2.Result + " " + st2.Message);
-                Check("element hidden by a site rule", await WaitFor(() => FilterLists.LoadCustomRules().Contains("example.com##"), 4000) && await JsTrue(tab.View, "getComputedStyle(document.querySelector('h1')).display==='none'", 3000),
+                Check("element hidden by a site rule", await WaitFor(() => FilterLists.LoadCustomRules().Contains("example.com##"), 4000) && await JsTrue(tab.View, "getComputedStyle(window.__acbTarget).display==='none'", 3000),
                       FilterLists.LoadCustomRules());
                 FilterLists.SaveCustomRules(rulesBefore);
                 WebEnv.RebuildFilters();

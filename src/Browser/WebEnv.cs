@@ -210,7 +210,7 @@ namespace ArtCore.Browser
             "if(same.length>1&&!cls.length)p+=':nth-of-type('+(same.indexOf(e)+1)+')';}parts.unshift(p);e=par;}return parts.join(' > ');}" +
             "function move(ev){var e=document.elementFromPoint(ev.clientX,ev.clientY);if(!e||e===box||e===h)return;cur=e;var r=e.getBoundingClientRect();" +
             "box.style.display='block';box.style.left=r.left+'px';box.style.top=r.top+'px';box.style.width=r.width+'px';box.style.height=r.height+'px';}" +
-            "function done(s){window.__acbPick=0;window.__acbPickLast=s;box.remove();h.remove();document.removeEventListener('mousemove',move,true);document.removeEventListener('click',click,true);" +
+            "function done(s){window.__acbPick=0;box.remove();h.remove();document.removeEventListener('mousemove',move,true);document.removeEventListener('click',click,true);" +
             "document.removeEventListener('keydown',key,true);CefSharp.PostMessage(JSON.stringify({type:'acb-pick',sel:s}));}" +
             "function click(ev){ev.preventDefault();ev.stopPropagation();if(cur){var s=sel(cur);cur.style.setProperty('display','none','important');done(s);}}" +
             "function key(ev){if(ev.key==='Escape'){ev.preventDefault();done('');}}" +
