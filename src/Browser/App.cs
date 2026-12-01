@@ -150,6 +150,17 @@ namespace ArtCore.Browser
             _sessionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _sessionTimer.Tick += (s, a) => { _sessionTimer!.Stop(); SaveSession(null); };
 
+            if (!SelfTestMode)
+            {
+                Crashed = File.Exists(RunningMarker);
+                try { File.WriteAllText(RunningMarker, DateTime.Now.ToString("o")); } catch (Exception) { }
+                if (Settings.ReadyUpdateVersion.Length > 0 && !Updater.IsNewer(Settings.ReadyUpdateVersion, AppInfo.Version))
+                {
+                    try { if (File.Exists(Settings.ReadyUpdatePath)) File.Delete(Settings.ReadyUpdatePath); } catch (Exception) { }
+                    Settings.ReadyUpdatePath = Settings.ReadyUpdateVersion = "";
+                    SaveSettings();
+                }
+            }
             Program.Trace("stores loaded");
             Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -159,10 +170,15 @@ namespace ArtCore.Browser
                 SyncService.Init();
                 OfferImport();
                 _ = UpdateFiltersLater();
-                _ = CheckUpdatesLater();
+                _ = UpdateLoop();
             }));
             int code = Run();
             SaveData();
+            if (!SelfTestMode)
+            {
+                try { File.Delete(RunningMarker); } catch (Exception) { }
+                InstallReadyUpdateOnExit();
+            }
             if (!SelfTestMode) SyncService.WriteNow();
             Cef.Shutdown();
             if (Settings.ClearOnExit && !SelfTestMode) DeleteProfile();
@@ -185,15 +201,44 @@ namespace ArtCore.Browser
             if (isPrivate) { OpenWindow(true, urls); return; }
             var s = Settings;
             MainWindow? first = null;
-            if (s.Startup == "restore" && Session.Windows.Count > 0)
+            var saved = Session.Windows.Where(x => x.Tabs.Count > 0).ToList();
+            bool restore = (s.Startup == "restore" || s.RestoreOnce) && saved.Count > 0;
+            if (s.RestoreOnce) { s.RestoreOnce = false; SaveSettings(); }
+            if (restore)
             {
-                foreach (var sw in Session.Windows.Where(x => x.Tabs.Count > 0))
+                foreach (var sw in saved)
                     first = first ?? OpenWindow(false, null, sw);
             }
             else if (s.Startup == "pages" && s.StartupPages.Count > 0)
                 first = OpenWindow(false, s.StartupPages.Select(p => UrlInput.Resolve(p, s.Engine())).ToList());
             if (first == null) first = OpenWindow(false, urls);
             else foreach (var u in urls) first.AddTab(u);
+            if (restore) { if (Crashed) first.Toast(Loc.T("crash.restored"), "fa-life-ring", null, null, 8); return; }
+
+            // pinned tabs come back whatever "On start" says
+            var pinned = saved.SelectMany(x => x.Tabs).Where(t => t.Pinned).ToList();
+            foreach (var t in pinned.AsEnumerable().Reverse()) first.AddTab(t.Url, false, null, true, t.Title);
+
+            // the browser didn't close properly last time: offer the tabs it had
+            if (Crashed && saved.Sum(x => x.Tabs.Count(t => !t.Pinned)) > 0)
+            {
+                var w0 = first;
+                first.Toast(Loc.T("crash.ask", saved.Sum(x => x.Tabs.Count(t => !t.Pinned))), "fa-life-ring", Loc.T("crash.restore"), () =>
+                {
+                    bool firstWin = true;
+                    foreach (var sw in saved)
+                    {
+                        var tabs = sw.Tabs.Where(t => !t.Pinned).ToList();
+                        if (tabs.Count == 0) continue;
+                        if (firstWin && Windows.Contains(w0))
+                        {
+                            foreach (var t in tabs) w0.AddTab(t.Url, false, null, false, t.Title);
+                            firstWin = false;
+                        }
+                        else OpenWindow(false, null, new SessionWindow { Tabs = tabs });
+                    }
+                }, 60);
+            }
         }
 
         static void ParseArgs(IEnumerable<string> args, out List<string> urls, out bool isPrivate, out bool newWindow)
@@ -503,17 +548,68 @@ namespace ArtCore.Browser
             try { await WebEnv.UpdateFiltersAsync(false); } catch (Exception) { }
         }
 
-        static async Task CheckUpdatesLater()
+        public static bool Crashed { get; private set; }
+        static string RunningMarker => AppPaths.DataFile("running.flag");
+
+        /// <summary>Updates: looked for every 6 hours; an installed browser downloads them by itself and installs them when it
+        /// closes (or right away with "Restart"); the portable one shows the dialog with the release page.</summary>
+        static async Task UpdateLoop()
         {
-            if (!Settings.CheckUpdates || DateTime.UtcNow - Settings.LastUpdateCheck < TimeSpan.FromHours(20)) return;
             await Task.Delay(TimeSpan.FromSeconds(20));
+            while (!ShuttingDown)
+            {
+                if (Settings.CheckUpdates && DateTime.UtcNow - Settings.LastUpdateCheck > TimeSpan.FromHours(6)) await CheckUpdateNow(false);
+                await Task.Delay(TimeSpan.FromMinutes(30));
+            }
+        }
+
+        public static UpdateInfo? Ready { get; private set; }
+
+        public static async Task CheckUpdateNow(bool manual)
+        {
             try
             {
                 var info = await Updater.CheckAsync();
                 Settings.LastUpdateCheck = DateTime.UtcNow;
                 SaveSettings();
-                if (info != null && info.Version != Settings.SkippedVersion && LastActive != null) Dialogs.Update(LastActive, info);
+                if (info == null || (!manual && info.Version == Settings.SkippedVersion)) return;
+                bool quiet = Settings.AutoInstallUpdates && !AppPaths.IsPortable && info.Url.Length > 0;
+                if (!quiet) { if (LastActive != null) Dialogs.Update(LastActive, info); return; }
+                if (Settings.ReadyUpdateVersion == info.Version && File.Exists(Settings.ReadyUpdatePath)) { SetReady(info); return; }
+                var path = await Updater.DownloadAsync(info, null, System.Threading.CancellationToken.None);
+                Settings.ReadyUpdatePath = path;
+                Settings.ReadyUpdateVersion = info.Version;
+                SaveSettings();
+                SetReady(info);
+                LastActive?.Toast(Loc.T("upd.ready", info.Version), "fa-circle-arrow-up", Loc.T("upd.restart"), RestartForUpdate, 20);
             }
+            catch (Exception ex) { Program.Trace("update: " + ex.Message); if (manual) throw; }
+        }
+
+        static void SetReady(UpdateInfo info)
+        {
+            Ready = info;
+            foreach (var w in Windows) w.SendState();
+        }
+
+        /// <summary>Installs the downloaded update now (with its progress window) and opens the tabs again afterwards.</summary>
+        public static void RestartForUpdate()
+        {
+            var path = Settings.ReadyUpdatePath;
+            if (path.Length == 0 || !File.Exists(path)) return;
+            Settings.RestoreOnce = true;
+            Settings.ReadyUpdatePath = Settings.ReadyUpdateVersion = "";
+            SaveSettings();
+            Updater.RunInstaller(path);
+            ExitAll();
+        }
+
+        static void InstallReadyUpdateOnExit()
+        {
+            var path = Settings.ReadyUpdatePath;
+            if (path.Length == 0 || !File.Exists(path) || !Updater.IsNewer(Settings.ReadyUpdateVersion, AppInfo.Version)) return;
+            try { Updater.InstallQuietly(path); } catch (Exception) { }
+        }
             catch (Exception) { }
         }
     }

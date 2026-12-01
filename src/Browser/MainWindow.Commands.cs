@@ -104,6 +104,7 @@ namespace ArtCore.Browser
             switch (type)
             {
                 case "newTab": Flyout.Hide(); AddTab(null); break;
+                case "restartUpdate": Flyout.Hide(); App.RestartForUpdate(); break;
                 case "newWindow": Flyout.Hide(); App.OpenWindow(false, null); break;
                 case "newPrivate": Flyout.Hide(); App.OpenWindow(true, null); break;
                 case "zoom":
@@ -539,7 +540,8 @@ namespace ArtCore.Browser
             var s = App.Settings;
             switch (kind)
             {
-                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader) };
+                case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader), update = App.Ready?.Version ?? "",
+                                          onTop = Topmost };
                 case "groupmenu":
                 {
                     var g = GroupById(WebUi.Str(m, "gid"));

@@ -415,6 +415,7 @@
     $('bHome').classList.toggle('d-none', !state.home);
     $('bFav').classList.toggle('d-none', !state.favBtn);
     $('bHist').classList.toggle('d-none', !state.histBtn);
+    $('updDot').classList.toggle('d-none', !state.update);
     applyFavbarVisibility();
     renderTabs();
     applyNav();

@@ -26,6 +26,8 @@
     box.className = 'dropdown-menu show flyout menu py-2';
     box.style.width = '340px';
     box.innerHTML =
+      (data.update ? '<a class="dropdown-item text-success fw-semibold" href="#" data-c="restartUpdate"><i class="fas fa-circle-arrow-up text-success"></i>' +
+        esc(t('upd.menu', data.update)) + '</a>' + hr : '') +
       item('fas fa-plus', t('menu.newTab'), 'data-c="newTab"', 'Ctrl+T') +
       item('far fa-window-maximize', t('menu.newWindow'), 'data-c="newWindow"', 'Ctrl+N') +
       item('fas fa-user-secret', t('menu.newPrivate'), 'data-c="newPrivate"', 'Ctrl+Shift+N') + hr +

@@ -271,7 +271,7 @@ namespace ArtCore.Browser
                 ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
-                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates,
+                ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
                 ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
@@ -403,6 +403,7 @@ namespace ArtCore.Browser
                 case "TorrentsToClient": s.TorrentsToClient = b; break;
                 case "MagnetsToClient": s.MagnetsToClient = b; break;
                 case "CheckUpdates": s.CheckUpdates = b; break;
+                case "AutoInstallUpdates": s.AutoInstallUpdates = b; break;
                 case "MediaButton": s.MediaButton = b; break;
                 case "PlayerQuality": s.PlayerQuality = int.TryParse(str, out var q) ? q : 1080; break;
                 case "TranslateTo": s.TranslateTo = str; break;

@@ -96,6 +96,12 @@ namespace ArtCore.Browser.Core
         public bool CheckUpdates { get; set; } = true;
         public DateTime LastUpdateCheck { get; set; }
         public string SkippedVersion { get; set; } = "";
+        /// <summary>2.4: updates download by themselves and install when the browser closes (or at "Restart").</summary>
+        public bool AutoInstallUpdates { get; set; } = true;
+        public string ReadyUpdatePath { get; set; } = "";
+        public string ReadyUpdateVersion { get; set; } = "";
+        /// <summary>The next start brings the tabs back whatever "On start" says (after a restart for an update).</summary>
+        public bool RestoreOnce { get; set; }
 
         // window
         public double WinLeft { get; set; } = double.NaN;

@@ -396,7 +396,7 @@ namespace ArtCore.Browser
             {
                 vertical = s.VerticalTabs, collapsed = s.VerticalTabsCollapsed, paneWidth = s.VerticalTabsWidth, favBar = s.FavoritesBar,
                 home = s.ShowHomeButton, favBtn = s.ShowFavoritesButton, histBtn = s.ShowHistoryButton, dlBtn = s.ShowDownloadsButton, priv = IsPrivate,
-                profile = ProfileBadge(), sideBtn = s.SidebarButton,
+                profile = ProfileBadge(), sideBtn = s.SidebarButton, update = App.Ready?.Version ?? "",
             };
         }
 

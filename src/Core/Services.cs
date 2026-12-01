@@ -141,6 +141,16 @@ namespace ArtCore.Browser.Core
         }
 
         /// <summary>Starts the silent update right after the browser exits; setup.iss starts the browser again.</summary>
+        /// <summary>Installs a downloaded update after this process has gone, without windows and without starting the browser.</summary>
+        public static void InstallQuietly(string path)
+        {
+            var inner = "ping -n 4 127.0.0.1 >nul & start \"\" \"" + path + "\" /VERYSILENT /SUPPRESSMSGBOXES /SP- /NOCANCEL /CLOSEAPPLICATIONS /NOLAUNCH";
+            Process.Start(new ProcessStartInfo("cmd.exe", "/d /s /c \"" + inner + "\"")
+            {
+                CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden,
+            });
+        }
+
         public static void RunInstaller(string path)
         {
             var inner = "ping -n 3 127.0.0.1 >nul & start \"\" \"" + path + "\" /SILENT /SP- /NOCANCEL /CLOSEAPPLICATIONS";
