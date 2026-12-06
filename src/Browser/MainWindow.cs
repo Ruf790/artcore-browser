@@ -137,19 +137,22 @@ namespace ArtCore.Browser
                 int w = _panel.Width, h = _panel.Height;
                 if (w < 4 || h < 4) return;
                 var old = _panel.Region;
-                if (_fullScreen) { _panel.Region = null; old?.Dispose(); return; }
+                if (_fullScreen) { _panel.Region = null; old?.Dispose(); if (_host.Handle != IntPtr.Zero) SetWindowRgn(_host.Handle, IntPtr.Zero, true); return; }
                 double dpi = _panel.DeviceDpi > 0 ? _panel.DeviceDpi / 96.0 : 1.0;
                 int d = Math.Max(2, (int)Math.Round(Theme.PageCorner * 2 * dpi));
                 var rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
                 _panel.Region = System.Drawing.Region.FromHrgn(rgn);
                 DeleteObject(rgn);
                 old?.Dispose();
+                // the host window under the panel is white: it gets the same corners, or they show as white dots
+                if (_host.Handle != IntPtr.Zero) SetWindowRgn(_host.Handle, CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d), true);
             }
             catch (Exception) { /* a square page is fine too */ }
         }
 
         [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd, IntPtr rgn, bool redraw);   // the window owns the region afterwards
 
         public void AttachView(BrowserTab t)
         {

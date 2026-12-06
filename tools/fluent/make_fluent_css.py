@@ -10,8 +10,8 @@ out = here.parent.parent / "ui" / "vendor" / "fluent" / "fluent-icons.css"
 
 def uri(name):
     svg = (icons / f"{name}.svg").read_text(encoding="utf-8")
-    svg = re.sub(r"\s+", " ", svg).replace(' fill="currentColor"', "").strip()
-    return "data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/\"'")
+    svg = re.sub(r"\s+", " ", svg).replace(' fill="currentColor"', "").strip().replace('"', "'")   # inside url("…") only ' may stay
+    return "data:image/svg+xml," + urllib.parse.quote(svg, safe=" =:/'")
 
 rows = [l.split() for l in (here / "map.txt").read_text(encoding="utf-8").splitlines() if l.strip()]
 css = ["/* Fluent UI System Icons (c) Microsoft, MIT license — https://github.com/microsoft/fluentui-system-icons */",
