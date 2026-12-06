@@ -1,0 +1,119 @@
+/* ArtCore Browser 3.0 «Fluent»: the look of Microsoft Edge (Windows 11 Fluent design).
+   Loaded after app.css (and after shell.html's own styles), so it only re-dresses: no layout logic lives here. */
+
+:root, [data-bs-theme=light] {
+  --ac-frame: #eff1f5; --ac-bar: #eff1f5; --ac-addr: #ffffff; --ac-page: #ffffff; --ac-hover: rgba(0,0,0,.055);
+  --ac-active: #ffffff; --ac-line: #dcdfe6; --ac-muted: #5f6368; --ac-card-ring: rgba(0,0,0,.09);
+  --ac-shadow: 0 2px 6px rgba(0,0,0,.07), 0 0 1px rgba(0,0,0,.12);
+  --ac-flyout-shadow: 0 8px 16px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12);
+  --bs-primary: #0f6cbd; --bs-primary-rgb: 15,108,189; --bs-link-color: #0f6cbd; --bs-link-color-rgb: 15,108,189;
+  --bs-border-radius: 6px; --bs-border-radius-lg: 8px;
+}
+[data-bs-theme=dark] {
+  --ac-frame: #1c1c1c; --ac-bar: #1c1c1c; --ac-addr: #2c2c2c; --ac-page: #232323; --ac-hover: rgba(255,255,255,.075);
+  --ac-active: #2e2e2e; --ac-line: #393939; --ac-muted: #a8a8a8; --ac-card-ring: rgba(255,255,255,.07);
+  --ac-shadow: 0 2px 6px rgba(0,0,0,.35), 0 0 1px rgba(0,0,0,.5);
+  --ac-flyout-shadow: 0 8px 16px rgba(0,0,0,.45), 0 0 2px rgba(0,0,0,.5);
+  --bs-primary: #479ef5; --bs-primary-rgb: 71,158,245; --bs-link-color: #479ef5; --bs-link-color-rgb: 71,158,245;
+  --bs-body-bg: #232323;
+}
+
+body { font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; font-size: 13.5px;
+       -webkit-font-smoothing: antialiased; }
+
+/* ---------------------------------------------------------------- title bar and tabs (big, like Edge) */
+.titlebar { height: 48px; padding-left: 8px; align-items: center; background: var(--ac-frame); }
+.titlebar > .tb-btn { margin-bottom: 0 !important; }
+.htabs { align-items: center; gap: 0; margin-left: 6px; height: 100%; }
+.htab { height: 38px; border-radius: 8px; gap: 10px; padding: 0 8px 0 12px; font-size: 13px; position: relative;
+        transition: background-color .12s; }
+.htab .t { letter-spacing: .1px; }
+.htab:hover { background: var(--ac-hover); }
+.htab.active { background: var(--ac-active); box-shadow: var(--ac-shadow); font-weight: 500; }
+/* thin separators between inactive tabs, as in Edge */
+.htab + .htab::before { content: ""; position: absolute; left: -1px; top: 11px; bottom: 11px; width: 1px; background: var(--ac-line); }
+.htab:hover::before, .htab.active::before, .htab:hover + .htab::before, .htab.active + .htab::before { opacity: 0; }
+.htab .x { width: 24px; height: 24px; border-radius: 6px; font-size: 12px; }
+.htab .fav-img, .htab .fav { width: 16px; height: 16px; }
+.htab.pinned { width: 46px !important; min-width: 46px; }
+.hgroup { align-self: center; height: 26px; margin: 0 4px 0 8px; border-radius: 8px; }
+.htab.grouped { box-shadow: inset 0 -3px 0 -1px var(--gc); }
+.htab.active.grouped { box-shadow: var(--ac-shadow), inset 0 -3px 0 -1px var(--gc); }
+/* profile picture at the left of the title bar, as in Edge */
+.avatar { width: 34px; height: 34px; border-radius: 50%; margin-right: 2px; }
+.avatar #avLetter { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 600;
+                    background: var(--ac-hover); color: var(--bs-body-color); }
+.avatar.has-color #avLetter { background: var(--avc); color: #fff; }
+.avatar #avLetter i { font-size: 14px; }
+#hNew { margin-left: 4px; width: 36px; height: 36px; border-radius: 8px; }
+.caps button { width: 46px; font-size: 13px; color: var(--bs-body-color); }
+.caps button:hover { background: var(--ac-hover); }
+.caps button.x:hover { background: #c42b1c; color: #fff; }
+
+/* ---------------------------------------------------------------- toolbar: on the frame, no band of its own */
+.toolbar { height: 46px; background: var(--ac-frame); border-bottom: 0; padding: 0 8px 4px; gap: 4px; }
+.tb-btn { width: 36px; height: 34px; border-radius: 6px; color: var(--bs-body-color); }
+.tb-btn i { font-size: 15px; }
+.tb-btn:hover, .tb-btn.on { background: var(--ac-hover); }
+.tb-btn:active { background: color-mix(in srgb, var(--ac-hover) 100%, rgba(0,0,0,.04)); transform: scale(.97); }
+.addr { height: 36px; margin: 0 6px; border-radius: 18px; background: var(--ac-addr); border: 1px solid transparent;
+        box-shadow: 0 0 0 1px var(--ac-card-ring); padding: 0 6px 0 12px; }
+.addr:hover { box-shadow: 0 0 0 1px var(--ac-card-ring), 0 1px 3px rgba(0,0,0,.08); }
+.addr.focus { background: var(--ac-addr); border-color: transparent; box-shadow: 0 0 0 2px var(--bs-primary); }
+.addr input { font-size: 14px; }
+.addr .site-btn { width: 28px; height: 28px; }
+.addr .ab { width: 32px; height: 30px; border-radius: 15px; }
+.shield { font-size: 11px; padding: .3em .6em; }
+.private .toolbar { border-bottom: 0; }
+
+/* ---------------------------------------------------------------- favorites bar */
+.favbar { height: 32px; background: var(--ac-frame); border-bottom: 0; padding: 0 10px 4px; font-size: 12.5px; }
+.favbar a { padding: 3px 9px; border-radius: 6px; }
+
+/* ---------------------------------------------------------------- the page: a rounded card on the frame */
+.main { padding: 0 6px 6px; gap: 0; background: var(--ac-frame); }
+.page { border-radius: 8px; box-shadow: 0 0 0 1px var(--ac-card-ring), 0 2px 8px rgba(0,0,0,.05); background: var(--ac-page); overflow: visible; }
+.page-ph { border-radius: 8px; }
+.win.fullscreen .main { padding: 0; }
+.win.fullscreen .page, .win.fullscreen .page-ph { border-radius: 0; box-shadow: none; }
+
+/* ---------------------------------------------------------------- vertical tabs (Edge's left pane) */
+.vpane { background: var(--ac-frame); border-right: 0; padding: 4px 6px 8px 2px; margin-right: 6px; gap: 3px; }
+.vtab { height: 40px; border-radius: 8px; gap: 12px; padding: 0 8px 0 12px; border: 0; font-size: 13px; }
+.vtab.active { background: var(--ac-active); box-shadow: var(--ac-shadow); font-weight: 500; }
+.vtab .x { width: 24px; height: 24px; border-radius: 6px; }
+.splitter { background: transparent; }
+.pinned { border-bottom-color: var(--ac-line); }
+.pinned .p { border-radius: 8px; height: 38px; width: 44px; background: var(--ac-hover); }
+
+/* ---------------------------------------------------------------- side panel (right) and its strip */
+.side { margin-left: 6px; border-left: 0; border-radius: 8px; background: var(--ac-page); box-shadow: 0 0 0 1px var(--ac-card-ring); overflow: hidden; }
+.sidestrip { background: var(--ac-frame); border-left: 0; margin-left: 4px; padding: 4px 0; }
+.sidestrip .tb-btn { width: 38px; height: 38px; border-radius: 8px; }
+.sidestrip .tb-btn.on { color: var(--bs-primary); box-shadow: inset 3px 0 0 var(--bs-primary); }
+
+/* ---------------------------------------------------------------- info / find bars */
+.strip { background: var(--ac-frame); border-bottom: 0; padding: 4px 12px 8px; }
+.strip .form-control { border-radius: 6px; }
+
+/* ---------------------------------------------------------------- buttons, inputs, menus (Fluent) */
+.btn { border-radius: 6px; font-weight: 500; padding: .38rem .9rem; }
+.btn-sm { border-radius: 5px; }
+.form-control, .form-select { border-radius: 6px; border-color: var(--ac-line); }
+.form-control:focus, .form-select:focus { border-color: var(--ac-line); border-bottom-color: var(--bs-primary); box-shadow: inset 0 -1px 0 var(--bs-primary); }
+.form-check-input { border-color: color-mix(in srgb, var(--bs-body-color) 55%, transparent); }
+.flyout, .dropdown-menu { border-radius: 8px; border: 1px solid var(--ac-card-ring); box-shadow: var(--ac-flyout-shadow);
+                          animation: acFlyIn .14s cubic-bezier(.1,.9,.2,1); }
+.flyout .dropdown-item, .dropdown-menu .dropdown-item { border-radius: 4px; margin: 0 4px; width: auto; padding: .42rem .8rem; }
+.flyout .dropdown-item:hover, .dropdown-menu .dropdown-item:hover, .dropdown-item:focus { background: var(--ac-hover); color: var(--bs-body-color); }
+.dropdown-divider { margin: 4px 0; border-color: var(--ac-line); opacity: 1; }
+.list-group-item { border-color: var(--ac-line); }
+.card { border-radius: 8px; border-color: var(--ac-card-ring); }
+.badge { font-weight: 600; }
+@keyframes acFlyIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* scrollbars: thin, like Windows 11 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--bs-body-color) 28%, transparent); border-radius: 6px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--bs-body-color) 45%, transparent); border-width: 2px; }
+::-webkit-scrollbar-track { background: transparent; }

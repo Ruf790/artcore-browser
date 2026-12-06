@@ -73,6 +73,7 @@ namespace ArtCore.Browser
 
             _panel.BackColor = Theme.PageColor(IsPrivate);
             _pipLabel.Click += (s, e) => Active?.ExitPip();
+            _panel.SizeChanged += (s, e) => RoundPage();
             _panel.Controls.Add(_pipLabel);
             _host.Child = _panel;
             _host.Visibility = Visibility.Hidden;
@@ -124,7 +125,34 @@ namespace ArtCore.Browser
             _host.Width = Math.Max(1, r.Width);
             _host.Height = Math.Max(1, r.Height);
             _host.Visibility = r.Width > 2 && r.Height > 2 ? Visibility.Visible : Visibility.Hidden;
+            RoundPage();
         }
+
+        /// <summary>The page is a card with rounded corners (Edge): its native window gets a rounded region.
+        /// Child windows (the tabs' Chromium views) are clipped by it too.</summary>
+        void RoundPage()
+        {
+            try
+            {
+                int w = _panel.Width, h = _panel.Height;
+                if (w < 4 || h < 4) return;
+                var old = _panel.Region;
+                if (_fullScreen) { _panel.Region = null; old?.Dispose(); if (_host.Handle != IntPtr.Zero) SetWindowRgn(_host.Handle, IntPtr.Zero, true); return; }
+                double dpi = _panel.DeviceDpi > 0 ? _panel.DeviceDpi / 96.0 : 1.0;
+                int d = Math.Max(2, (int)Math.Round(Theme.PageCorner * 2 * dpi));
+                var rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+                _panel.Region = System.Drawing.Region.FromHrgn(rgn);
+                DeleteObject(rgn);
+                old?.Dispose();
+                // the host window under the panel is white: it gets the same corners, or they show as white dots
+                if (_host.Handle != IntPtr.Zero) SetWindowRgn(_host.Handle, CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d), true);
+            }
+            catch (Exception) { /* a square page is fine too */ }
+        }
+
+        [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+        [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd, IntPtr rgn, bool redraw);   // the window owns the region afterwards
 
         public void AttachView(BrowserTab t)
         {
@@ -383,10 +411,11 @@ namespace ArtCore.Browser
         {
             try
             {
+                // 3.0: the profile picture is always in the title bar, as in Edge (a letter on the profile's colour)
                 var list = Profiles.Load(AppPaths.MainDataDir, Loc.T("prof.main"));
-                if (list.Profiles.Count <= 1) return null;
                 var me = list.Profiles.FirstOrDefault(p => p.Folder == AppPaths.Profile);
-                return me == null ? null : new { name = me.Name, color = GroupColors.Hex(me.Color) };
+                return me == null ? new { name = Loc.T("prof.main"), color = "", multi = list.Profiles.Count > 1 }
+                                  : new { name = me.Name, color = GroupColors.Hex(me.Color), multi = list.Profiles.Count > 1 };
             }
             catch (Exception) { return null; }
         }

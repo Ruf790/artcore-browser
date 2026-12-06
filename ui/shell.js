@@ -73,6 +73,7 @@
   $('bEff').onclick = function () { send('settings', { section: 'appearance' }); };
   $('bWs').onclick = function () { send('flyout', { kind: 'workspaces', rect: rectOf($('bWs')) }); };
   $('profBadge').onclick = function () { send('flyout', { kind: 'profiles', rect: rectOf($('profBadge')) }); };
+  $('bAvatar').onclick = function () { send('flyout', { kind: 'profiles', rect: rectOf($('bAvatar')) }); };
   window.addEventListener('resize', reportLayout);
 
   function rectOf(el) {
@@ -179,8 +180,8 @@
     const n = Math.max(1, document.querySelectorAll('.htab:not(.pinned)').length);
     let heads = 0;
     document.querySelectorAll('.hgroup').forEach(function (el) { heads += el.getBoundingClientRect().width + 8; });
-    const avail = strip.clientWidth - 36 - 36 - 8 - 138 - 60 - pinned * 46 - heads - ($('privBadge').classList.contains('d-none') ? 0 : 110);
-    const w = Math.max(56, Math.min(230, Math.floor(avail / n) - 2));
+    const avail = strip.clientWidth - 36 - 36 - 36 - 8 - 138 - 60 - pinned * 46 - heads - ($('privBadge').classList.contains('d-none') ? 0 : 110);
+    const w = Math.max(56, Math.min(248, Math.floor(avail / n) - 4));   // Edge: wide tabs, up to ~250 px
     document.querySelectorAll('.htab:not(.pinned)').forEach(function (el) { el.style.width = w + 'px'; });
   }
   window.addEventListener('resize', fitTabs);
@@ -554,7 +555,12 @@
   function applyState() {
     document.body.classList.toggle('private', state.priv);
     $('privBadge').classList.toggle('d-none', !state.priv);
-    $('profBadge').classList.toggle('d-none', !state.profile);
+    $('profBadge').classList.add('d-none');
+    const pf = state.profile, av = $('bAvatar');
+    av.title = pf ? pf.name : '';
+    av.classList.toggle('has-color', !!(pf && pf.color));
+    av.style.setProperty('--avc', pf && pf.color ? pf.color : '');
+    $('avLetter').innerHTML = pf && pf.color && pf.name ? acb.esc(pf.name.trim().charAt(0).toUpperCase()) : '<i class="fas fa-user"></i>';
     if (state.profile) { $('profName').textContent = state.profile.name; $('profBadge').style.background = state.profile.color; }
     $('htabs').classList.toggle('d-none', state.vertical);
     $('hNew').classList.toggle('d-none', state.vertical);

@@ -41,12 +41,15 @@ namespace ArtCore.Browser
             return b;
         }
 
-        // the frame of app.css: --ac-frame, --ac-bar, --ac-page
-        public static Color FrameColor(bool priv) => IsDark || priv ? Color.FromRgb(0x18, 0x18, 0x1d) : Color.FromRgb(0xe9, 0xec, 0xf3);
-        public static uint CefFrameColor(bool priv) => IsDark || priv ? Cef.ColorSetARGB(255, 0x18, 0x18, 0x1d) : Cef.ColorSetARGB(255, 0xe9, 0xec, 0xf3);
-        public static uint CefBarColor() => IsDark ? Cef.ColorSetARGB(255, 0x25, 0x25, 0x2c) : Cef.ColorSetARGB(255, 0xf8, 0xf9, 0xfc);
+        // the frame of fluent.css (3.0, the look of Edge): --ac-frame, --ac-bar, --ac-page
+        public static Color FrameColor(bool priv) => IsDark || priv ? Color.FromRgb(0x1c, 0x1c, 0x1c) : Color.FromRgb(0xef, 0xf1, 0xf5);
+        public static uint CefFrameColor(bool priv) => IsDark || priv ? Cef.ColorSetARGB(255, 0x1c, 0x1c, 0x1c) : Cef.ColorSetARGB(255, 0xef, 0xf1, 0xf5);
+        public static uint CefBarColor() => IsDark ? Cef.ColorSetARGB(255, 0x1c, 0x1c, 0x1c) : Cef.ColorSetARGB(255, 0xef, 0xf1, 0xf5);
         public static System.Drawing.Color PageColor(bool priv) =>
-            IsDark || priv ? System.Drawing.Color.FromArgb(0x1f, 0x1f, 0x25) : System.Drawing.Color.White;
+            IsDark || priv ? System.Drawing.Color.FromArgb(0x23, 0x23, 0x23) : System.Drawing.Color.White;
+
+        /// <summary>Radius of the page card's corners (device-independent pixels), as in Edge; 0 in full screen.</summary>
+        public const double PageCorner = 8;
 
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);

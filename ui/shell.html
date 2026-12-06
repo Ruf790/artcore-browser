@@ -5,6 +5,7 @@
 <title>ArtCore Browser</title>
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="vendor/fluent/fluent-icons.css">
 <link rel="stylesheet" href="app.css">
 <style>
   body.tearing, body.tearing * { cursor: copy !important; }
@@ -99,17 +100,19 @@
   .ws-btn #wsName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #bEff { color: #22a356; }
 </style>
+<link rel="stylesheet" href="fluent.css">
 </head>
 <body data-page="shell">
 <div class="win" id="win">
   <div class="titlebar" id="titlebar">
+    <button class="tb-btn avatar" id="bAvatar"><span id="avLetter"><i class="fas fa-user"></i></span></button>
     <button class="tb-btn mb-1 ws-btn" id="bWs" data-tt="ws.title"><i class="fas fa-briefcase" id="wsIcon"></i><span id="wsName" class="d-none"></span></button>
     <button class="tb-btn mb-1" id="tabActions" data-tt="tabs.actions"><i class="fas fa-table-columns"></i></button>
     <div class="htabs" id="htabs"></div>
     <button class="tb-btn mb-1" id="hNew" data-tt="tab.newShortcut"><i class="fas fa-plus"></i></button>
     <div class="wintitle d-none" id="wintitle"><span id="wtIcon"></span><span id="wtText"></span></div>
     <div class="drag" id="drag"></div>
-    <span class="badge rounded-pill d-none" id="profBadge" style="cursor:pointer"><i class="fas fa-user me-1"></i><span id="profName"></span></span>
+    <span class="badge rounded-pill d-none" id="profBadge" style="cursor:pointer;display:none!important"><i class="fas fa-user me-1"></i><span id="profName"></span></span>
     <span class="badge badge-private rounded-pill d-none" id="privBadge"><i class="fas fa-user-secret me-1"></i><span data-t="private.badge"></span></span>
     <div class="caps">
       <button id="bMin"><i class="fas fa-minus"></i></button>
