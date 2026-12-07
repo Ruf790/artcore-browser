@@ -3,7 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Collections.Concurrent;
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using ArtCore.Browser.Core;
@@ -48,6 +52,14 @@ namespace ArtCore.Browser
         readonly Dictionary<DownloadEntry, MainWindow> _owner = new Dictionary<DownloadEntry, MainWindow>();
         readonly HashSet<DownloadEntry> _private = new HashSet<DownloadEntry>();
         readonly HashSet<DownloadEntry> _torrent = new HashSet<DownloadEntry>();
+        // 3.1: the browser's own engine (FastDownload): running jobs, where to hand a download back to Chromium
+        readonly Dictionary<DownloadEntry, FastDownload> _fast = new Dictionary<DownloadEntry, FastDownload>();
+        readonly Dictionary<DownloadEntry, CancellationTokenSource> _fastRun = new Dictionary<DownloadEntry, CancellationTokenSource>();
+        readonly Dictionary<DownloadEntry, IWebBrowser> _origin = new Dictionary<DownloadEntry, IWebBrowser>();
+        readonly Dictionary<DownloadEntry, (long bytes, DateTime at)> _speedMark = new Dictionary<DownloadEntry, (long, DateTime)>();
+        readonly ConcurrentDictionary<string, string> _method = new ConcurrentDictionary<string, string>();
+        readonly ConcurrentDictionary<string, byte> _letThrough = new ConcurrentDictionary<string, byte>();
+        static readonly Lazy<HttpClient> FastHttp = new Lazy<HttpClient>(FastDownload.CreateClient);
         readonly Dispatcher _ui;
         readonly DispatcherTimer _refresh;
         bool _dirty;
@@ -58,18 +70,32 @@ namespace ArtCore.Browser
             _ui = Application.Current.Dispatcher;
             foreach (var d in JsonFile.Load<DownloadData>(FilePath).Items)
             {
-                if (d.State == DownloadState.InProgress || d.State == DownloadState.Paused) d.State = DownloadState.Failed;
+                if (d.State == DownloadState.InProgress || d.State == DownloadState.Paused)
+                {
+                    // the browser's own downloads continue where they stopped (their part file and progress are on disk)
+                    if (d.Fast && d.Resumable && File.Exists(d.Path + FastDownload.PartSuffix) && File.Exists(d.Path + FastDownload.PartSuffix + ".json"))
+                    {
+                        d.State = DownloadState.Paused;
+                        var st = FastJobState.Load(d.Path + FastDownload.PartSuffix + ".json");
+                        if (st != null) { d.Total = st.Total; d.Received = st.Segments.Sum(x => x.Done); }
+                    }
+                    else d.State = DownloadState.Failed;
+                }
                 Items.Add(d);
             }
+            ApplySpeedLimit();
             _refresh = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _refresh.Tick += (s, e) => Flush();
         }
 
         public bool HasActive => Items.Any(d => d.IsActive);
 
+        public static void ApplySpeedLimit() => SpeedLimiter.Shared.BytesPerSecond = Math.Max(0, App.Settings?.DownloadSpeedLimitKb ?? 0) * 1024L;
+
         public void Save()
         {
-            var keep = Items.Where(d => !d.IsActive && !_private.Contains(d)).Take(200).ToList();
+            // finished ones, and the browser's own unfinished ones (they continue after a restart)
+            var keep = Items.Where(d => (!d.IsActive || (d.Fast && d.Resumable)) && !_private.Contains(d)).Take(200).ToList();
             try { JsonFile.Save(FilePath, new DownloadData { Items = keep }); } catch (Exception) { }
         }
 
@@ -78,6 +104,7 @@ namespace ArtCore.Browser
         {
             id = d.Id, name = d.FileName.Length > 0 ? d.FileName : UrlInput.TitleFallback(d.Url), state = d.State.ToString(), status = d.StatusText,
             progress = d.Progress, sent = d.SentToClient, torrent = _torrent.Contains(d) || DownloadFiles.IsTorrent(d.Path, ""),
+            fast = d.Fast, canPause = !d.Fast || d.Resumable,
         }).ToList();
 
         void Changed()
@@ -88,6 +115,7 @@ namespace ArtCore.Browser
 
         void Flush()
         {
+            PollFast();
             if (!_dirty) { if (!HasActive) _refresh.Stop(); return; }
             _dirty = false;
             foreach (var w in App.Windows)
@@ -99,7 +127,24 @@ namespace ArtCore.Browser
 
         // ------------------------------------------------------------------ Chromium's side (its own threads)
 
-        protected override bool CanDownload(IWebBrowser chromiumWebBrowser, IBrowser browser, string url, string requestMethod) => true;
+        protected override bool CanDownload(IWebBrowser chromiumWebBrowser, IBrowser browser, string url, string requestMethod)
+        {
+            if (!string.IsNullOrEmpty(url)) _method[url] = requestMethod ?? "";
+            return true;
+        }
+
+        /// <summary>3.1: a download the browser's own engine takes (GET over http(s), not a .torrent, not tiny, "ask where" off).</summary>
+        bool TakeFast(string url, string name, string mime, long total)
+        {
+            var s = App.Settings;
+            if (!s.FastDownloads || (s.AskWhereToSave && !App.SelfTestMode)) return false;
+            if (_letThrough.TryRemove(url, out _)) return false;       // handed back to Chromium
+            if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;
+            if (_method.TryGetValue(url, out var m) && m.Length > 0 && !string.Equals(m, "GET", StringComparison.OrdinalIgnoreCase)) return false;
+            if (DownloadFiles.IsTorrent(name, mime) || DownloadFiles.IsTorrent(url)) return false;
+            if (total > 0 && total < 1024 * 1024) return false;           // small files: nothing to gain
+            return true;
+        }
 
         protected override bool OnBeforeDownload(IWebBrowser chromiumWebBrowser, IBrowser browser, DownloadItem item, IBeforeDownloadCallback callback)
         {
@@ -108,11 +153,35 @@ namespace ArtCore.Browser
             var name = string.IsNullOrEmpty(item.SuggestedFileName) ? "download" : item.SuggestedFileName;
             var folder = Downloads.Folder();
             Directory.CreateDirectory(folder);
-            var path = DownloadFiles.UniquePath(folder, name);
+            var path = DownloadFiles.UniquePath(folder, name, p => File.Exists(p) || File.Exists(p + ".crdownload") || File.Exists(p + FastDownload.PartSuffix));
             bool ask = s.AskWhereToSave && !App.SelfTestMode;
             int id = item.Id;
             string url = item.Url ?? "", mime = item.MimeType ?? "";
             long total = item.TotalBytes;
+            if (TakeFast(url, name, mime, total))
+            {
+                // Chromium's own download stops here (the callback is released without Continue); the engine fetches it instead
+                string referer = "";
+                ICookieManager? cookies = null;
+                try { referer = browser.MainFrame?.Url ?? ""; } catch (Exception) { }
+                try { cookies = browser.GetHost()?.RequestContext?.GetCookieManager(null); } catch (Exception) { }
+                try { callback.Dispose(); } catch (Exception) { }
+                _ui.BeginInvoke(new Action(() =>
+                {
+                    var w = App.WindowOf(chromiumWebBrowser) ?? App.LastActive;
+                    var entry = new DownloadEntry { Url = url, Path = path, State = DownloadState.InProgress, Total = Math.Max(0, total), Fast = true,
+                                                    Referer = referer.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? referer : "" };
+                    Items.Insert(0, entry);
+                    _origin[entry] = chromiumWebBrowser;
+                    if (w != null) _owner[entry] = w;
+                    if (w?.IsPrivate == true) _private.Add(entry);
+                    Changed();
+                    if (w != null && s.OpenDownloadsPanel)
+                        w.OpenFlyout("downloads", default(System.Text.Json.JsonElement));
+                    _ = StartFast(entry, cookies);
+                }));
+                return true;
+            }
             _ui.BeginInvoke(new Action(() =>
             {
                 var w = App.WindowOf(chromiumWebBrowser) ?? App.LastActive;
@@ -223,6 +292,7 @@ namespace ArtCore.Browser
         {
             var d = Items.FirstOrDefault(x => x.Id == id);
             if (d == null) return;
+            if (d.Fast && FastCommand(w, d, cmd)) { Changed(); Flush(); return; }
             switch (cmd)
             {
                 case "pause": d.State = DownloadState.Paused; d.Speed = 0; Act(d, "pause"); break;
@@ -268,6 +338,152 @@ namespace ArtCore.Browser
                 catch (Exception) { }
             }
             _pending[d] = action;
+        }
+
+        // ------------------------------------------------------------------ 3.1: the browser's own engine
+
+        async Task StartFast(DownloadEntry d, ICookieManager? cookies)
+        {
+            if (_fastRun.ContainsKey(d)) return;
+            var fd = new FastDownload(FastHttp.Value, d.Url, d.Path) { Threads = Math.Max(1, Math.Min(16, App.Settings.DownloadThreads)) };
+            fd.Headers["User-Agent"] = CefSetup.UserAgent;
+            fd.Headers["Accept"] = "*/*";
+            if (d.Referer.Length > 0) fd.Headers["Referer"] = d.Referer;
+            var cookie = await CookieHeader(cookies ?? SafeGlobalCookies(), d.Url);
+            if (cookie.Length > 0) fd.Headers["Cookie"] = cookie;
+            var cts = new CancellationTokenSource();
+            _fast[d] = fd;
+            _fastRun[d] = cts;
+            _speedMark[d] = (fd.Received, DateTime.UtcNow);
+            d.State = DownloadState.InProgress;
+            d.Error = "";
+            Changed();
+            FastResult r;
+            try { r = await Task.Run(() => fd.Run(cts.Token)); }
+            catch (Exception ex) { r = FastResult.Failed; d.Error = ex.Message; }
+            _fastRun.Remove(d);
+            _fast.Remove(d);
+            _speedMark.Remove(d);
+            cts.Dispose();
+            d.Streams = 0;
+            d.Speed = 0;
+            d.Resumable = fd.Resumable || r == FastResult.NotSupported;
+            if (fd.Total > 0) d.Total = fd.Total;
+            switch (r)
+            {
+                case FastResult.Completed:
+                    d.Path = fd.FinalPath;
+                    d.Received = d.Total = Math.Max(fd.Total, fd.Received);
+                    d.State = DownloadState.Completed;
+                    Finished(d);
+                    break;
+                case FastResult.Paused:
+                    if (d.State == DownloadState.Cancelled) fd.Discard();
+                    else
+                    {
+                        d.State = DownloadState.Paused;
+                        d.Received = fd.Resumable ? fd.Received : 0;
+                    }
+                    Save();
+                    break;
+                case FastResult.NotSupported:
+                    // the server didn't answer as expected before the first byte: Chromium downloads it its own way
+                    fd.Discard();
+                    Items.Remove(d);
+                    _letThrough[d.Url] = 1;
+                    _origin.TryGetValue(d, out var origin);
+                    _origin.Remove(d);
+                    _owner.TryGetValue(d, out var ow);
+                    var host = origin?.GetBrowserHost() ?? (ow ?? App.LastActive)?.Active?.View?.GetBrowserHost();
+                    try { host?.StartDownload(d.Url); } catch (Exception) { }
+                    break;
+                default:
+                    d.State = DownloadState.Failed;
+                    if (d.Error.Length == 0) d.Error = fd.Error.Length > 0 ? fd.Error : Loc.T("dl.network");
+                    Save();
+                    break;
+            }
+            Changed();
+        }
+
+        static ICookieManager? SafeGlobalCookies()
+        {
+            try { return Cef.GetGlobalCookieManager(); } catch (Exception) { return null; }
+        }
+
+        static async Task<string> CookieHeader(ICookieManager? cm, string url)
+        {
+            if (cm == null) return "";
+            try
+            {
+                var list = await cm.VisitUrlCookiesAsync(url, true);
+                return string.Join("; ", list.Select(c => c.Name + "=" + c.Value));
+            }
+            catch (Exception) { return ""; }
+        }
+
+        /// <summary>Progress and speed of the running jobs, for the panel (called by the refresh timer).</summary>
+        void PollFast()
+        {
+            if (_fast.Count == 0) return;
+            var now = DateTime.UtcNow;
+            foreach (var kv in _fast.ToList())
+            {
+                var d = kv.Key;
+                var fd = kv.Value;
+                long got = fd.Received;
+                if (fd.Total > 0) d.Total = fd.Total;
+                d.Received = got;
+                d.Streams = fd.ActiveStreams;
+                if (_speedMark.TryGetValue(d, out var mark))
+                {
+                    var dt = (now - mark.at).TotalSeconds;
+                    if (dt >= 0.9)
+                    {
+                        var v = Math.Max(0, got - mark.bytes) / dt;
+                        d.Speed = d.Speed > 0 ? d.Speed * 0.5 + v * 0.5 : v;
+                        _speedMark[d] = (got, now);
+                    }
+                }
+            }
+            _dirty = true;
+        }
+
+        /// <summary>The panel's buttons for the engine's downloads; false: the usual handling.</summary>
+        bool FastCommand(MainWindow w, DownloadEntry d, string cmd)
+        {
+            _fastRun.TryGetValue(d, out var run);
+            switch (cmd)
+            {
+                case "pause":
+                    if (run != null) { d.State = DownloadState.Paused; run.Cancel(); }
+                    return true;
+                case "resume":
+                case "retry":
+                    if (run == null) _ = StartFast(d, null);
+                    return true;
+                case "cancel":
+                case "remove":
+                    d.State = DownloadState.Cancelled;
+                    d.Speed = 0;
+                    if (run != null) run.Cancel();
+                    else new FastDownload(FastHttp.Value, d.Url, d.Path).Discard();
+                    if (cmd == "remove") { Items.Remove(d); _private.Remove(d); }
+                    Save();
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Closing the browser: running jobs stop and keep their progress (they continue at the next start).</summary>
+        public void PauseAllFast()
+        {
+            foreach (var kv in _fastRun.ToList())
+            {
+                kv.Key.State = DownloadState.Paused;
+                try { kv.Value.Cancel(); } catch (Exception) { }
+            }
+            Save();
         }
 
         public void ClearFinished()

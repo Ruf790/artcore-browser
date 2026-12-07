@@ -138,6 +138,11 @@ namespace ArtCore.Browser
         /// an article for the reading view (Mozilla's isProbablyReaderable) and a video.</summary>
         public static string PageInfoScript => _pageInfo ??=
             "(function(){if(window.__acbInfo)return;window.__acbInfo=1;var module;" + ReadUi("vendor/readability/Readability-readerable.js") + "\n" +
+            // 3.1: a video this Chromium can't play (H.264/AAC are not in it): tell the browser once, it offers ArtCore Player
+            "document.addEventListener('error',function(e){var t=e.target;if(!t||!t.tagName)return;var v=t.tagName==='SOURCE'?t.parentElement:t;" +
+            "if(!v||v.tagName!=='VIDEO'||window.__acbNoCodec)return;setTimeout(function(){var er=v.error;" +
+            "if(window.__acbNoCodec||!((er&&er.code===4)||v.networkState===3))return;window.__acbNoCodec=1;" +
+            "try{CefSharp.PostMessage(JSON.stringify({type:'acb-nocodec',src:v.currentSrc||v.src||t.src||''}));}catch(x){}},400);},true);" +
             "function info(){try{var lang=(document.documentElement.getAttribute('lang')||'').trim();var script='';" +
             "if(document.body){var tx=(document.body.innerText||'').slice(0,4000);var c=(tx.match(/[\\u0400-\\u04FF]/g)||[]).length,l=(tx.match(/[A-Za-z]/g)||[]).length;" +
             "script=c>l*1.5?'cyr':l>c*1.5?'lat':'';}" +

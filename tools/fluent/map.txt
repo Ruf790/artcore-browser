@@ -138,3 +138,7 @@ arrow-down arrow_down
 angles-up chevron_double_up
 angles-right chevron_double_right
 angles-down chevron_double_down
+highlighter highlight
+crop-simple crop
+font text_t
+circle circle

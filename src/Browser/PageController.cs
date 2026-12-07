@@ -35,6 +35,7 @@ namespace ArtCore.Browser
             if (t.IsSource) return "source";
             if (t.Url.StartsWith(AppInfo.Scheme + "://history", StringComparison.OrdinalIgnoreCase)) return "history";
             if (t.Url.StartsWith(AppInfo.Scheme + "://tasks", StringComparison.OrdinalIgnoreCase)) return "tasks";
+            if (Capture.IsMarkup(t.Url)) return "markup";
             if (t.IsNewTab) return "newtab";
             if (t.IsSettings) return "settings";
             if (t.Url.StartsWith(AppInfo.Scheme + "://error", StringComparison.OrdinalIgnoreCase)) return "error";
@@ -70,6 +71,7 @@ namespace ArtCore.Browser
                 case "reader": Reader(t, type, m); break;
                 case "history": HistoryPage(t, type, m); break;
                 case "tasks": _ = TaskStats.Handle(_w, t, type, m); break;
+                case "markup": Markup(t, type, m); break;
                 case "source":
                     if (type == "open") { var p = UrlInput.SourcePage(t.Url); if (p.Length > 0) _w.AddTab(p, true, t); }
                     break;
@@ -105,6 +107,12 @@ namespace ArtCore.Browser
                 }
                 case "history": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate, entries = HistoryEntries() };
                 case "tasks": return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
+                case "markup":
+                {
+                    var p = Capture.Allowed(Capture.PathOf(t.Url));
+                    return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate,
+                                 path = p, file = System.IO.Path.GetFileName(p), img = p.Length > 0 ? AppInfo.MarkupUrl + "img?f=" + Uri.EscapeDataString(p) : "" };
+                }
                 case "source":
                 {
                     var page = UrlInput.SourcePage(t.Url);
@@ -115,6 +123,27 @@ namespace ArtCore.Browser
                 default:
                     return new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
             }
+        }
+
+        /// <summary>3.1: the screenshot notes editor's buttons.</summary>
+        void Markup(BrowserTab t, string type, JsonElement m)
+        {
+            var path = Capture.Allowed(Capture.PathOf(t.Url));
+            if (type == "show") { if (path.Length > 0) App.ShowInFolder(path); return; }
+            byte[] png;
+            try { png = Convert.FromBase64String(WebUi.Str(m, "data")); }
+            catch (FormatException) { return; }
+            if (png.Length == 0) return;
+            if (type == "copy") { Capture.ToClipboard(png); _w.Toast(Loc.T("mk.copied"), "fa-copy"); return; }
+            if (type != "save" || path.Length == 0) return;
+            try
+            {
+                var saved = Capture.SaveMarkup(path, png, WebUi.Bool(m, "copy"));
+                Capture.ToClipboard(png);
+                t.PageUi?.Send(new { type = "saved", file = System.IO.Path.GetFileName(saved) });
+                _w.Toast(Loc.T("mk.saved", System.IO.Path.GetFileName(saved)), "fa-floppy-disk", Loc.T("cap.open"), () => App.OpenFile(saved), 8);
+            }
+            catch (Exception ex) { _w.Toast(Loc.T("cap.failed", ex.Message), "fa-triangle-exclamation"); }
         }
 
         async Task LoadSource(BrowserTab t, string page)
@@ -271,6 +300,7 @@ namespace ArtCore.Browser
                 ["SearchSuggestions"] = s.SearchSuggestions, ["AdBlock"] = s.AdBlock, ["DoNotTrack"] = s.DoNotTrack,
                 ["BlockThirdPartyCookies"] = s.BlockThirdPartyCookies, ["ClearOnExit"] = s.ClearOnExit, ["SavePasswords"] = s.SavePasswords,
                 ["Autofill"] = s.Autofill, ["AskWhereToSave"] = s.AskWhereToSave, ["OpenDownloadsPanel"] = s.OpenDownloadsPanel,
+                ["FastDownloads"] = s.FastDownloads, ["DownloadThreads"] = s.DownloadThreads.ToString(), ["DownloadSpeedLimitKb"] = s.DownloadSpeedLimitKb.ToString(),
                 ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["SystemMediaControls"] = s.SystemMediaControls, ["NewTabBackground"] = s.NewTabBackground, ["SaveCards"] = s.SaveCards, ["FormHistory"] = s.FormHistory, ["EfficiencyMode"] = s.EfficiencyMode, ["ClearOnExitKeep"] = s.ClearOnExitKeep, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
                 ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
@@ -447,6 +477,11 @@ namespace ArtCore.Browser
                 case "Autofill": s.Autofill = b; break;
                 case "AskWhereToSave": s.AskWhereToSave = b; break;
                 case "OpenDownloadsPanel": s.OpenDownloadsPanel = b; break;
+                case "FastDownloads": s.FastDownloads = b; break;
+                case "DownloadThreads": if (int.TryParse(str, out var th)) s.DownloadThreads = Math.Max(1, Math.Min(16, th)); break;
+                case "DownloadSpeedLimitKb":
+                    if (int.TryParse(str.Trim().Length == 0 ? "0" : str.Trim(), out var kb)) { s.DownloadSpeedLimitKb = Math.Max(0, Math.Min(10_000_000, kb)); DownloadManager.ApplySpeedLimit(); }
+                    break;
                 case "TorrentsToClient": s.TorrentsToClient = b; break;
                 case "MagnetsToClient": s.MagnetsToClient = b; break;
                 case "CheckUpdates": s.CheckUpdates = b; break;

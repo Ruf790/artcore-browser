@@ -182,6 +182,7 @@ namespace ArtCore.Browser
                 _ = UpdateLoop();
             }));
             int code = Run();
+            try { Downloads?.PauseAllFast(); } catch (Exception) { }   // 3.1: they continue at the next start
             SaveData();
             if (!SelfTestMode)
             {

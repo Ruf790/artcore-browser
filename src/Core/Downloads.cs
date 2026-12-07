@@ -29,6 +29,13 @@ namespace ArtCore.Browser.Core
         public string Error { get => _error; set { _error = value; Raise(); Raise(nameof(StatusText)); } }
         /// <summary>A torrent sent to ArtCore Client after it finished.</summary>
         public bool SentToClient { get; set; }
+        /// <summary>3.1: fetched by the browser's own engine (parts at once); a paused one continues after a restart.</summary>
+        public bool Fast { get; set; }
+        public string Referer { get; set; } = "";
+        /// <summary>The server gives parts (ranges): a pause keeps what was fetched.</summary>
+        public bool Resumable { get; set; } = true;
+        int _streams;
+        [JsonIgnore] public int Streams { get => _streams; set { _streams = value; Raise(nameof(StatusText)); } }
 
         [JsonIgnore] public double Speed { get => _speed; set { _speed = value; Raise(); Raise(nameof(StatusText)); } }
         [JsonIgnore] public string FileName => System.IO.Path.GetFileName(Path);
@@ -53,6 +60,7 @@ namespace ArtCore.Browser.Core
                             s += " · " + Format.Speed(Speed);
                             if (Total > Received) s += " · " + Format.Eta(TimeSpan.FromSeconds((Total - Received) / Speed));
                         }
+                        if (Streams > 1) s += " · " + Loc.T("dl.streams", Streams);
                         return s;
                     case DownloadState.Paused: return Loc.T("dl.paused") + " · " + Format.Size(Received);
                     case DownloadState.Completed: return SentToClient ? Loc.T("dl.sentToClient") : Format.Size(Total > 0 ? Total : Received);

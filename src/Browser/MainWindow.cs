@@ -551,6 +551,14 @@ namespace ArtCore.Browser
         readonly DispatcherTimer _infoTimer = new DispatcherTimer();
 
         /// <summary>A short message in the strip under the toolbar (optionally with a button).</summary>
+        /// <summary>3.1: a video on the page is in a format this Chromium has no codec for (H.264/AAC): offer ArtCore Player.</summary>
+        public void OnNoCodec(BrowserTab t, string src)
+        {
+            if (t != Active || IsPrivate) return;
+            var url = src.StartsWith("http", StringComparison.OrdinalIgnoreCase) && MediaSites.IsMediaFile(src) ? src : t.Url;
+            Toast(Loc.T("codec.msg"), "fa-film", Loc.T("codec.play"), () => _ = MediaTools.Play(this, t, url), 15);
+        }
+
         public void Toast(string text, string icon = "fa-circle-info", string? button = null, Action? onButton = null, int seconds = 5)
         {
             ShowInfo("toast", text, icon, button, null, a => { if (a == "yes") onButton?.Invoke(); });

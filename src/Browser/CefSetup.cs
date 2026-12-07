@@ -92,6 +92,17 @@ namespace ArtCore.Browser
         static readonly string[] SettingsSections =
             { "", "appearance", "startup", "search", "adblock", "privacy", "passwords", "downloads", "browser", "about", "artcore", "tools", "sync", "import", "sites", "security", "forms", "shortcuts", "profiles", "extensions" };
 
+        static string ParamOf(string query, string name)
+        {
+            foreach (var part in (query ?? "").TrimStart('?').Split('&'))
+            {
+                int eq = part.IndexOf('=');
+                if (eq > 0 && part.Substring(0, eq) == name)
+                    try { return Uri.UnescapeDataString(part.Substring(eq + 1).Replace('+', ' ')); } catch (Exception) { return ""; }
+            }
+            return "";
+        }
+
         public IResourceHandler Create(IBrowser browser, IFrame frame, string schemeName, IRequest request)
         {
             if (!Uri.TryCreate(request.Url, UriKind.Absolute, out var u))
@@ -106,6 +117,13 @@ namespace ArtCore.Browser
                 var m = Cef.GetMimeType(Path.GetExtension(img).TrimStart('.'));
                 return ResourceHandler.FromFilePath(img, string.IsNullOrEmpty(m) ? "image/jpeg" : m, autoDisposeStream: true);
             }
+            if (host == "markup" && path == "img")
+            {
+                // 3.1: only pictures from the screenshots folder (the editor's address names one; nothing else on disk is served)
+                var f = Capture.Allowed(ParamOf(u.Query, "f"));
+                if (f.Length == 0) return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
+                return ResourceHandler.FromFilePath(f, "image/png", autoDisposeStream: true);
+            }
             if (host == "newtab" && path.Length == 0) file = "newtab.html";
             else if (host == "settings" && Array.IndexOf(SettingsSections, path.ToLowerInvariant()) >= 0) file = "settings.html";
             else if (host == "error" && path.Length == 0) file = "error.html";
@@ -113,7 +131,8 @@ namespace ArtCore.Browser
             else if (host == "source" && path.Length == 0) file = "source.html";
             else if (host == "history" && path.Length == 0) file = "history.html";
             else if (host == "tasks" && path.Length == 0) file = "tasks.html";
-            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source" || host == "history" || host == "tasks") file = path;
+            else if (host == "markup" && path.Length == 0) file = "markup.html";
+            else if (host == "newtab" || host == "settings" || host == "ui" || host == "error" || host == "reader" || host == "source" || host == "history" || host == "tasks" || host == "markup") file = path;
             else return ResourceHandler.ForErrorMessage("Not found", HttpStatusCode.NotFound);
 
             var root = Path.GetFullPath(AppPaths.UiDir);
