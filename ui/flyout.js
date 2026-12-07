@@ -359,7 +359,7 @@
     const st = d.state;
     let acts = '';
     function b(cmd, icon, tip) { return '<button class="tb-btn" data-c="dl" data-cmd="' + cmd + '" data-id="' + d.id + '" title="' + esc(t(tip)) + '"><i class="' + icon + '"></i></button>'; }
-    if (st === 'InProgress') acts = b('pause', 'fas fa-pause', 'dl.pause') + b('cancel', 'fas fa-xmark', 'dl.cancel');
+    if (st === 'InProgress') acts = (d.canPause === false ? '' : b('pause', 'fas fa-pause', 'dl.pause')) + b('cancel', 'fas fa-xmark', 'dl.cancel');   // 3.1: a server without parts can't pause
     else if (st === 'Paused') acts = b('resume', 'fas fa-play', 'dl.resume') + b('cancel', 'fas fa-xmark', 'dl.cancel');
     else if (st === 'Completed') {
       const ext = (d.name.split('.').pop() || '').toLowerCase();

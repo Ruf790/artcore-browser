@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<title></title>
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="vendor/fluent/fluent-icons.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="fluent.css">
+<style>
+  html, body { height: 100%; }
+  body { background: var(--ac-frame); display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; flex: none; flex-wrap: wrap; }
+  .grp { display: flex; align-items: center; gap: 2px; background: var(--ac-page); border-radius: 8px; padding: 3px; box-shadow: 0 0 0 1px var(--ac-card-ring); }
+  .tool { width: 36px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--bs-body-color); display: grid; place-items: center; }
+  .tool:hover { background: var(--ac-hover); }
+  .tool.on { background: color-mix(in srgb, var(--bs-primary) 16%, transparent); color: var(--bs-primary); }
+  .tool:disabled { opacity: .35; }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; margin: 0 2px; box-shadow: 0 0 0 1px rgba(0,0,0,.18) inset; }
+  .sw.on { border-color: var(--bs-body-color); }
+  .size { width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; }
+  .size.on { background: var(--ac-hover); }
+  .size i { display: block; border-radius: 50%; background: var(--bs-body-color); }
+  .stage { flex: 1; overflow: auto; display: grid; place-items: center; padding: 8px 18px 18px; }
+  #cv { max-width: 100%; max-height: calc(100vh - 80px); border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,.18); background: #fff; touch-action: none; }
+  .file { color: var(--ac-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+  #txt { position: fixed; display: none; border: 1px dashed var(--bs-primary); background: rgba(255,255,255,.9); outline: 0; padding: 0 4px; font-weight: 600; min-width: 80px; z-index: 5; }
+  .spacer { flex: 1; }
+</style>
+</head>
+<body data-page="markup">
+<div class="bar">
+  <div class="grp" id="tools">
+    <button class="tool on" data-tool="pen" data-tt="mk.pen"><i class="fas fa-pen"></i></button>
+    <button class="tool" data-tool="marker" data-tt="mk.marker"><i class="fas fa-highlighter"></i></button>
+    <button class="tool" data-tool="arrow" data-tt="mk.arrow"><i class="fas fa-arrow-right"></i></button>
+    <button class="tool" data-tool="rect" data-tt="mk.rect"><i class="far fa-square"></i></button>
+    <button class="tool" data-tool="ellipse" data-tt="mk.ellipse"><i class="far fa-circle"></i></button>
+    <button class="tool" data-tool="text" data-tt="mk.text"><i class="fas fa-font"></i></button>
+    <button class="tool" data-tool="blur" data-tt="mk.blur"><i class="fas fa-eye-slash"></i></button>
+    <button class="tool" data-tool="crop" data-tt="mk.crop"><i class="fas fa-crop-simple"></i></button>
+  </div>
+  <div class="grp" id="colors"></div>
+  <div class="grp" id="sizes">
+    <button class="size" data-size="3" data-tt="mk.thin"><i style="width:5px;height:5px"></i></button>
+    <button class="size on" data-size="6" data-tt="mk.medium"><i style="width:9px;height:9px"></i></button>
+    <button class="size" data-size="12" data-tt="mk.thick"><i style="width:14px;height:14px"></i></button>
+  </div>
+  <div class="grp">
+    <button class="tool" id="undo" data-tt="mk.undo" disabled><i class="fas fa-rotate-left"></i></button>
+    <button class="tool" id="redo" data-tt="mk.redo" disabled><i class="fas fa-rotate-right"></i></button>
+    <button class="tool" id="clear" data-tt="mk.clear"><i class="fas fa-trash-can"></i></button>
+  </div>
+  <span class="spacer"></span>
+  <span class="file" id="file"></span>
+  <button class="btn btn-sm btn-outline-secondary" id="show"><i class="far fa-folder me-1"></i><span data-t="mk.show"></span></button>
+  <button class="btn btn-sm btn-outline-secondary" id="copy"><i class="far fa-copy me-1"></i><span data-t="mk.copy"></span></button>
+  <button class="btn btn-sm btn-outline-secondary" id="saveCopy"><span data-t="mk.saveCopy"></span></button>
+  <button class="btn btn-sm btn-primary" id="save"><i class="fas fa-floppy-disk me-1"></i><span data-t="mk.save"></span></button>
+</div>
+<div class="stage"><canvas id="cv" width="10" height="10"></canvas></div>
+<input id="txt" spellcheck="false">
+<script src="bridge.js"></script>
+<script src="markup.js"></script>
+</body>
+</html>

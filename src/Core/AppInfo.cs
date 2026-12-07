@@ -7,7 +7,7 @@ namespace ArtCore.Browser.Core
     public static class AppInfo
     {
         public const string Name = "ArtCore Browser";
-        public const string Version = "3.0.0";
+        public const string Version = "3.1.0";
         /// <summary>The browser's name in the User-Agent: "ArtCore/2.4.1".</summary>
         public const string UserAgentToken = "ArtCore/" + Version;
         public const string Repo = "Ruf790/artcore-browser";
@@ -21,6 +21,8 @@ namespace ArtCore.Browser.Core
         public const string UiUrl = "artcore://ui/";
         public const string ReaderUrl = "artcore://reader/";
         public const string SourceUrl = "artcore://source/";
+        /// <summary>3.1: notes on a screenshot: artcore://markup/?f=&lt;the picture's path&gt;</summary>
+        public const string MarkupUrl = "artcore://markup/";
 
         public static int[] VersionParts()
         {

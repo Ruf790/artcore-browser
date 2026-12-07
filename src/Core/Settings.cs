@@ -70,6 +70,10 @@ namespace ArtCore.Browser.Core
         public string DownloadFolder { get; set; } = "";         // empty: the Windows Downloads folder
         public bool AskWhereToSave { get; set; }
         public bool OpenDownloadsPanel { get; set; } = true;
+        /// <summary>3.1: the browser's own engine: several parts at once, continues after a restart.</summary>
+        public bool FastDownloads { get; set; } = true;
+        public int DownloadThreads { get; set; } = 4;               // 1–16
+        public int DownloadSpeedLimitKb { get; set; }               // KB/s for all downloads together, 0 = no limit
 
         // ArtCore apps
         public bool TorrentsToClient { get; set; } = true;

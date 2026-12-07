@@ -40,6 +40,8 @@ namespace ArtCore.Browser
         // what the page script reported (main frame): language, an article to read, a video
         public string PageLang { get; private set; } = "";
         public string PageScript { get; private set; } = "";
+        /// <summary>3.1: the "can't play this video" offer was shown for this page.</summary>
+        public bool NoCodecShown { get; set; }
         public bool Readerable { get; private set; }
         public bool HasVideo { get; private set; }
         /// <summary>The article for the reading view (JSON from Readability), kept while the tab shows it.</summary>
@@ -308,7 +310,7 @@ namespace ArtCore.Browser
             {
                 _pageUrl = url;
                 PageLang = PageScript = "";
-                Readerable = HasVideo = false;
+                Readerable = HasVideo = NoCodecShown = false;
                 if (url.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase)) PageUi?.Reset();
                 Audible = false;
                 if (Favicon.Length > 0 && UrlInput.HostOf(url) != UrlInput.HostOf(Url)) Ui(() => { Favicon = ""; Window.OnTabChanged(this); });
@@ -418,6 +420,11 @@ namespace ArtCore.Browser
                             return;
                         }
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
+                        if (type == "acb-nocodec")
+                        {
+                            if (!NoCodecShown) { NoCodecShown = true; Window.OnNoCodec(this, WebUi.Str(m, "src")); }
+                            return;
+                        }
                         if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
                         if (type == "acb-pick" && main) { Window.OnPicked(this, WebUi.Str(m, "sel")); return; }
                         if (type == "acb-field" && main) { Window.OnField(this, m); return; }
