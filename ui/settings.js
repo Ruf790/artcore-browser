@@ -104,6 +104,14 @@
       $('aVersion').textContent = t('about.version', x.about.version);
       $('aEngine').textContent = t('about.engine', x.about.engine);
       $('aPaths').textContent = t('about.paths', x.about.data) + (x.about.portable ? ' · ' + t('about.portable') : '');
+      // Проверка кодеков самим движком (есть/нет H.264 + AAC) — сразу видно, сработала ли проприетарная сборка CEF
+      try {
+        var h264 = document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"') !== '';
+        var aac = document.createElement('audio').canPlayType('audio/mp4; codecs="mp4a.40.2"') !== '';
+        var ac = $('aCodecs');
+        ac.textContent = t('about.codecs', t(h264 && aac ? 'about.codecsOn' : 'about.codecsOff'));
+        ac.classList.toggle('text-success', h264 && aac);
+      } catch (e) { }
     }
     renderPasswords();
     if (x.apps) $('apps').innerHTML = x.apps.map(function (a) {

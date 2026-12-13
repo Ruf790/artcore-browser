@@ -1,5 +1,7 @@
 <Project>
-  <!-- The Chromium version: CefSharp follows CEF, which follows Chrome. Updated with every release of the browser. -->
+  <!-- The Chromium version: CefSharp follows CEF, which follows Chrome. Updated with every release of the browser.
+       Для проприетарных кодеков (H.264/AAC, см. docs\proprietary-codecs.md) ЗАФИКСИРУЙ точную версию здесь,
+       например <CefSharpVersion>156.0.120</CefSharpVersion>, и достань сборку libcef ровно этой версии. -->
   <PropertyGroup>
     <CefSharpVersion>*</CefSharpVersion>
   </PropertyGroup>

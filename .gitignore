@@ -7,3 +7,7 @@ shots/
 *.suo
 .vs/
 *.swp
+
+# Проприетарная сборка CEF (H.264/AAC) — кладётся локально, в репозиторий не коммитится
+third_party/cef-proprietary/*
+!third_party/cef-proprietary/README.md

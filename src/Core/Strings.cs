@@ -159,6 +159,9 @@ namespace ArtCore.Browser.Core
             Add("about.title", "О программе", "About");
             Add("about.version", "Версия {0}", "Version {0}");
             Add("about.engine", "Движок: {0}", "Engine: {0}");
+            Add("about.codecs", "Кодеки H.264/AAC: {0}", "H.264/AAC codecs: {0}");
+            Add("about.codecsOn", "есть", "available");
+            Add("about.codecsOff", "нет (нужна проприетарная сборка CEF — см. docs/proprietary-codecs.md)", "missing (needs a proprietary CEF build — see docs/proprietary-codecs.md)");
             Add("about.text", "Браузер семейства ArtCore — рядом с ArtCore Client, Player, Music, Convert и Sound.", "A browser of the ArtCore family, next to ArtCore Client, Player, Music, Convert and Sound.");
             Add("about.license", "© 2026 Ruf790. Свободная программа под лицензией GNU GPL v3.", "© 2026 Ruf790. Free software under the GNU GPL v3.");
             Add("about.check", "Проверить обновления", "Check for updates");

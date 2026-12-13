@@ -43,6 +43,7 @@ namespace ArtCore.Browser.Core
             Add("mk.saved", "Сохранено и скопировано: {0}", "Saved and copied: {0}");
             Add("mk.copied", "Снимок с пометками скопирован", "Screenshot with notes copied");
             Add("mk.noFile", "Снимок не найден", "Screenshot not found");
+            Add("mk.cantSave", "Не удалось сохранить: снимок не в папке скриншотов или был перемещён", "Can't save: the picture isn't in the screenshots folder or was moved");
 
             // videos without a codec
             Add("codec.msg", "Это видео в формате, которого нет во встроенном Chromium (H.264/AAC).", "This video is in a format the built-in Chromium doesn't have (H.264/AAC).");
