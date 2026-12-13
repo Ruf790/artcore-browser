@@ -165,12 +165,44 @@ namespace ArtCore.Browser
             var path = DownloadFiles.UniquePath(folder, name, p => File.Exists(p) || File.Exists(p + ".crdownload") || File.Exists(p + FastDownload.PartSuffix));
             int id = item.Id;
             string url = item.Url ?? "", mime = item.MimeType ?? "";
-            // «Сохранить … как…» из контекстного меню помечает адрес — такая загрузка всегда спрашивает путь и идёт обычным путём Chromium (не быстрым движком).
+            // «Сохранить … как…» из контекстного меню пометило адрес.
             bool forced;
             lock (_askNext) { forced = _askNext.Remove(url) | _askNext.Remove(item.OriginalUrl ?? ""); }
-            bool ask = (s.AskWhereToSave || forced) && !App.SelfTestMode;
+            bool ask = s.AskWhereToSave && !App.SelfTestMode;
             long total = item.TotalBytes;
-            if (!forced && TakeFast(url, name, mime, total))
+
+            // Для «Сохранить … как…» спрашиваем путь СВОИМ диалогом ДО загрузки и качаем прямо в выбранный файл.
+            // Так не бывает «сначала скачал в папку по умолчанию, потом спросил» (Chromium для мелких файлов успевает скачать во временный, пока открыт его диалог).
+            if (forced && !App.SelfTestMode)
+            {
+                var w0 = App.WindowOf(chromiumWebBrowser) ?? App.LastActive;
+                _ui.BeginInvoke(new Action(() =>
+                {
+                    string chosen = "";
+                    try
+                    {
+                        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = name, InitialDirectory = folder };
+                        var ok = w0 != null ? dlg.ShowDialog(w0) : dlg.ShowDialog();
+                        if (ok == true) chosen = dlg.FileName;
+                    }
+                    catch (Exception) { }
+                    if (callback.IsDisposed) return;
+                    // Отмена в диалоге: освобождаем колбэк без Continue — Chromium не начинает загрузку (как в быстром движке).
+                    if (chosen.Length == 0) { try { callback.Dispose(); } catch (Exception) { } return; }
+                    var entry = new DownloadEntry { Url = url, Path = chosen, State = DownloadState.InProgress, Total = Math.Max(0, total) };
+                    _byCef[id] = entry;
+                    Items.Insert(0, entry);
+                    if (w0 != null) _owner[entry] = w0;
+                    if (w0?.IsPrivate == true) _private.Add(entry);
+                    if (DownloadFiles.IsTorrent(name, mime) || DownloadFiles.IsTorrent(url)) _torrent.Add(entry);
+                    Changed();
+                    if (w0 != null && s.OpenDownloadsPanel) w0.OpenFlyout("downloads", default(System.Text.Json.JsonElement));
+                    try { callback.Continue(chosen, false); } catch (Exception) { }
+                }));
+                return true;
+            }
+
+            if (TakeFast(url, name, mime, total))
             {
                 // Chromium's own download stops here (the callback is released without Continue); the engine fetches it instead
                 string referer = "";
