@@ -18,8 +18,8 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>3.1.0</Version>
-    <FileVersion>3.1.0.0</FileVersion>
+    <Version>3.1.1</Version>
+    <FileVersion>3.1.1.0</FileVersion>
     <Company>ArtCore</Company>
     <Product>ArtCore Browser</Product>
     <AssemblyTitle>ArtCore Browser</AssemblyTitle>
@@ -56,4 +56,19 @@
     <Reference Include="System.Speech" />
     <Reference Include="WindowsFormsIntegration" />
   </ItemGroup>
+
+  <!-- Проприетарные кодеки (H.264/AAC): положи сборку CEF, собранную с proprietary_codecs=1 ffmpeg_branding=Chrome,
+       в third_party\cef-proprietary\ (см. docs\proprietary-codecs.md). Её файлы накладываются ПОВЕРХ стандартного CEF
+       после сборки. Папки/файлов нет — обычная сборка со стандартным CEF (без H.264/AAC), ничего не ломается.
+       ВАЖНО: версия libcef обязана совпадать с версией CefSharp, которой собрана программа, иначе Chromium упадёт при старте. -->
+  <ItemGroup>
+    <ProprietaryCef Include="$(MSBuildThisFileDirectory)..\..\third_party\cef-proprietary\**\*"
+                    Exclude="$(MSBuildThisFileDirectory)..\..\third_party\cef-proprietary\README.md" />
+  </ItemGroup>
+  <Target Name="OverlayProprietaryCef" AfterTargets="Build;Publish" Condition="'@(ProprietaryCef)' != ''">
+    <Message Importance="high" Text="ArtCore: overlaying proprietary CEF over $(OutDir) (H.264/AAC)" />
+    <Copy SourceFiles="@(ProprietaryCef)"
+          DestinationFiles="@(ProprietaryCef->'$(OutDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          OverwriteReadOnlyFiles="true" SkipUnchangedFiles="false" />
+  </Target>
 </Project>

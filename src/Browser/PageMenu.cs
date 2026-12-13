@@ -104,7 +104,7 @@ namespace ArtCore.Browser
                 case "linkWindow": App.OpenWindow(false, new[] { info.Link }); break;
                 case "linkPrivate": App.OpenWindow(true, new[] { info.Link }); break;
                 case "linkSplit": OpenSplit(info.Link); break;
-                case "linkSave": b?.GetHost().StartDownload(info.Link); break;
+                case "linkSave": App.Downloads.AskWhereNext(info.Link); b?.GetHost().StartDownload(info.Link); break;
                 case "linkCopy": App.Copy(info.Link); break;
                 case "linkReading": App.Reading.Add(info.Link, info.LinkText.Length > 0 ? info.LinkText : UrlInput.TitleFallback(info.Link), ""); Toast(Loc.T("rl.added"), "fa-glasses"); break;
                 case "linkClient": SendLinkToClient(info.Link); break;
@@ -114,7 +114,7 @@ namespace ArtCore.Browser
                 case "linkMusic": _ = MediaTools.Audio(this, t, info.Link); break;
                 // images, video
                 case "imageTab": OpenFromPage(t, info.Src, false); break;
-                case "imageSave": case "videoSave": b?.GetHost().StartDownload(info.Src); break;
+                case "imageSave": case "videoSave": App.Downloads.AskWhereNext(info.Src); b?.GetHost().StartDownload(info.Src); break;
                 case "imageCopy": _ = CopyImage(info.Src); break;
                 case "imageCopyLink": case "videoCopyLink": App.Copy(info.Src); break;
                 case "videoPlayer": _ = MediaTools.Play(this, t, MediaSites.IsMediaFile(info.Src) ? info.Src : t.DisplayUrl); break;

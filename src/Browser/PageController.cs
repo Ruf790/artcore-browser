@@ -135,7 +135,9 @@ namespace ArtCore.Browser
             catch (FormatException) { return; }
             if (png.Length == 0) return;
             if (type == "copy") { Capture.ToClipboard(png); _w.Toast(Loc.T("mk.copied"), "fa-copy"); return; }
-            if (type != "save" || path.Length == 0) return;
+            if (type != "save") return;
+            // Без этого «Сохранить» молча не срабатывал, когда снимка нет в папке скриншотов (или его перенесли).
+            if (path.Length == 0) { _w.Toast(Loc.T("mk.cantSave"), "fa-triangle-exclamation"); return; }
             try
             {
                 var saved = Capture.SaveMarkup(path, png, WebUi.Bool(m, "copy"));

@@ -52,6 +52,8 @@ namespace ArtCore.Browser
         readonly Dictionary<DownloadEntry, MainWindow> _owner = new Dictionary<DownloadEntry, MainWindow>();
         readonly HashSet<DownloadEntry> _private = new HashSet<DownloadEntry>();
         readonly HashSet<DownloadEntry> _torrent = new HashSet<DownloadEntry>();
+        // Контекстное «Сохранить … как…»: адреса, чья следующая загрузка должна спросить путь, даже если в настройках это выключено.
+        readonly HashSet<string> _askNext = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // 3.1: the browser's own engine (FastDownload): running jobs, where to hand a download back to Chromium
         readonly Dictionary<DownloadEntry, FastDownload> _fast = new Dictionary<DownloadEntry, FastDownload>();
         readonly Dictionary<DownloadEntry, CancellationTokenSource> _fastRun = new Dictionary<DownloadEntry, CancellationTokenSource>();
@@ -146,6 +148,13 @@ namespace ArtCore.Browser
             return true;
         }
 
+        /// <summary>Контекстное «Сохранить … как…»: следующая загрузка этого адреса спросит путь, даже если в настройках выключено «спрашивать, куда сохранять».</summary>
+        public void AskWhereNext(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return;
+            lock (_askNext) _askNext.Add(url);
+        }
+
         protected override bool OnBeforeDownload(IWebBrowser chromiumWebBrowser, IBrowser browser, DownloadItem item, IBeforeDownloadCallback callback)
         {
             if (callback.IsDisposed) return false;
@@ -154,11 +163,14 @@ namespace ArtCore.Browser
             var folder = Downloads.Folder();
             Directory.CreateDirectory(folder);
             var path = DownloadFiles.UniquePath(folder, name, p => File.Exists(p) || File.Exists(p + ".crdownload") || File.Exists(p + FastDownload.PartSuffix));
-            bool ask = s.AskWhereToSave && !App.SelfTestMode;
             int id = item.Id;
             string url = item.Url ?? "", mime = item.MimeType ?? "";
+            // «Сохранить … как…» из контекстного меню помечает адрес — такая загрузка всегда спрашивает путь и идёт обычным путём Chromium (не быстрым движком).
+            bool forced;
+            lock (_askNext) { forced = _askNext.Remove(url) | _askNext.Remove(item.OriginalUrl ?? ""); }
+            bool ask = (s.AskWhereToSave || forced) && !App.SelfTestMode;
             long total = item.TotalBytes;
-            if (TakeFast(url, name, mime, total))
+            if (!forced && TakeFast(url, name, mime, total))
             {
                 // Chromium's own download stops here (the callback is released without Continue); the engine fetches it instead
                 string referer = "";

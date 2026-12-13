@@ -20,5 +20,7 @@ ArtCore Browser is free software under the GNU GPL v3 (see LICENSE). It ships or
   GitHub releases on first use of «Watch in ArtCore Player» / audio and video downloads (not shipped).
 - Page translation opens the page through **Google Translate**'s web proxy (translate.goog); the page address goes to Google.
 
-Chromium in ArtCore Browser has no proprietary codecs (H.264 / AAC) and no Widevine DRM: some videos in MP4 and
-services with DRM (Netflix, Spotify Web) do not play.
+By default Chromium in ArtCore Browser has no proprietary codecs (H.264 / AAC) and no Widevine DRM: some MP4 videos and
+DRM services (Netflix, Spotify Web) do not play in the page — such videos can still be opened in ArtCore Player (yt-dlp + mpv).
+Native H.264 / AAC can be enabled by supplying a CEF build compiled with proprietary codecs; this is optional, off by default,
+and carries MPEG-LA patent licensing obligations that are the distributor's responsibility. See docs/proprietary-codecs.md.
