@@ -28,6 +28,7 @@ namespace ArtCore.Browser
         public bool IsOpen => _popup.IsOpen;
         /// <summary>The panel's page (self-test).</summary>
         public CefSharp.IWebBrowser View => _view;
+        public bool PageReady => _ui.Ready;
 
         public Flyout(MainWindow w, bool suggest)
         {
@@ -66,13 +67,25 @@ namespace ArtCore.Browser
                     {
                         var m = doc.RootElement;
                         var type = WebUi.Str(m, "type");
-                        if (type == "ready") { _ui.OnReady(Init()); return; }
+                        if (type == "ready") { _ui.OnReady(Init()); Program.Mark(_suggest ? "suggestions page" : "menus page"); return; }
                         if (type == "size") { Resize(WebUi.Num(m, "w"), WebUi.Num(m, "h")); return; }
                         _w.Command(type, m);
                     }
                 }
                 catch (JsonException) { }
             }));
+        }
+
+        /// <summary>3.2: the panel's page is loaded soon after the window, not at the first click on a menu
+        /// (a WPF Chromium view waits for its pop-up to open otherwise, and the first menu came up late).</summary>
+        public void Prepare()
+        {
+            if (_view.IsBrowserInitialized || _popup.IsOpen) return;
+            try
+            {
+                if (PresentationSource.FromVisual(_w) is System.Windows.Interop.HwndSource src) _view.CreateBrowser(src, new Size(_view.Width, _view.Height));
+            }
+            catch (Exception ex) { Program.Trace("flyout prepare: " + ex.Message); }
         }
 
         object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };

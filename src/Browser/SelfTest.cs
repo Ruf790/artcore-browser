@@ -151,6 +151,16 @@ namespace ArtCore.Browser
             await Loaded(tab);
             var ok = await JsTrue(tab.View, "window.__acbReady===true");
             Check("new tab page", ok, tab.Url + " · " + await Js(tab.View, "typeof CefSharp + '/' + (window.CefSharp ? typeof CefSharp.PostMessage : '-') + '/' + typeof acb"));
+            // 3.2: how long the start takes, how much memory the browser takes with one new tab, how soon the first menu is there
+            Check("the menus' pages are loaded before the first click", await WaitFor(() => w.Flyout.PageReady && w.Suggest.PageReady, 15000));
+            Log.AppendLine("      start, ms: " + string.Join(", ", Program.Marks.Select(m => m.Key + " " + m.Value)));
+            Log.AppendLine("      memory: " + string.Join(", ", TaskStats.Processes().Select(x => x.name + " " + x.mb + " MB")));
+            var first = Stopwatch.StartNew();
+            w.OpenFlyout("menu", default(System.Text.Json.JsonElement));
+            await JsTrue(w.Flyout.View, "document.querySelectorAll('#box .dropdown-item').length>5");
+            Log.AppendLine("      first menu: " + first.ElapsedMilliseconds + " ms");
+            Check("the first menu opens at once", first.ElapsedMilliseconds < 1500, first.ElapsedMilliseconds + " ms");
+            w.Flyout.Hide();
             Check("tabs drawn in the frame", await JsTrue(w.ShellView, "document.querySelectorAll('#vtabs .vtab').length===1"));
 
             // a local page: blocked image, hidden element, a download link

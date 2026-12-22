@@ -22,6 +22,16 @@ namespace ArtCore.Browser
         public static int Main(string[] args)
         {
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception);
+            Mark("process");
+            // 3.2: .NET remembers which methods the start needs and compiles them on another core from the next start on
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ArtCoreBrowser", "jit");
+                Directory.CreateDirectory(dir);
+                System.Runtime.ProfileOptimization.SetProfileRoot(dir);
+                System.Runtime.ProfileOptimization.StartProfile("start-" + AppInfo.Version);
+            }
+            catch (Exception) { }
             try
             {
                 var app = new App();
@@ -39,6 +49,25 @@ namespace ArtCore.Browser
         {
             try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_crash.txt"), DateTime.Now + " " + ex + Environment.NewLine); }
             catch (Exception) { }
+        }
+
+        /// <summary>The steps of the start with the time since the process began: shown on the task manager page, checked by the self-test.</summary>
+        public static readonly List<KeyValuePair<string, int>> Marks = new List<KeyValuePair<string, int>>();
+
+        public static void Mark(string step)
+        {
+            lock (Marks)
+            {
+                if (Marks.Any(m => m.Key == step)) return;
+                int ms = 0;
+                try { ms = (int)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds; } catch (Exception) { }
+                Marks.Add(new KeyValuePair<string, int>(step, ms));
+            }
+        }
+
+        public static int MarkOf(string step)
+        {
+            lock (Marks) return Marks.Where(m => m.Key == step).Select(m => m.Value).DefaultIfEmpty(-1).First();
         }
 
         /// <summary>Steps of the start (self-test only), to see where a start stops.</summary>
@@ -87,6 +116,18 @@ namespace ArtCore.Browser
             }
         }
 
+        sealed class StartStores
+        {
+            public HistoryStore History = null!;
+            public BookmarkStore Bookmarks = null!;
+            public FormHistory FormHistory = null!;
+            public SessionData Session = null!;
+            public TabSetStore TabSets = null!;
+            public SiteStore Sites = null!;
+            public ReadingStore Reading = null!;
+            public AdStats AdStats = null!;
+        }
+
         public int Start(string[] argv)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -118,32 +159,46 @@ namespace ArtCore.Browser
             Loc.SetLanguage(Settings.Language);
             ClearProfileIfAsked();
             Program.Trace("settings loaded, starting Chromium " + Cef.ChromiumVersion);
+            // 3.2: the browser's own files are read on another core while Chromium starts
+            var stores = Task.Run(() =>
+            {
+                var r = new StartStores
+                {
+                    History = HistoryStore.Open(), Bookmarks = BookmarkStore.Open(), FormHistory = new FormHistory(AppPaths.DataFile("formhistory.json")),
+                    Session = ArtCore.Browser.Core.Session.Load(), TabSets = TabSetStore.Open(), Sites = SiteStore.Open(), Reading = ReadingStore.Open(),
+                    AdStats = AdStats.Open(AppPaths.DataFile("adstats.json")),
+                };
+                Program.Mark("files read");
+                return r;
+            });
             bool cefOk;
             if (SelfTestMode) SelfTest.PrepareExtension();
             try { cefOk = CefSetup.Initialize(); }
             catch (Exception ex) { Program.Crash(ex); Program.Trace("Chromium failed: " + ex.Message); throw; }
             Program.Trace("Chromium started: " + cefOk);
+            Program.Mark("Chromium");
             if (!cefOk)
             {
                 MessageBox.Show(Loc.T("cef.failed"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
                 return 1;
             }
             Theme.Apply(Settings);
-            History = HistoryStore.Open();
-            Bookmarks = BookmarkStore.Open();
+            var st = stores.GetAwaiter().GetResult();
+            History = st.History;
+            Bookmarks = st.Bookmarks;
+            FormHistory = st.FormHistory;
+            Session = st.Session;
+            TabSets = st.TabSets;
+            Sites = st.Sites;
+            Reading = st.Reading;
+            AdStats = st.AdStats;
             Passwords = new PasswordStore(AppPaths.DataFile("passwords.json"),
                 b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
                 b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
             Cards = new CardStore(AppPaths.DataFile("cards.json"),
                 b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
                 b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
-            FormHistory = new FormHistory(AppPaths.DataFile("formhistory.json"));
             Downloads = new DownloadManager();
-            Session = ArtCore.Browser.Core.Session.Load();
-            TabSets = TabSetStore.Open();
-            Sites = SiteStore.Open();
-            Reading = ReadingStore.Open();
-            AdStats = AdStats.Open(AppPaths.DataFile("adstats.json"));
             Sites.Changed += () => SitePolicy.Apply();
             WebEnv.RebuildFilters();
             ApplyCookiePolicy();
@@ -171,6 +226,7 @@ namespace ArtCore.Browser
                 }
             }
             Program.Trace("stores loaded");
+            Program.Mark("ready for a window");
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 Program.Trace("dispatcher running");

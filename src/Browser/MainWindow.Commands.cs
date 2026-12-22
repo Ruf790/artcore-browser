@@ -37,6 +37,8 @@ namespace ArtCore.Browser
             {
                 case "ready":
                     Shell.OnReady(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || IsPrivate, state = ShellState() });
+                    Program.Mark("window drawn");
+                    PrepareFlyouts();
                     SendTabs();
                     SendNav();
                     SendFavBar();
@@ -239,6 +241,16 @@ namespace ArtCore.Browser
                     break;
                 }
             }
+        }
+
+        /// <summary>The menus' pages load once the first page had its time.</summary>
+        async void PrepareFlyouts()
+        {
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (_closing) return;
+            Flyout.Prepare();
+            await System.Threading.Tasks.Task.Delay(400);
+            if (!_closing) Suggest.Prepare();
         }
 
         // ------------------------------------------------------------------ 2.1: edit menu, translation, video, screenshots
