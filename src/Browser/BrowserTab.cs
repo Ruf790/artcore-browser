@@ -72,6 +72,9 @@ namespace ArtCore.Browser
         public DateTime LastActive { get; set; } = DateTime.UtcNow;
         /// <summary>A small JPEG of the page (data: URL) for the hover preview on the tab.</summary>
         public string Thumb { get; set; } = "";
+        /// <summary>The page the preview shows and when it was taken.</summary>
+        public string ThumbUrl { get; set; } = "";
+        public DateTime ThumbAt { get; set; }
         bool _restoreState;
         public bool IsNewTab => UrlInput.IsNewTab(Url);
         public bool IsSettings => UrlInput.IsSettings(Url);

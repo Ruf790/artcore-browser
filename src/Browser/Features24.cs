@@ -371,7 +371,9 @@ namespace ArtCore.Browser
             if (Suggest.Kind == "preview") Suggest.Hide();
         }
 
-        /// <summary>A small picture of the active page for the previews (taken while the page is on screen).</summary>
+        /// <summary>A small picture of the active page for the previews (taken while the page is on screen).
+        /// No clip and no scale here: with them Chromium lays the page out anew for the picture, and that is seen
+        /// on the screen as a white flash (3.1.3). The page is taken as it is and made smaller by the browser.</summary>
         public async Task CaptureThumb(BrowserTab t)
         {
             var v = t.View;
@@ -380,20 +382,49 @@ namespace ArtCore.Browser
             {
                 using (var client = v.GetBrowser().GetDevToolsClient())
                 {
-                    var r = await client.Page.CaptureScreenshotAsync(CefSharp.DevTools.Page.CaptureScreenshotFormat.Jpeg, 55,
-                        new CefSharp.DevTools.Page.Viewport { X = 0, Y = 0, Width = Math.Max(1, v.Width), Height = Math.Max(1, v.Height), Scale = 280.0 / Math.Max(280, v.Width) });
-                    t.Thumb = "data:image/jpeg;base64," + Convert.ToBase64String(r.Data);
+                    var url = t.DisplayUrl;
+                    var r = await client.Page.CaptureScreenshotAsync(CefSharp.DevTools.Page.CaptureScreenshotFormat.Jpeg, 60);
+                    var small = await Task.Run(() => ShrinkJpeg(r.Data, 280));
+                    if (t.DisplayUrl != url) return;                 // another page meanwhile
+                    t.Thumb = "data:image/jpeg;base64," + Convert.ToBase64String(small);
+                    t.ThumbUrl = url;
+                    t.ThumbAt = DateTime.UtcNow;
                 }
             }
             catch (Exception) { }
         }
+
+        static byte[] ShrinkJpeg(byte[] jpeg, int width)
+        {
+            using (var ms = new MemoryStream(jpeg))
+            using (var src = System.Drawing.Image.FromStream(ms))
+            {
+                int w = Math.Min(width, src.Width), h = Math.Max(1, (int)Math.Round(src.Height * (double)w / src.Width));
+                using (var dst = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(dst))
+                    {
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBilinear;
+                        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                        g.DrawImage(src, new System.Drawing.Rectangle(0, 0, w, h));
+                    }
+                    using (var o = new MemoryStream()) { dst.Save(o, System.Drawing.Imaging.ImageFormat.Jpeg); return o.ToArray(); }
+                }
+            }
+        }
+
+        /// <summary>The preview is worth a new picture: there is another tab to come back from, the page is at rest
+        /// and has no picture yet or an old one.</summary>
+        bool ThumbDue(BrowserTab t) =>
+            App.Settings.TabPreviews && Tabs.Count > 1 && !t.Loading && !t.Audible && !_fullScreen
+            && TabTools.ThumbDue(t.ThumbUrl, t.DisplayUrl, t.ThumbAt, DateTime.UtcNow);
 
         System.Windows.Threading.DispatcherTimer? _thumbTimer;
 
         void StartThumbTimer()
         {
             _thumbTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
-            _thumbTimer.Tick += (s, e) => { if (Active != null && IsActive) _ = CaptureThumb(Active); };
+            _thumbTimer.Tick += (s, e) => { if (Active != null && IsActive && ThumbDue(Active)) _ = CaptureThumb(Active); };
             _thumbTimer.Start();
         }
 
