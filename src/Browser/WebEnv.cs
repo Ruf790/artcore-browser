@@ -79,7 +79,7 @@ namespace ArtCore.Browser
             "function apply(){if(document.getElementById(id))return;var b=document.body&&dark(document.body),h=dark(document.documentElement);" +
             "if(b===true||(b===null&&h===true))return;var s=document.createElement('style');s.id=id;" +
             "s.textContent='html{scrollbar-color:#6e6e6e #1f1f1f!important;filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}" +
-            "img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important}';" +
+            "img:not([src*=\".svg\"]),video,canvas,iframe,embed,object,svg image,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important}';" +
             "(document.head||document.documentElement).appendChild(s);}" +
             "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();})(" + (on ? "true" : "false") + ");";
 

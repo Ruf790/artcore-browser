@@ -14,6 +14,7 @@
 
 ## Возможности
 
+- **3.2 — доводка**: меню больше не обрезаются (главное меню стало короче, остальное — в «Других инструментах»), в них видны ваши сочетания клавиш. **Видео, которое встроенный Chromium не показывает**, получает на своём месте кнопку «Смотреть в ArtCore Player». **Тёмная тема для сайта** — переключателем в меню «…», в меню страницы и у замка. Чёрные значки сайтов видны в тёмной теме, чистые углы страницы, настройки умещаются в узком окне, меню готовы до первого нажатия, время запуска — в диспетчере задач.
 - **3.1.3**: страница больше не мигает белым каждые 12 секунд, журнал сохраняется в фоне.
 - **3.1 — ускоренные загрузки**: файл качается в несколько потоков сразу (до 16), пауза сохраняет скачанное даже после закрытия браузера, общее ограничение скорости на все загрузки; сайт, который не отдаёт файл частями, качается обычным способом. **Пометки на снимках экрана** (кнопка «Пометки» после снимка): ручка, маркер, стрелка, рамка, овал, текст, скрытие размытием, обрезка, отмена; сохранить поверх или копией, копировать. **Видео, которое встроенный Chromium не может показать** (H.264/AAC), браузер сам предлагает открыть в ArtCore Player.
 - **3.0 «Fluent» — внешний вид Microsoft Edge**: большие скруглённые вкладки, панель адреса на фоне окна, страница — карточка со скруглёнными углами, значки Fluent UI (как в Edge и Windows 11), меню и всплывающие панели в стиле Fluent, аватар профиля в заголовке, новая вкладка как в Edge, синий акцент Windows.
@@ -51,7 +52,7 @@
 - **InPrivate**, «не отслеживать» (DNT / GPC), блокировка сторонних cookie, удаление данных, очистка при закрытии.
 - **Светлая и тёмная темы**, русский и английский интерфейс, браузер по умолчанию, автообновление, переносная версия.
 
-**Ограничения встроенного Chromium:** нет кодеков H.264 / AAC (часть MP4-видео на сайтах не играет; YouTube работает) и нет Widevine DRM (Netflix, Spotify Web), нет магазина расширений Chrome.
+**Ограничения встроенного Chromium:** нет кодеков H.264 / AAC (часть MP4-видео на сайтах не играет — на их месте кнопка ArtCore Player; YouTube работает) и нет Widevine DRM (Netflix, Spotify Web), нет магазина расширений Chrome.
 
 ## Установка
 
@@ -81,7 +82,7 @@ always on top, video download from the page menu, blocking statistics and elemen
 (Bing picture of the day or your own), a customizable toolbar, Edge-style autofill (a list under fields: accounts, addresses, cards, form history, strong passwords),
 leaked-password check, clearing at close with kept sites, efficiency mode, workspaces, passwords and cards imported from Chrome / Edge, InPrivate windows, DNT / GPC, third-party cookie blocking, light and dark themes, Russian and English, auto-update, portable mode.
 
-Limits of the bundled Chromium: no H.264 / AAC codecs, no Widevine DRM, no Chrome Web Store extensions.
+Limits of the bundled Chromium: no H.264 / AAC codecs (such videos get a "Watch in ArtCore Player" button in their place), no Widevine DRM, no Chrome Web Store extensions.
 
 ## License
 
