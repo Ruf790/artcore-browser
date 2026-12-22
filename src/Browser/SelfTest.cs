@@ -102,7 +102,7 @@ namespace ArtCore.Browser
         public static async void Run(string? shotDir)
         {
             var outFile = Path.Combine(Path.GetTempPath(), "artcore_browser_selftest.txt");
-            var watchdog = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+            var watchdog = new DispatcherTimer { Interval = TimeSpan.FromMinutes(9) };
             watchdog.Tick += (s, e) =>
             {
                 Check("finished in time", false);
@@ -119,6 +119,18 @@ namespace ArtCore.Browser
             await Task.Delay(500);
             try { Cef.Shutdown(); } catch (Exception) { }
             Environment.Exit(_ok ? 0 : 1);
+        }
+
+        /// <summary>--starttest: only the start of the browser, with its times, to %TEMP%\artcore_browser_starttest.txt (run several times
+        /// in a row: from the second start on Windows and .NET know the program).</summary>
+        public static async void StartOnly()
+        {
+            App.Settings.CheckUpdates = false;
+            var w = App.OpenWindow(false, null);
+            await WaitFor(() => Program.MarkOf("first page") > 0 && w.Flyout.PageReady && w.Suggest.PageReady, 30000);
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_starttest.txt"),
+                string.Join(", ", Program.Marks.Select(m => m.Key + " " + m.Value)) + " | " + TaskStats.Processes().Sum(p => p.mb) + " MB" + Environment.NewLine);
+            Environment.Exit(0);
         }
 
         static async Task Steps(string? shotDir)
@@ -252,11 +264,135 @@ namespace ArtCore.Browser
             await V23(w, pageUrl);
             await V24(w, pageUrl);
             await V25(w, pageUrl);
+            await V32(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 3.2
+
+        // an MPEG-4 Part 2 film of one second: no Chromium plays it, with or without H.264
+        const string OddVideo = "AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAAA0Ftb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAyAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACa3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAyAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAQAAAACQAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQAAAMgAAAAAAAEAAAAAAeNtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAACgAAAAIAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAGObWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABTnN0YmwAAADqc3RzZAAAAAAAAAABAAAA2m1wNHYAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAQAAkAEgAAABIAAAAAAAAAAETTGF2YzYwLjMxLjEwMiBtcGVnNAAAAAAAAAAAAAAAAAAY//8AAABgZXNkcwAAAAADgICATwABAASAgIBBIBEAAAAAAw1AAAA3oAWAgIAvAAABsAEAAAG1iRMAAAEAAAABIADEjYgALQIEBJRDAAABskxhdmM2MC4zMS4xMDIGgICAAQIAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAMNQAAAN6AAAAAYc3R0cwAAAAAAAAABAAAAAQAACAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAEAAAABAAAAFHN0c3oAAAAAAAABZAAAAAEAAAAUc3RjbwAAAAAAAAABAAADbQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAFsbWRhdAAAAbMAEAcAAAG2EYozhfHyv4iQZgOBwpZy3ttJzN3k4TiipVG2c2omu0Cd4oDKvY0haLmDX8gD4fAVAkDBOxhwFjYFD8gBZHwFQJAwTsGgr8IsQIyUHQMhQGEqn/Cz//I1G7nTfKeBq2cvScGNMzftFlBkCKkmoBlwMCB/AAClDSF8Ngz+l/iDBeEtqVyAmpv6i4NRMuT+XRr8QGgTWkWC01G6KhqCn+awXhKDA2XMwOAYajiQuZxT1QvwRRS0hwFhDyrNQ6LgkIAaziPRcEgKPx2mBUgw0CtoGWUlpIiXJ2sWhkTgwdqwYNWwcpfTxaCq9V7rdtR3sBgkDQc42NujQHVjYwpUkiJcnQAAxQzhfHSuB500CY8yBajIM3IInxQNA8J/4lwK8GCRjwtbBy+QDI+AqBIGCdjDgLGwKH5ACyPgKgSBgnZU09XkJD4+pON4GgYvYOAFfiYMMBwKZIUNgwUv";
+
+        /// <summary>The panel stands whole on the screen and nothing in it is cut off (unless it scrolls).</summary>
+        static async Task<string> Fits(MainWindow w, string kind, JsonElement m)
+        {
+            w.Flyout.Hide();
+            await Task.Delay(400);
+            if (kind != "pagemenu") w.OpenFlyout(kind, m);
+            if (!await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == kind, 5000)) return kind + ": did not open";
+            await Task.Delay(500);
+            var r = await Js(w.Flyout.View, "(function(){var b=document.getElementById('box'),r=b.getBoundingClientRect(),o=[];" +
+                "if(b.scrollHeight>b.clientHeight+1&&getComputedStyle(b).overflowY!=='auto')o.push('cut');if(r.bottom>innerHeight+1)o.push('box '+Math.round(r.bottom)+' of '+innerHeight);" +
+                "b.querySelectorAll('.kbd').forEach(function(k){if(k.getBoundingClientRect().right>r.right+1)o.push('keys '+k.textContent);});" +
+                "if(b.scrollHeight>b.clientHeight+1){b.scrollTop=99999;var a=b.querySelectorAll('.dropdown-item');if(a.length&&a[a.length-1].getBoundingClientRect().bottom>innerHeight)o.push('last item');b.scrollTop=0;}" +
+                "return o.join('; ');})()");
+            var v = (FrameworkElement)w.Flyout.View;
+            var tl = v.PointToScreen(new System.Windows.Point(0, 0));
+            var br = v.PointToScreen(new System.Windows.Point(v.ActualWidth, v.ActualHeight - 16));
+            var scr = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+            var res = r as string ?? "?";
+            if (tl.Y < scr.Top - 1 || br.Y > scr.Bottom + 1) res += " off the screen: " + tl.Y + "…" + br.Y + " of " + scr.Bottom;
+            w.Flyout.Hide();
+            return res.Length > 0 ? kind + ": " + res : "";
+        }
+
+        static async Task V32(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+            tab.Navigate(pageUrl);
+            await Loaded(tab);
+            App.BringToFront(w);
+
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (var k in new[] { "menu", "tabactions", "favorites", "history", "downloads", "site", "media", "translate", "capture", "reading", "profiles", "extensions", "nowplaying", "workspaces", "palette" })
+                bad.Add(await Fits(w, k, default(JsonElement)));
+            bad.Add(await Fits(w, "tabmenu", J(new { id = tab.Id, rect = new { x = 60, y = 200, w = 0, h = 0 } })));
+            foreach (var y in new[] { 200, 690 })
+            {
+                w.Flyout.Hide();
+                w.ShowPageMenu(tab, new PageMenuInfo { Screen = new System.Drawing.Point((int)w.Left + 400, (int)w.Top + y) });
+                await WaitFor(() => w.Flyout.IsOpen, 3000);
+                await Task.Delay(500);
+                var v = (FrameworkElement)w.Flyout.View;
+                var br = v.PointToScreen(new System.Windows.Point(0, v.ActualHeight - 16));
+                var last = await Js(w.Flyout.View, "(function(){var b=document.getElementById('box'),a=b.querySelectorAll('.dropdown-item');return b.scrollHeight<=b.clientHeight+1&&a[a.length-1].getBoundingClientRect().bottom<=innerHeight;})()");
+                if (!(last is bool lb && lb) || br.Y > System.Windows.Forms.Screen.PrimaryScreen.Bounds.Bottom + 1) bad.Add("pagemenu at " + y + ": bottom " + br.Y + " whole " + last);
+            }
+            w.Flyout.Hide();
+            bad.RemoveAll(x => x.Length == 0);
+            Check("every menu and panel is whole", bad.Count == 0, string.Join(" | ", bad));
+
+            // the main menu: "More tools" and back, the user's own keys
+            App.Settings.Hotkeys["history"] = "Ctrl+Alt+H";
+            w.OpenFlyout("menu", default(JsonElement));
+            await WaitFor(() => w.Flyout.IsOpen, 3000);
+            Check("main menu shows the user's own keys", await JsTrue(w.Flyout.View, "document.querySelector('[data-k=history] .kbd').textContent==='Ctrl+Alt+H'", 3000));
+            App.Settings.Hotkeys.Remove("history");
+            Check("main menu: more tools", await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-c=menuMore]');if(e)e.click();return !!document.querySelector('[data-c=devtools]')&&!!document.querySelector('[data-c=menuBack]');})()", 3000));
+            w.Flyout.Hide();
+
+            // the round corners of the page: no dark dots (WPF's focus frame) after the page got the keyboard
+            w.OpenSettings("appearance");
+            await Loaded(w.Active!);
+            w.FocusPage();
+            System.Windows.Forms.SendKeys.SendWait("{TAB}");
+            await Task.Delay(700);
+            var pr = await Js(w.ShellView, "(function(){var r=document.querySelector('.page').getBoundingClientRect();return r.left+','+r.top+','+r.right;})()") as string ?? "0,0,0";
+            var n = pr.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            int dots = 0;
+            using (var bmp = new System.Drawing.Bitmap(9, 9))
+            using (var g = System.Drawing.Graphics.FromImage(bmp))
+                foreach (var cx in new[] { n[0] - 1, n[2] - 8 })
+                {
+                    var o = w.ShellView.PointToScreen(new System.Windows.Point(cx, n[1] - 1));
+                    g.CopyFromScreen((int)o.X, (int)o.Y, 0, 0, bmp.Size);
+                    for (int x = 0; x < 9; x++) for (int y = 0; y < 9; y++) if (bmp.GetPixel(x, y).GetBrightness() < 0.6) dots++;
+                }
+            Check("clean corners of the page", dots == 0, dots + " dark dots, page " + pr);
+            w.CloseTab(w.Active!);
+
+            // a video without a codec: the button in its place, a real click opens ArtCore Player
+            var mp4 = Path.Combine(AppPaths.DataDir, "odd.mp4");
+            File.WriteAllBytes(mp4, Convert.FromBase64String(OddVideo));
+            var vp = Path.Combine(AppPaths.DataDir, "video.html");
+            File.WriteAllText(vp, "<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Film</title></head><body style='margin:0;font-family:sans-serif'>" +
+                "<h2 style='margin:16px 24px'>Film</h2><div style='position:relative;margin:0 24px;width:560px'><video id='v' src='odd.mp4' controls width='560' height='315' style='background:#000'></video></div></body></html>", Encoding.UTF8);
+            var fake = Path.Combine(AppPaths.DataDir, "fakeplayer2.bat");
+            var got = Path.Combine(AppPaths.DataDir, "player-args2.txt");
+            File.WriteAllText(fake, "@echo %~1> \"" + got + "\"\r\n");
+            Environment.SetEnvironmentVariable("ARTCORE_PLAYER", fake);
+            tab.Navigate(new Uri(vp).AbsoluteUri);
+            await Loaded(tab);
+            Check("ArtCore Player button in place of a video that can't play", await JsWait(tab, "document.querySelectorAll('.acb-nocodec').length===1&&document.querySelector('.acb-nocodec').getBoundingClientRect().width===560", 8000)
+                  && tab.NoCodecShown, await Js(tab.View, "var v=document.getElementById('v');(v.error?v.error.code+' '+v.error.message:'no error')+' '+v.networkState"));
+            App.BringToFront(w);
+            await Task.Delay(600);
+            var click = tab.View!.PointToScreen(new System.Drawing.Point((int)(304 * tab.View.DeviceDpi / 96.0), 0));
+            var by = await Js(tab.View, "(function(){var r=document.getElementById('v').getBoundingClientRect();return Math.round((r.top+r.height/2+36)*devicePixelRatio);})()");
+            await RealClick(new System.Windows.Point(click.X, click.Y + Convert.ToInt32(by)), false);
+            Check("the button reaches the player command", await WaitFor(() => File.Exists(got) || w.NoCodecAsked.Contains("odd.mp4"), 6000), w.NoCodecAsked);
+            Environment.SetEnvironmentVariable("ARTCORE_PLAYER", "");
+            w.HideInfo();
+
+            // the switch for dark sites is in the main menu (the page itself is a file here, so it is off)
+            w.OpenFlyout("menu", default(JsonElement));
+            await WaitFor(() => w.Flyout.IsOpen, 3000);
+            Check("dark mode for the site is in the main menu", await JsTrue(w.Flyout.View, "!!document.querySelector('[data-c=darkSite] input[type=checkbox]')", 3000));
+            w.Flyout.Hide();
+
+            // a black icon on the dark frame is turned light
+            Check("a black site icon is seen in the dark theme", await JsTrue(w.ShellView,
+                "(function(){if(!window.__acbLook){var c=document.createElement('canvas');c.width=c.height=16;var g=c.getContext('2d');g.beginPath();g.arc(8,8,6,0,7);g.fill();" +
+                "var d=document.createElement('div');d.style.cssText='position:fixed;left:-99px';d.innerHTML=acb.icon(c.toDataURL(),'x','https://x.org',16);document.body.appendChild(d);window.__acbLook=d.firstChild;}" +
+                "return window.__acbLook.dataset.look==='dark';})()", 4000));
+            tab.Navigate(pageUrl);
+            await Loaded(tab);
+        }
 
         // ------------------------------------------------------------------ 2.5
 
@@ -1225,6 +1361,42 @@ namespace ArtCore.Browser
             await Task.Delay(800);
             await JsTrue(w.Active!.View, "(function(){var e=document.getElementById('cardList');if(e)e.scrollIntoView();return true;})()");
             await Shot(w, dir, "32-light-settings-cards.png");
+
+            // 3.2: the dark theme of the pages that had only light pictures, the video button, the menus
+            s.Theme = "dark";
+            App.ApplyTheme();
+            int no = 33;
+            foreach (var sec in new[] { "appearance", "startup", "search", "adblock", "privacy", "sites", "forms", "shortcuts", "downloads", "artcore", "sync", "about" })
+            {
+                w.OpenSettings(sec);
+                await Loaded(w.Active!);
+                await Shot(w, dir, no++ + "-dark-settings-" + sec + ".png");
+            }
+            foreach (var x in w.Tabs.Where(x => x.IsSettings).ToList()) w.CloseTab(x);
+            w.ExtraCommand("taskManager");
+            await Loaded(w.Active!);
+            await Task.Delay(1500);
+            await Shot(w, dir, "45-dark-task-manager.png");
+            w.CloseTab(w.Active!);
+            w.ExtraCommand("historyPage");
+            await Loaded(w.Active!);
+            await Shot(w, dir, "46-dark-history.png");
+            w.CloseTab(w.Active!);
+            var film = w.AddTab(new Uri(Path.Combine(AppPaths.DataDir, "video.html")).AbsoluteUri);
+            await Loaded(film);
+            await Shot(w, dir, "47-dark-video-button.png");
+            w.CloseTab(film);
+            var ex2 = w.AddTab("https://en.wikipedia.org/wiki/Web_browser");
+            await Loaded(ex2);
+            w.ToggleDarkSite(ex2);
+            await Task.Delay(500);
+            w.OpenFlyout("menu", default(JsonElement));
+            await Shot(w, dir, "48-dark-site-and-menu.png");
+            await JsTrue(w.Flyout.View, "(function(){var e=document.querySelector('[data-c=menuMore]');if(!e)return false;e.click();return true;})()", 3000);
+            await Shot(w, dir, "49-dark-menu-more.png");
+            w.Flyout.Hide();
+            w.ToggleDarkSite(ex2);
+            w.CloseTab(ex2);
             w.CloseTab(w.Active!);
             App.Cards.Remove(card2.Id);
         }

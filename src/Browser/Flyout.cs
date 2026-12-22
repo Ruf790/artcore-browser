@@ -158,7 +158,7 @@ namespace ArtCore.Browser
             _anchor = anchor;
             _alignRight = alignRight;
             _atPoint = atPoint;
-            _ui.Send(new { type = "show", kind, data });
+            _ui.Send(new { type = "show", kind, data, max = Room().max });
             Position();
             bool fromPage = kind == "pagemenu" || (_popup.IsOpen && _popup.StaysOpen && !_suggest);
             if (fromPage && !_suggest) WatchOutside();
@@ -185,8 +185,24 @@ namespace ArtCore.Browser
         void Resize(double w, double h)
         {
             if (w > 0) _view.Width = w;
-            if (h > 0) _view.Height = Math.Min(h, Math.Max(200, _w.ActualHeight - _anchor.Bottom - 20));
+            if (h > 0) _view.Height = Math.Min(h, Room().max);
             Position();
+        }
+
+        /// <summary>3.2: how much room a panel has, in the frame's coordinates: down to the bottom of the screen, not of the window
+        /// (a small window cut the menus). A menu opened at the mouse may move up as well. What still doesn't fit scrolls.</summary>
+        (double top, double bottom, double max) Room()
+        {
+            double top = 0, bottom = _w.ShellView.ActualHeight;
+            try
+            {
+                var a = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(_w).Handle).WorkingArea;
+                top = _w.ShellView.PointFromScreen(new Point(a.Left, a.Top)).Y;
+                bottom = _w.ShellView.PointFromScreen(new Point(a.Left, a.Bottom)).Y;
+            }
+            catch (InvalidOperationException) { }
+            double max = _atPoint ? bottom - top : bottom - _anchor.Bottom - 2;
+            return (top, bottom, Math.Max(200, max));
         }
 
         void Position()
@@ -197,7 +213,13 @@ namespace ArtCore.Browser
             double maxX = _w.ShellView.ActualWidth - width + 12;
             if (x > maxX) x = maxX;
             if (x < -12) x = -12;
-            if (_atPoint && y + _view.Height > _w.ShellView.ActualHeight) y = Math.Max(0, _w.ShellView.ActualHeight - _view.Height);
+            if (_atPoint)
+            {
+                var room = Room();
+                // inside the window when it fits there, otherwise as low as the screen allows
+                double low = _view.Height <= _w.ShellView.ActualHeight ? Math.Min(_w.ShellView.ActualHeight, room.bottom) : room.bottom;
+                if (y + _view.Height > low) y = Math.Max(room.top, low - _view.Height);
+            }
             _popup.HorizontalOffset = x;
             _popup.VerticalOffset = y;
         }

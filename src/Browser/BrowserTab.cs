@@ -341,6 +341,7 @@ namespace ArtCore.Browser
             bool http = url.StartsWith("http", StringComparison.OrdinalIgnoreCase);
             if (!http && !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return;
             e.Frame.ExecuteJavaScriptAsync(WebEnv.AudioWatchScript);
+            e.Frame.ExecuteJavaScriptAsync(WebEnv.NoCodecScript());
             e.Frame.ExecuteJavaScriptAsync(WebEnv.PageInfoScript);
             if (http)
             {
@@ -425,9 +426,11 @@ namespace ArtCore.Browser
                         if (type == "acb-pw") { OnSignIn(frameUrl, WebUi.Str(m, "user"), WebUi.Str(m, "pass")); return; }
                         if (type == "acb-nocodec")
                         {
-                            if (!NoCodecShown) { NoCodecShown = true; Window.OnNoCodec(this, WebUi.Str(m, "src")); }
+                            // a video big enough has the button in its own place, the others get the strip under the toolbar
+                            if (!NoCodecShown) { NoCodecShown = true; if (!WebUi.Bool(m, "over")) Window.OnNoCodec(this, WebUi.Str(m, "src")); }
                             return;
                         }
+                        if (type == "acb-nocodec-play" && main) { Window.PlayNoCodec(this, WebUi.Str(m, "src")); return; }
                         if (type == "acb-focus" && main) { Window.OnPageFocused(this); return; }
                         if (type == "acb-pick" && main) { Window.OnPicked(this, WebUi.Str(m, "sel")); return; }
                         if (type == "acb-field" && main) { Window.OnField(this, m); return; }

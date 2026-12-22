@@ -12,7 +12,7 @@
   html, body { height: 100%; }
   body { background: var(--ac-page); display: flex; flex-direction: column; overflow: hidden; }
   .sbar { display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--ac-line); background: var(--ac-bar); font-size: 13px; flex: none; }
-  .sbar .page { color: var(--ac-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; }
+  .sbar .page { background: none; box-shadow: none; border-radius: 0; color: var(--ac-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; }
   .scroll { flex: 1; overflow: auto; }
   #code { font: 12.5px/1.55 Consolas, "Cascadia Mono", monospace; padding: 8px 0 40px; counter-reset: ln; min-width: max-content; }
   .wrap #code { min-width: 0; }
@@ -29,9 +29,9 @@
 <body data-page="source">
 <div class="sbar">
   <i class="fas fa-code text-body-secondary"></i><span class="page" id="page"></span>
-  <span class="text-body-secondary" id="lines"></span>
-  <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="wrap"><label class="form-check-label" for="wrap" data-t="src.wrap"></label></div>
-  <a href="#" id="open" data-t="src.open"></a>
+  <span class="text-body-secondary text-nowrap" id="lines"></span>
+  <div class="form-check form-switch mb-0 text-nowrap"><input class="form-check-input" type="checkbox" id="wrap"><label class="form-check-label" for="wrap" data-t="src.wrap"></label></div>
+  <a href="#" id="open" class="text-nowrap" data-t="src.open"></a>
 </div>
 <div class="scroll" id="scroll"><div id="code"><div class="text-body-secondary p-3" data-t="src.loading"></div></div></div>
 <script src="bridge.js"></script>

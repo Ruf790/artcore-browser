@@ -15,8 +15,10 @@
   body.sepia { --rd-bg: #f4ecd8; --rd-fg: #433422; --rd-muted: #7a6a55; --rd-bar: #ebe0c4; --rd-line: rgba(80,60,20,.15); }
   body.dark  { --rd-bg: #1c1c21; --rd-fg: #e4e4e8; --rd-muted: #9a9aa5; --rd-bar: #25252c; --rd-line: rgba(255,255,255,.08); }
   .rbar { display: flex; align-items: center; gap: 4px; padding: 6px 14px; background: var(--rd-bar); border-bottom: 1px solid var(--rd-line); flex: none; font-size: 13px; }
-  .rbar .site { color: var(--rd-muted); margin-right: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
-  .rbar a { color: var(--rd-muted); }
+  .rbar .site { color: var(--rd-muted); margin: 0 auto 0 0; padding: 0; max-width: none; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: flex; align-items: center; gap: 8px; }
+  .rbar a { color: var(--rd-muted); flex: none; }
+  #site { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .swatch { flex: none; }
   .rbtn { border: 0; background: transparent; color: var(--rd-fg); min-width: 32px; height: 30px; border-radius: 7px; display: grid; place-items: center; }
   .rbtn:hover { background: var(--rd-line); }
   .rbtn.on { background: var(--rd-line); }

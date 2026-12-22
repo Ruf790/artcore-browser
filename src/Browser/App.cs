@@ -134,10 +134,11 @@ namespace ArtCore.Browser
             DispatcherUnhandledException += OnUnhandled;
             var args = argv.ToList();
             bool selftest = args.Remove("--selftest");
+            bool startTest = args.Remove("--starttest");
             string? shots = null;
             int si = args.IndexOf("--screenshot");
             if (si >= 0 && si + 1 < args.Count) { shots = args[si + 1]; args.RemoveRange(si, 2); }
-            SelfTestMode = selftest || shots != null;
+            SelfTestMode = selftest || startTest || shots != null;
             int pi = args.IndexOf("--profile");
             if (pi >= 0 && pi + 1 < args.Count) { AppPaths.SetProfile(args[pi + 1]); args.RemoveRange(pi, 2); }
             args.Remove("--main-profile");
@@ -183,6 +184,7 @@ namespace ArtCore.Browser
                 return 1;
             }
             Theme.Apply(Settings);
+            Program.Mark("colours");
             var st = stores.GetAwaiter().GetResult();
             History = st.History;
             Bookmarks = st.Bookmarks;
@@ -198,12 +200,15 @@ namespace ArtCore.Browser
             Cards = new CardStore(AppPaths.DataFile("cards.json"),
                 b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
                 b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+            Program.Mark("passwords");
             Downloads = new DownloadManager();
+            Program.Mark("downloads");
             Sites.Changed += () => SitePolicy.Apply();
             WebEnv.RebuildFilters();
             ApplyCookiePolicy();
             SitePolicy.Apply();
             SitePolicy.ApplyNetwork();
+            Program.Mark("policies");
             SystemEvents.UserPreferenceChanged += (s, a) =>
             {
                 if (Settings.Theme == "system") Dispatcher.BeginInvoke(new Action(ApplyTheme));
@@ -230,6 +235,7 @@ namespace ArtCore.Browser
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 Program.Trace("dispatcher running");
+                if (startTest) { SelfTest.StartOnly(); return; }
                 if (SelfTestMode) { SelfTest.Run(shots); return; }
                 StartWindows(args);
                 SyncService.Init();
@@ -346,7 +352,9 @@ namespace ArtCore.Browser
 
         public static MainWindow OpenWindow(bool isPrivate, IList<string>? urls, SessionWindow? restore = null)
         {
+            Program.Mark("before the window");
             var w = new MainWindow(isPrivate);
+            Program.Mark("window made");
             if (restore != null && Settings.Workspaces.Any(x => x.Id == restore.Workspace)) w.WorkspaceId = restore.Workspace;
             var s = Settings;
             bool firstNormal = !isPrivate && !Windows.Any(x => !x.IsPrivate);
@@ -367,6 +375,7 @@ namespace ArtCore.Browser
             else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Windows.Add(w);
             w.Show();
+            Program.Mark("window shown");
             if (firstNormal && s.WinMaximized && !SelfTestMode) w.WindowState = WindowState.Maximized;
             if (restore != null)
             {

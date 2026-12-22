@@ -23,7 +23,7 @@
   .dl-row:hover .dl-acts, .dl-row:focus-within .dl-acts { opacity: 1; }
   html, body { background: transparent !important; overflow: hidden; height: auto; }
   body { padding: 2px 12px 16px 12px; user-select: none; }
-  #box { position: relative !important; width: 100%; display: block; margin: 0; max-height: 600px; overflow: hidden; }
+  #box { position: relative !important; width: 100%; display: block; margin: 0; max-height: var(--max, 600px); overflow-x: hidden; overflow-y: auto; }
   .scroll { max-height: 430px; overflow-y: auto; }
   .row-item { display: flex; align-items: center; gap: 10px; padding: .4rem .9rem; cursor: default; border-radius: 6px; margin: 0 4px; }
   .row-item:hover, .row-item.sel { background: var(--ac-hover); }
@@ -44,13 +44,16 @@
   #box.pop { animation: popIn .16s cubic-bezier(.2,.8,.2,1); }
   @keyframes popIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
   .flyout { box-shadow: 0 4px 12px rgba(0,0,0,.16) !important; }
-  .head { display: flex; align-items: center; padding: .55rem .6rem .45rem 1rem; }
+  .head { display: flex; align-items: center; gap: 4px; padding: .55rem .6rem .45rem 1rem; }
   .head .ttl { font-weight: 600; font-size: 15px; flex: 1; }
   .fav-img { border-radius: 3px; flex: none; }
   .sugg .row-item { padding: .35rem .9rem; }
   .sugg .row-item .d { color: var(--bs-primary); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
   .menu .dropdown-item { cursor: default; }
   .muted { color: var(--ac-muted); }
+  .head > i:first-child { margin-right: 6px; }
+  .rl-mv { position: relative; overflow: hidden; }
+  .rl-mv select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 </style>
 </head>
 <body data-page="flyout">

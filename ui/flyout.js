@@ -8,13 +8,32 @@
 
   function size() {
     requestAnimationFrame(function () {
-      const r = box.getBoundingClientRect();
-      send('size', { w: Math.ceil(r.width) + 24, h: Math.ceil(r.height) + 18 });
+      // not getBoundingClientRect: the menu opens with a zoom animation and would be measured a little too small (3.2)
+      send('size', { w: box.offsetWidth + 24, h: box.offsetHeight + 18 });
     });
   }
 
+  // 3.2: a menu is as wide as its longest line (the keys at the right were cut), within reason
+  function wide(min) { box.style.width = 'max-content'; box.style.minWidth = min + 'px'; box.style.maxWidth = '460px'; }
+  function narrow() { box.style.minWidth = box.style.maxWidth = ''; }
+
+  // the keys of a command: the user's own ones from Settings; arrows as arrows
+  function key(cmd, def) {
+    const k = data.keys || {};
+    return String(k[cmd] === undefined ? def || '' : k[cmd]).replace(/\bLeft$/, '←').replace(/\bRight$/, '→');
+  }
+
+  // a line with a switch: dark colours for this site
+  function darkRow(on, enabled) {
+    return '<a class="dropdown-item" href="#" data-c="darkSite"' + (enabled ? '' : dis) + '><i class="fas fa-moon"></i><span class="lb">' + esc(t('dark.site')) + '</span>' +
+      '<span class="form-switch p-0 m-0 ms-2 d-flex align-items-center" style="min-height:0"><input class="form-check-input m-0" type="checkbox" tabindex="-1" style="pointer-events:none"' + (on ? ' checked' : '') + '></span></a>';
+  }
+  function more(cmd) {
+    return '<a class="dropdown-item" href="#" data-c="' + cmd + '"><i class="fas fa-toolbox"></i><span class="lb">' + esc(t('pm.moreTools')) + '</span><i class="fas fa-chevron-right ms-auto small"></i></a>';
+  }
+
   function item(icon, text, attrs, kbd) {
-    return '<a class="dropdown-item" href="#" ' + (attrs || '') + '><i class="' + icon + '"></i>' + esc(text)
+    return '<a class="dropdown-item" href="#" ' + (attrs || '') + '><i class="' + icon + '"></i><span class="lb">' + esc(text) + '</span>'
       + (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
   }
   const hr = '<div class="dropdown-divider"></div>';
@@ -22,42 +41,51 @@
 
   // ------------------------------------------------------------------ "…" menu
 
+  let menuSub = false;
   function menu() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '340px';
+    wide(320);
+    function run(cmd, icon, text, on, def) { return item(icon, t(text), 'data-c="run" data-cmd="' + cmd + '"' + (on === false ? dis : ''), key(cmd, def)); }
+    function panel(k, cmd, icon, text, on, def) { return item(icon, t(text), 'data-c="flyout" data-k="' + k + '"' + (on === false ? dis : ''), key(cmd, def)); }
+    if (menuSub) {
+      box.innerHTML =
+        '<a class="dropdown-item fw-semibold" href="#" data-c="menuBack"><i class="fas fa-chevron-left"></i><span class="lb">' + esc(t('pm.moreTools')) + '</span></a>' + hr +
+        run('savePage', 'far fa-floppy-disk', 'cmd.savePage', !!data.canRead, 'Ctrl+S') +
+        item('fas fa-book-open', t('menu.reader'), 'data-c="reader"' + (data.canRead ? '' : dis), key('reader', 'F9')) +
+        run('readAloud', 'fas fa-volume-high', 'cmd.readAloud', !!data.canRead, 'Ctrl+Shift+U') +
+        panel('translate', '', 'fas fa-language', 'menu.translate', !!data.web) +
+        panel('media', '', 'fas fa-circle-play', 'menu.media', !!data.web) + hr +
+        run('split', 'fas fa-table-columns', 'cmd.split', true, 'Ctrl+Shift+2') +
+        '<a class="dropdown-item" href="#" data-c="onTop"><i class="fas fa-thumbtack' + (data.onTop ? ' text-primary' : '') + '"></i><span class="lb">' + esc(t('cmd.alwaysOnTop')) + '</span>' +
+          (data.onTop ? '<i class="fas fa-check ms-auto text-primary"></i>' : '<span class="kbd">' + esc(key('alwaysOnTop', 'Ctrl+Alt+T')) + '</span>') + '</a>' +
+        panel('palette', 'palette', 'fas fa-terminal', 'cmd.palette', true, 'Ctrl+Q') +
+        panel('profiles', '', 'fas fa-user-group', 'cmd.profiles') + hr +
+        run('taskManager', 'fas fa-gauge-high', 'cmd.taskManager', true, 'Shift+Esc') +
+        item('fas fa-code', t('menu.devtools'), 'data-c="devtools"', key('devtools', 'F12')) +
+        item('fas fa-circle-info', t('menu.about'), 'data-c="about"');
+      return;
+    }
     box.innerHTML =
       (data.update ? '<a class="dropdown-item text-success fw-semibold" href="#" data-c="restartUpdate"><i class="fas fa-circle-arrow-up text-success"></i>' +
         esc(t('upd.menu', data.update)) + '</a>' + hr : '') +
-      item('fas fa-plus', t('menu.newTab'), 'data-c="newTab"', 'Ctrl+T') +
-      '<a class="dropdown-item" href="#" data-c="onTop"><i class="fas fa-thumbtack' + (data.onTop ? ' text-primary' : '') + '"></i>' + esc(t('cmd.alwaysOnTop')) +
-        (data.onTop ? '<i class="fas fa-check ms-auto text-primary"></i>' : '<span class="kbd">Ctrl+Alt+T</span>') + '</a>' +
-      item('far fa-window-maximize', t('menu.newWindow'), 'data-c="newWindow"', 'Ctrl+N') +
-      item('fas fa-user-secret', t('menu.newPrivate'), 'data-c="newPrivate"', 'Ctrl+Shift+N') + hr +
+      item('fas fa-plus', t('menu.newTab'), 'data-c="newTab"', key('newTab', 'Ctrl+T')) +
+      item('far fa-window-maximize', t('menu.newWindow'), 'data-c="newWindow"', key('newWindow', 'Ctrl+N')) +
+      item('fas fa-user-secret', t('menu.newPrivate'), 'data-c="newPrivate"', key('newPrivate', 'Ctrl+Shift+N')) + hr +
       '<div class="px-3 py-1 d-flex align-items-center gap-2"><i class="fas fa-magnifying-glass-plus muted" style="width:18px"></i>' + esc(t('menu.zoom')) +
       '<div class="btn-group btn-group-sm ms-auto"><button class="btn btn-outline-secondary" data-c="zoom" data-step="-1"><i class="fas fa-minus"></i></button>' +
       '<button class="btn btn-outline-secondary" data-c="zoom" data-step="0" style="width:58px">' + (data.zoom || 100) + '%</button>' +
       '<button class="btn btn-outline-secondary" data-c="zoom" data-step="1"><i class="fas fa-plus"></i></button></div>' +
       '<button class="btn btn-sm btn-outline-secondary" data-c="fullscreen" title="' + esc(t('menu.fullscreen')) + '"><i class="fas fa-expand"></i></button></div>' + hr +
-      item('far fa-bookmark', t('menu.favorites'), 'data-c="flyout" data-k="favorites"', 'Ctrl+Shift+O') +
-      item('fas fa-clock-rotate-left', t('menu.history'), 'data-c="flyout" data-k="history"', 'Ctrl+H') +
-      item('fas fa-download', t('menu.downloads'), 'data-c="flyout" data-k="downloads"', 'Ctrl+J') + hr +
-      item('fas fa-print', t('menu.print'), 'data-c="print"', 'Ctrl+P') +
-      item('fas fa-camera', t('menu.capture'), 'data-c="flyout" data-k="capture"', 'Ctrl+Shift+S') +
-      item('far fa-floppy-disk', t('cmd.savePage'), 'data-c="run" data-cmd="savePage"' + (data.canRead ? '' : dis), 'Ctrl+S') +
-      item('fas fa-volume-high', t('cmd.readAloud'), 'data-c="run" data-cmd="readAloud"' + (data.canRead ? '' : dis), 'Ctrl+Shift+U') +
-      item('fas fa-glasses', t('cmd.readingList'), 'data-c="flyout" data-k="reading"', 'Ctrl+Shift+R') +
-      item('fas fa-table-columns', t('cmd.split'), 'data-c="run" data-cmd="split"', 'Ctrl+Shift+2') +
-      item('fas fa-terminal', t('cmd.palette'), 'data-c="flyout" data-k="palette"', 'Ctrl+Q') +
-      item('fas fa-gauge-high', t('cmd.taskManager'), 'data-c="run" data-cmd="taskManager"', 'Shift+Esc') +
-      item('fas fa-user-group', t('cmd.profiles'), 'data-c="flyout" data-k="profiles"') +
-      item('fas fa-book-open', t('menu.reader'), 'data-c="reader"' + (data.canRead ? '' : dis), 'F9') +
-      item('fas fa-language', t('menu.translate'), 'data-c="flyout" data-k="translate"' + (data.web ? '' : dis)) +
-      item('fas fa-circle-play', t('menu.media'), 'data-c="flyout" data-k="media"' + (data.web ? '' : dis)) +
-      item('fas fa-magnifying-glass', t('menu.find'), 'data-c="find"', 'Ctrl+F') +
-      item('fas fa-code', t('menu.devtools'), 'data-c="devtools"', 'F12') + hr +
-      item('fas fa-key', t('menu.passwords'), 'data-c="settings" data-s="passwords"') +
+      panel('favorites', 'favorites', 'far fa-bookmark', 'menu.favorites', true, 'Ctrl+Shift+O') +
+      panel('history', 'history', 'fas fa-clock-rotate-left', 'menu.history', true, 'Ctrl+H') +
+      panel('downloads', 'downloads', 'fas fa-download', 'menu.downloads', true, 'Ctrl+J') +
+      panel('reading', 'readingList', 'fas fa-glasses', 'cmd.readingList', true, 'Ctrl+Shift+R') +
+      item('fas fa-key', t('menu.passwords'), 'data-c="settings" data-s="passwords"') + hr +
+      item('fas fa-print', t('menu.print'), 'data-c="print"', key('print', 'Ctrl+P')) +
+      panel('capture', 'capture', 'fas fa-camera', 'menu.capture', true, 'Ctrl+Shift+S') +
+      item('fas fa-magnifying-glass', t('menu.find'), 'data-c="find"', key('find', 'Ctrl+F')) +
+      darkRow(data.dark, !!data.web) + more('menuMore') + hr +
       item('fas fa-gear', t('menu.settings'), 'data-c="settings"') +
-      item('fas fa-circle-info', t('menu.about'), 'data-c="about"') + hr +
       item('fas fa-power-off', t('menu.exit'), 'data-c="exit"');
   }
 
@@ -66,7 +94,7 @@
   let tabQuery = '';
   function tabactions() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '360px';
+    box.style.width = '390px';
     const d = data;
     box.innerHTML =
       '<div class="px-3 pb-2"><div class="input-group input-group-sm"><span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>' +
@@ -97,7 +125,7 @@
     const closed = d.closed || [];
     const sets = d.sets || [];
     rest.innerHTML =
-      item('fas fa-table-columns', t(d.vertical ? 'tabs.horizontal' : 'tabs.vertical'), 'data-c="toggleVertical"', 'Ctrl+Shift+,') +
+      item('fas fa-table-columns', t(d.vertical ? 'tabs.horizontal' : 'tabs.vertical'), 'data-c="toggleVertical"', key('toggleVertical', 'Ctrl+Shift+,')) +
       item('fas fa-rotate-left', t('tabs.reopen'), 'data-c="reopen"', 'Ctrl+Shift+T') +
       item('far fa-star', t('tabs.addAllFav'), 'data-c="addAllFav"') + hr +
       item('fas fa-moon', t('sleep.others'), 'data-c="tabs" data-cmd="sleepOthers"' + (d.awake ? '' : dis), d.asleep ? t('sleep.count', d.asleep) : '') +
@@ -118,7 +146,7 @@
 
   function tabmenu() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '290px';
+    wide(280);
     const d = data;
     function c(cmd, icon, key, enabled, kbd) {
       return item(icon, t(key), 'data-c="tabCmd" data-cmd="' + cmd + '"' + (enabled === false ? ' style="opacity:.45;pointer-events:none"' : ''), kbd);
@@ -137,7 +165,7 @@
         }).join('') +
         (d.group ? c('ungroupTab', 'fas fa-right-from-bracket', 'grp.remove') : '') + hr) +
       c('close', 'fas fa-xmark', 'tab.close', true, 'Ctrl+W') +
-      c('closeOthers', 'fas fa-xmarks-lines', 'tabm.closeOthers', d.count > 1) +
+      c('closeOthers', 'far fa-window-restore', 'tabm.closeOthers', d.count > 1) +
       c('closeRight', 'fas fa-arrow-right-to-bracket', 'tabm.closeRight', d.index < d.count - 1) + hr +
       item('fas fa-rotate-left', t('tabs.reopen'), 'data-c="reopen"' + (d.closedCount ? '' : ' style="opacity:.45;pointer-events:none"'), 'Ctrl+Shift+T') +
       c('addFav', 'far fa-star', 'tabm.addFav', !d.internal) + hr +
@@ -259,7 +287,7 @@
   // right click on the favorites bar
   function favmenu() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '280px';
+    wide(260);
     const d = data;
     box.innerHTML = d.folder
       ? item('fas fa-up-right-from-square', t('favm.openAll'), 'data-c="favOpenAll" data-id="' + esc(d.id) + '"') +
@@ -399,7 +427,9 @@
       '<div class="small muted mt-1">' + esc(d.adOn ? t('shield.count', d.blocked) + (d.popups ? ' · ' + t('shield.popups', d.popups) : '') : t('shield.offEverywhere')) + '</div>' +
       (d.adOn && d.blockedSite ? '<div class="small muted">' + esc(t('stats.site', d.blockedSite)) + '</div>' : '') +
       (d.adOn && d.web ? '<a href="#" class="small d-inline-block mt-1" data-c="run" data-cmd="pickElement"><i class="fas fa-eye-slash me-1"></i>' + esc(t('cmd.pickElement')) + '</a>' : '') + '</div>' +
-      '<div class="border-top mt-3 pt-2">' +
+      (d.web ? '<div class="border-top mt-3 pt-3"><div class="form-check form-switch d-flex align-items-center ps-0 gap-2"><label class="form-check-label flex-grow-1" for="dk"><i class="fas fa-moon text-primary me-2"></i>' +
+        esc(t('dark.site')) + '</label><input class="form-check-input ms-0" type="checkbox" id="dk"' + (d.dark ? ' checked' : '') + '></div></div>' : '') +
+      '<div class="border-top mt-3 pt-2 mx-n2">' +
       item('fas fa-cookie-bite', t('site.clearCookies'), 'data-c="siteCookies"') +
       item('fas fa-key', t('site.passwords', d.logins || 0), 'data-c="settings" data-s="passwords"') + '</div>' +
       (d.web ? '<div class="border-top mt-2 pt-2"><div class="small fw-semibold mb-2">' + esc(t('site.perms')) + '</div>' +
@@ -409,8 +439,6 @@
             ['', 'allow', 'block'].map(function (v) { return '<option value="' + v + '"' + (p.value === v ? ' selected' : '') + '>' + esc(t('perm.v.' + (v || 'ask'))) + '</option>'; }).join('') +
             '</select></div>';
         }).join('') +
-        '<div class="form-check form-switch d-flex align-items-center ps-0 gap-2 mt-2"><label class="form-check-label flex-grow-1 small" for="dk"><i class="fas fa-moon me-2"></i>' +
-        esc(t('dark.site')) + '</label><input class="form-check-input ms-0" type="checkbox" id="dk"' + (d.dark ? ' checked' : '') + '></div>' +
         (d.zoom ? '<div class="small muted mt-1">' + esc(t('site.zoom', d.zoom)) + '</div>' : '') +
         '<a href="#" class="small" data-c="sitePermReset">' + esc(t('site.reset')) + '</a></div>' : '');
     document.getElementById('ad').onchange = function (e) { send('siteAd', { on: e.target.checked }); };
@@ -555,16 +583,15 @@
   let pmSub = false;
   function pagemenu() {
     box.className = 'dropdown-menu show flyout menu py-2';
-    box.style.width = '330px';
-    const d = data, k = d.keys || {};
+    wide(310);
+    const d = data;
     function p(cmd, icon, text, on, kbd, arg) {
       return '<a class="dropdown-item" href="#" data-c="pm" data-cmd="' + cmd + '"' + (arg !== undefined ? ' data-arg="' + esc(arg) + '"' : '') +
-        (on === false ? dis : '') + '><i class="' + (icon || '') + '"></i>' + esc(text) + (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
+        (on === false ? dis : '') + '><i class="' + (icon || '') + '"></i><span class="lb">' + esc(text) + '</span>' + (kbd ? '<span class="kbd">' + esc(kbd) + '</span>' : '') + '</a>';
     }
     if (pmSub) {
       box.innerHTML =
         '<a class="dropdown-item fw-semibold" href="#" data-c="pmBack"><i class="fas fa-chevron-left"></i>' + esc(t('pm.moreTools')) + '</a>' + hr +
-        p('darkSite', 'fas fa-moon', t(d.dark ? 'dark.off' : 'dark.on'), d.web) +
         p('siteSettings', 'fas fa-sliders', t('pm.siteSettings'), d.web) +
         p('split', 'fas fa-table-columns', t('cmd.split')) +
         p('printPreview', 'fas fa-file-pdf', t('cmd.printPreview'), d.page) +
@@ -612,21 +639,21 @@
            p('translateSel', 'fas fa-language', t('pm.translateSel')) + p('readSel', 'fas fa-volume-high', t('pm.readSel')) + hr;
     }
     if (!d.link && !d.editable && !d.hasSel && d.media === 'none') {
-      h += p('back', 'fas fa-arrow-left', t('nav.back'), d.canBack, k.back) + p('forward', 'fas fa-arrow-right', t('nav.forward'), d.canFwd, k.forward) +
-           p('reload', 'fas fa-rotate-right', t('nav.refresh'), true, k.reload) + hr +
-           p('savePage', 'far fa-floppy-disk', t('cmd.savePage'), d.page, k.savePage) + p('print', 'fas fa-print', t('menu.print'), d.page, k.print) + hr +
+      h += p('back', 'fas fa-arrow-left', t('pm.back'), d.canBack, key('back')) + p('forward', 'fas fa-arrow-right', t('pm.forward'), d.canFwd, key('forward')) +
+           p('reload', 'fas fa-rotate-right', t('nav.refresh'), true, key('reload')) + hr +
+           p('savePage', 'far fa-floppy-disk', t('cmd.savePage'), d.page, key('savePage')) + p('print', 'fas fa-print', t('menu.print'), d.page, key('print')) + hr +
            p('qr', 'fas fa-qrcode', t('cmd.qr'), d.web) + hr +
-           p('readAloud', 'fas fa-volume-high', t(d.speaking ? 'ra.stop' : 'cmd.readAloud'), d.page, k.readAloud) +
+           p('readAloud', 'fas fa-volume-high', t(d.speaking ? 'ra.stop' : 'cmd.readAloud'), d.page, key('readAloud')) +
            p('translate', 'fas fa-language', d.translated ? t('tr.original') : t('ctx.translate', d.lang), d.web) +
-           (d.readerable ? p('reader', 'fas fa-book-open', t('menu.reader'), true, k.reader) : '') + hr +
-           p('capture', 'fas fa-camera', t('menu.capture'), d.page, k.capture) +
+           (d.readerable ? p('reader', 'fas fa-book-open', t('menu.reader'), true, key('reader')) : '') + darkRow(d.dark, d.web) + hr +
+           p('capture', 'fas fa-camera', t('menu.capture'), d.page, key('capture')) +
            p('addReading', 'fas fa-glasses', t(d.reading ? 'pm.inReading' : 'cmd.addReading'), d.page && !d.reading) +
            (d.videoPage ? p('pageVideoDl', 'fas fa-file-arrow-down', t('pm.videoDownload')) +
                           p('pagePlayer', 'fas fa-circle-play', t('media.player')) + p('pageMusic', 'fas fa-music', t('media.music')) +
                           p('pageConvert', 'fas fa-film', t('media.convert')) : '') +
-           '<a class="dropdown-item" href="#" data-c="pmMore"><i class="fas fa-toolbox"></i>' + esc(t('pm.moreTools')) + '<i class="fas fa-chevron-right ms-auto small"></i></a>' + hr;
+           more('pmMore') + hr;
     }
-    h += p('viewSource', 'fas fa-code', t('ctx.viewSource'), d.page, k.viewSource) + p('inspect', 'fas fa-magnifying-glass-plus', t('ctx.inspect'), true, 'Ctrl+Shift+I');
+    h += p('viewSource', 'fas fa-code', t('ctx.viewSource'), d.page, key('viewSource')) + p('inspect', 'fas fa-magnifying-glass-plus', t('ctx.inspect'), true, 'Ctrl+Shift+I');
     box.innerHTML = h.replace(/(<div class="dropdown-divider"><\/div>)+/g, hr).replace(/^<div class="dropdown-divider"><\/div>/, '');
   }
 
@@ -676,8 +703,8 @@
           '<div class="flex-grow-1 overflow-hidden"><div class="text-truncate' + (i.read ? ' muted' : '') + '">' + esc(i.title || i.url) + '</div>' +
           '<div class="small muted text-truncate">' + esc((i.collection ? i.collection + ' · ' : '') + i.date) + '</div></div>' +
           '<button class="tb-btn" data-c="reading" data-cmd="read" data-id="' + i.id + '" data-on="' + (!i.read) + '" title="' + esc(t(i.read ? 'rl.markUnread' : 'rl.markRead')) + '"><i class="' + (i.read ? 'fas fa-rotate-left' : 'fas fa-check') + '"></i></button>' +
-          (cols.length ? '<select class="form-select form-select-sm rl-move" data-id="' + i.id + '" style="width:30px;padding:2px 4px" title="' + esc(t('rl.move')) + '"><option value="">—</option>' +
-            cols.map(function (c) { return '<option' + (i.collection === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' : '') +
+          (cols.length ? '<span class="tb-btn rl-mv" title="' + esc(t('rl.move')) + '"><i class="far fa-folder"></i><select class="rl-move" data-id="' + i.id + '"><option value="">—</option>' +
+            cols.map(function (c) { return '<option' + (i.collection === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></span>' : '') +
           '<button class="tb-btn" data-c="reading" data-cmd="remove" data-id="' + i.id + '" title="' + esc(t('btn.remove')) + '"><i class="fas fa-xmark"></i></button></div>';
       }).join('') : '<div class="px-3 py-4 text-center small muted">' + esc(t('rl.empty')) + '</div>') + '</div>';
     document.getElementById('rlFilter').onchange = function (e) { rlFilter = e.target.value; reading(); size(); };
@@ -893,6 +920,14 @@
         return;
       }
       case 'afDel': e.stopPropagation(); send('af', { i: +ds.i, cmd: 'del' }); return;
+      case 'darkSite':
+        e.stopPropagation();
+        data.dark = !data.dark;
+        el.querySelector('input').checked = data.dark;
+        send('sitePerm', { perm: 'DarkMode' });
+        return;
+      case 'menuMore': menuSub = true; menu(); box.scrollTop = 0; size(); return;
+      case 'menuBack': menuSub = false; menu(); size(); return;
       case 'pmMore': pmSub = true; pagemenu(); size(); return;
       case 'pmBack': pmSub = false; pagemenu(); size(); return;
       case 'sitePermReset': send('sitePerm', { perm: 'reset' }); return;
@@ -938,6 +973,9 @@
     if (m.kind !== kind) { favQuery = ''; histQuery = ''; }
     if (m.kind === 'tabactions' && kind !== 'tabactions') tabQuery = '';
     if (m.kind === 'pagemenu') pmSub = false;
+    if (m.kind === 'menu') menuSub = false;
+    if (m.max) document.documentElement.style.setProperty('--max', Math.max(120, m.max - 18) + 'px');
+    narrow();
     if (m.kind === 'palette' && kind !== 'palette') { palQ = ''; palSel = 0; }
     kind = m.kind;
     data = m.data || {};

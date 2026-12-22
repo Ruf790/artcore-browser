@@ -138,11 +138,6 @@ namespace ArtCore.Browser
         /// an article for the reading view (Mozilla's isProbablyReaderable) and a video.</summary>
         public static string PageInfoScript => _pageInfo ??=
             "(function(){if(window.__acbInfo)return;window.__acbInfo=1;var module;" + ReadUi("vendor/readability/Readability-readerable.js") + "\n" +
-            // 3.1: a video this Chromium can't play (H.264/AAC are not in it): tell the browser once, it offers ArtCore Player
-            "document.addEventListener('error',function(e){var t=e.target;if(!t||!t.tagName)return;var v=t.tagName==='SOURCE'?t.parentElement:t;" +
-            "if(!v||v.tagName!=='VIDEO'||window.__acbNoCodec)return;setTimeout(function(){var er=v.error;" +
-            "if(window.__acbNoCodec||!((er&&er.code===4)||v.networkState===3))return;window.__acbNoCodec=1;" +
-            "try{CefSharp.PostMessage(JSON.stringify({type:'acb-nocodec',src:v.currentSrc||v.src||t.src||''}));}catch(x){}},400);},true);" +
             "function info(){try{var lang=(document.documentElement.getAttribute('lang')||'').trim();var script='';" +
             "if(document.body){var tx=(document.body.innerText||'').slice(0,4000);var c=(tx.match(/[\\u0400-\\u04FF]/g)||[]).length,l=(tx.match(/[A-Za-z]/g)||[]).length;" +
             "script=c>l*1.5?'cyr':l>c*1.5?'lat':'';}" +
@@ -150,6 +145,13 @@ namespace ArtCore.Browser
             "var vid=Array.prototype.some.call(document.querySelectorAll('video'),function(v){return v.offsetWidth>=200&&v.offsetHeight>=110&&!!(v.currentSrc||v.src||v.readyState>0);});" +
             "CefSharp.PostMessage(JSON.stringify({type:'acb-page',lang:lang,script:script,reader:!!rd,video:vid}));}catch(e){}}" +
             "setTimeout(info,700);setTimeout(info,4000);})();";
+
+        static string? _noCodec;
+
+        /// <summary>A video this Chromium can't play (H.264/AAC are not in it): ui\nocodec.js puts a button "Watch in ArtCore Player"
+        /// in its place (3.2; 3.1 only had a strip under the toolbar).</summary>
+        public static string NoCodecScript() =>
+            (_noCodec ??= ReadUi("nocodec.js")) + "(" + JsonSerializer.Serialize(new { title = Loc.T("codec.title"), why = Loc.T("codec.why"), play = Loc.T("codec.play") }) + ");";
 
         /// <summary>The article of the page as JSON (Mozilla Readability on a copy of the document), "" when there is none.</summary>
         public static string ReaderScript() =>

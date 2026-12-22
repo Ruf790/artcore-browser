@@ -88,6 +88,16 @@ jobs:
           Write-Host "dist size: $mb MB"
           Get-ChildItem dist/ArtCoreBrowser | Select-Object Name, Length | Format-Table -AutoSize
 
+      - name: Start time of the built exe (three starts in a row)
+        shell: pwsh
+        run: |
+          foreach ($i in 1..3) {
+            $p = Start-Process -FilePath "dist\ArtCoreBrowser\ArtCoreBrowser.exe" -ArgumentList "--starttest" -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill() }
+            Start-Sleep 3
+          }
+          Get-Content "$env:TEMP\artcore_browser_starttest.txt" -ErrorAction SilentlyContinue | ForEach-Object { "start-time: $_" }
+
       - name: Self-test the built exe (Chromium, frame, new tab, ad blocking, download, tabs, settings, panels, InPrivate) + screenshots
         shell: pwsh
         run: |

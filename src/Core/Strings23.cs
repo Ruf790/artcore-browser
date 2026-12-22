@@ -188,7 +188,7 @@ namespace ArtCore.Browser.Core
             // dark sites, cookie windows
             Add("dark.title", "Тёмная тема для сайтов", "Dark mode for sites");
             Add("dark.all", "Делать светлые сайты тёмными", "Make light sites dark");
-            Add("dark.hint", "Цвета светлых страниц переворачиваются, картинки и видео остаются как есть. Для отдельного сайта — в меню сайта (замок в адресной строке).",
+            Add("dark.hint", "Цвета светлых страниц переворачиваются, картинки и видео остаются как есть. Для отдельного сайта — в меню «…», в меню страницы (правая кнопка) и у замка в адресной строке.",
                 "Light pages get inverted colors, pictures and video stay as they are. For a single site — in the site menu (the lock in the address bar).");
             Add("dark.site", "Тёмная тема для этого сайта", "Dark mode for this site");
             Add("dark.on", "Включить тёмную тему для сайта", "Turn on dark mode for the site");
