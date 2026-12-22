@@ -572,7 +572,7 @@ namespace ArtCore.Browser
             NoCodecAsked = src;
             var url = src.StartsWith("http", StringComparison.OrdinalIgnoreCase) && MediaSites.IsMediaFile(src) ? src : t.Url;
             // a film on this computer opened in the browser: the player takes the file itself
-            if (t.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(src, UriKind.Absolute, out var u) && u.IsFile && File.Exists(u.LocalPath)) url = u.LocalPath;
+            if (t.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(src, UriKind.Absolute, out var u) && u.IsFile && System.IO.File.Exists(u.LocalPath)) url = u.LocalPath;
             _ = MediaTools.Play(this, t, url);
         }
 
