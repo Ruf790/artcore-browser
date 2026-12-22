@@ -63,6 +63,34 @@ namespace ArtCore.Browser
             return false;
         }
 
+        /// <summary>Looks at a spot of the page on the screen, as often as it can, while something runs: how many looks saw another colour.</summary>
+        static async Task<(int changed, int total)> WatchPage(BrowserTab t, Func<Task> work)
+        {
+            var spot = t.View!.PointToScreen(new System.Drawing.Point(t.View.Width * 3 / 4, t.View.Height * 3 / 4));
+            bool stop = false;
+            var watch = Task.Run(() =>
+            {
+                int changed = 0, total = 0;
+                int? first = null;
+                using (var bmp = new System.Drawing.Bitmap(2, 2))
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                    while (!System.Threading.Volatile.Read(ref stop))
+                    {
+                        g.CopyFromScreen(spot.X, spot.Y, 0, 0, bmp.Size);
+                        int c = bmp.GetPixel(0, 0).ToArgb();
+                        first ??= c;
+                        total++;
+                        if (c != first) changed++;
+                    }
+                return (changed, total);
+            });
+            await Task.Delay(200);
+            await work();
+            await Task.Delay(200);
+            System.Threading.Volatile.Write(ref stop, true);
+            return await watch;
+        }
+
         static async Task Loaded(BrowserTab t, int ms = 30000)
         {
             await WaitFor(() => t.View != null && t.View.IsBrowserInitialized, ms);
@@ -403,6 +431,15 @@ namespace ArtCore.Browser
             w.Activate(other);
             await Loaded(other);
             await Task.Delay(800);
+            // 3.1.3: taking the picture must not be seen: a coloured page is watched on the screen meanwhile
+            await Js(other.View, "(function(){var d=document.createElement('div');d.id='acbflash';d.style.cssText='position:fixed;inset:0;background:#c0208a;z-index:2147483647';document.body.appendChild(d);return 1;})()");
+            await Task.Delay(700);
+            var seen = await WatchPage(other, async () =>
+            {
+                for (int i = 0; i < 10; i++) { await w.CaptureThumb(other); await Task.Delay(60); }
+            });
+            Check("tab preview: the page does not flash", seen.total > 20 && seen.changed == 0, seen.changed + " of " + seen.total + " looks differed");
+            await Js(other.View, "(function(){document.getElementById('acbflash').remove();return 1;})()");
             await w.CaptureThumb(other);
             Check("tab preview picture", other.Thumb.StartsWith("data:image/jpeg;base64,") && other.Thumb.Length > 1000, other.Thumb.Length);
             w.Activate(tab);
