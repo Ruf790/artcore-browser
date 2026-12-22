@@ -46,11 +46,14 @@ window.acb = (function () {
   // the accent colour from Settings; in the dark theme a lighter shade of it
   function accent(hex, dark) {
     const st = document.documentElement.style;
-    const names = ['--bs-primary', '--bs-primary-rgb', '--bs-link-color', '--bs-link-color-rgb', '--bs-link-hover-color'];
+    const names = ['--bs-primary', '--bs-primary-rgb', '--bs-link-color', '--bs-link-color-rgb', '--bs-link-hover-color', '--ac-on-primary'];
     if (!/^#[0-9a-f]{6}$/i.test(hex || '')) { names.forEach(function (n) { st.removeProperty(n); }); return; }
     let r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
     if (dark) { r = Math.round(r + (255 - r) * 0.35); g = Math.round(g + (255 - g) * 0.35); b = Math.round(b + (255 - b) * 0.35); }
     const c = 'rgb(' + r + ',' + g + ',' + b + ')', rgb = r + ',' + g + ',' + b;
+    // the text on a button of this colour: black or white, whichever is read better
+    const lin = [r, g, b].map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    st.setProperty('--ac-on-primary', 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.26 ? '#0b0b0b' : '#fff');
     st.setProperty('--bs-primary', c); st.setProperty('--bs-primary-rgb', rgb);
     st.setProperty('--bs-link-color', c); st.setProperty('--bs-link-color-rgb', rgb); st.setProperty('--bs-link-hover-color', c);
   }
@@ -70,9 +73,44 @@ window.acb = (function () {
   }
   function icon(fav, title, url, size) {
     size = size || 16;
-    if (fav) return '<img class="fav-img" src="' + esc(fav) + '" width="' + size + '" height="' + size + '" onerror="this.replaceWith(acb.letterNode(this.dataset.l, this.dataset.u, ' + size + '))" data-l="' + esc(title || '') + '" data-u="' + esc(url || '') + '">';
+    if (fav) return '<img class="fav-img" src="' + esc(fav) + '" width="' + size + '" height="' + size + '" onload="acb.look(this)" onerror="this.replaceWith(acb.letterNode(this.dataset.l, this.dataset.u, ' + size + '))" data-l="' + esc(title || '') + '" data-u="' + esc(url || '') + '">';
     return letter(title, url, size);
   }
+  // 3.2: a black icon on the dark frame (GitHub) or a white one on the light frame can't be seen. The icon is looked at once:
+  // 'dark' / 'light' = one tone on a transparent ground (fluent.css turns it over in the theme where it would vanish),
+  // 'unknown' = the site doesn't let its pixels be read (a thin light outline in the dark theme), 'ok' = fine as it is.
+  const looks = new Map();
+  function tone(img) {
+    const n = 24, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let seen = 0, dark = 0, light = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 110) continue;
+      seen++;
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      if (l < 80) dark++; else if (l > 215) light++;
+    }
+    if (!seen || seen > n * n * 0.93) return 'ok';
+    return dark > seen * 0.85 ? 'dark' : light > seen * 0.85 ? 'light' : 'ok';
+  }
+  function look(img) {
+    const src = img.getAttribute('src') || '';
+    const known = looks.get(src);
+    if (typeof known === 'string') { img.dataset.look = known; return; }
+    if (known) { known.push(img); return; }
+    const waiting = [img];
+    looks.set(src, waiting);
+    const done = function (v) { looks.set(src, v); waiting.forEach(function (x) { x.dataset.look = v; }); };
+    const probe = new Image();
+    if (/^https?:/i.test(src)) probe.crossOrigin = 'anonymous';
+    probe.onload = function () { let v = 'unknown'; try { v = tone(probe); } catch (e) { /* not readable */ } done(v); };
+    probe.onerror = function () { done('unknown'); };
+    probe.src = src;
+  }
+
   function letter(title, url, size) {
     const ch = (String(title || url || '?').replace(/^https?:\/\/(www\.)?/, '').charAt(0) || '?').toUpperCase();
     return '<span class="fav" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * 0.62) + 'px;background:' + colorFor(url || title || '') + '">' + esc(ch) + '</span>';
@@ -89,6 +127,6 @@ window.acb = (function () {
     if (!e.target.closest('input, textarea, [data-own-menu]')) e.preventDefault();
   });
 
-  return { send: send, on: on, _recv: _recv, t: t, applyTexts: applyTexts, theme: theme, esc: esc, icon: icon, letterNode: letterNode, colorFor: colorFor,
+  return { send: send, on: on, _recv: _recv, t: t, applyTexts: applyTexts, theme: theme, esc: esc, icon: icon, look: look, letterNode: letterNode, colorFor: colorFor,
            get lang() { return lang; } };
 })();

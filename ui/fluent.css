@@ -7,7 +7,7 @@
   --ac-shadow: 0 2px 6px rgba(0,0,0,.07), 0 0 1px rgba(0,0,0,.12);
   --ac-flyout-shadow: 0 8px 16px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12);
   --bs-primary: #0f6cbd; --bs-primary-rgb: 15,108,189; --bs-link-color: #0f6cbd; --bs-link-color-rgb: 15,108,189;
-  --bs-border-radius: 6px; --bs-border-radius-lg: 8px;
+  --bs-border-radius: 6px; --bs-border-radius-lg: 8px; --ac-on-primary: #fff;
 }
 [data-bs-theme=dark] {
   --ac-frame: #1c1c1c; --ac-bar: #1c1c1c; --ac-addr: #2c2c2c; --ac-page: #232323; --ac-hover: rgba(255,255,255,.075);
@@ -15,7 +15,7 @@
   --ac-shadow: 0 2px 6px rgba(0,0,0,.35), 0 0 1px rgba(0,0,0,.5);
   --ac-flyout-shadow: 0 8px 16px rgba(0,0,0,.45), 0 0 2px rgba(0,0,0,.5);
   --bs-primary: #479ef5; --bs-primary-rgb: 71,158,245; --bs-link-color: #479ef5; --bs-link-color-rgb: 71,158,245;
-  --bs-body-bg: #232323;
+  --bs-body-bg: #232323; --ac-on-primary: #0b0b0b;
 }
 
 body { font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; font-size: 13.5px;
@@ -117,3 +117,28 @@ body { font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", s
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--bs-body-color) 28%, transparent); border-radius: 6px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--bs-body-color) 45%, transparent); border-width: 2px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------------------------------------------------------------- 3.2 */
+/* icons that would vanish on the frame (bridge.js looks at them) */
+[data-bs-theme=dark] img[data-look=dark], [data-bs-theme=light] img[data-look=light] { filter: invert(1) hue-rotate(180deg); }
+[data-bs-theme=dark] img[data-look=unknown] { filter: drop-shadow(0 0 .7px rgba(255,255,255,.8)); }
+/* text on the accent colour */
+.btn-primary { --bs-btn-color: var(--ac-on-primary); --bs-btn-hover-color: var(--ac-on-primary); --bs-btn-active-color: var(--ac-on-primary);
+               --bs-btn-disabled-color: var(--ac-on-primary); --bs-btn-disabled-bg: var(--bs-primary); --bs-btn-disabled-border-color: var(--bs-primary);
+               --bs-btn-active-bg: var(--bs-primary); --bs-btn-active-border-color: var(--bs-primary); }
+.btn-outline-primary { --bs-btn-hover-color: var(--ac-on-primary); --bs-btn-active-color: var(--ac-on-primary); --bs-btn-active-bg: var(--bs-primary); --bs-btn-active-border-color: var(--bs-primary); }
+.text-bg-primary { color: var(--ac-on-primary) !important; }
+.text-primary { color: var(--bs-primary) !important; }
+/* menus: the chosen row like in Edge, long names get "…", the keys are never cut */
+.dropdown-menu .dropdown-item.active, .dropdown-menu .dropdown-item:active { background: var(--ac-hover); color: var(--bs-body-color); }
+.dropdown-menu .dropdown-item.active { box-shadow: inset 3px 0 0 var(--bs-primary); }
+.dropdown-item > .lb { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flyout .kbd { flex: none; padding-left: 14px; }
+.form-select { font-size: 13.5px; }
+.form-switch > .form-check-input + .form-check-label { margin-left: .5em; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* dark theme: words and buttons that were too dim */
+[data-bs-theme=dark] .vghead { color: color-mix(in srgb, var(--gc) 55%, #fff); }
+[data-bs-theme=dark] .btn-outline-secondary { --bs-btn-color: #c8c8c8; --bs-btn-border-color: #5c5c5c; --bs-btn-hover-bg: #3a3a3a; --bs-btn-hover-border-color: #6a6a6a; --bs-btn-active-bg: #444; }
+[data-bs-theme=dark] .text-danger { color: #ff8f97 !important; }
+[data-bs-theme=dark] .btn-outline-danger { --bs-btn-color: #ff8f97; --bs-btn-border-color: #b8515a; }

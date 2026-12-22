@@ -95,7 +95,16 @@ namespace ArtCore.Browser
                 }
             }
             catch (Exception) { }
-            return new { rows, mem = Math.Round(mem / 1048576.0), procs };
+            return new { rows, mem = Math.Round(mem / 1048576.0), procs, start = Program.MarkOf("window drawn"), page = Program.MarkOf("first page") };
+        }
+
+        /// <summary>The browser's processes with their own (not shared) memory, the biggest first.</summary>
+        public static List<(string name, long mb)> Processes()
+        {
+            var r = new List<(string name, long mb)>();
+            foreach (var p in Process.GetProcessesByName("CefSharp.BrowserSubprocess").Concat(new[] { Process.GetCurrentProcess() }))
+                try { r.Add((p.ProcessName.Replace("CefSharp.BrowserSubprocess", "chromium"), p.PrivateMemorySize64 / 1048576)); } catch (Exception) { }
+            return r.OrderByDescending(x => x.mb).ToList();
         }
     }
 }

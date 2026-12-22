@@ -25,9 +25,11 @@ namespace ArtCore.Browser
         DateTime _closedAt;
 
         public string Kind { get; private set; } = "";
-        public bool IsOpen => _popup.IsOpen;
+        bool _warming;
+        public bool IsOpen => _popup.IsOpen && !_warming;
         /// <summary>The panel's page (self-test).</summary>
         public CefSharp.IWebBrowser View => _view;
+        public bool PageReady => _ui.Ready;
 
         public Flyout(MainWindow w, bool suggest)
         {
@@ -46,6 +48,7 @@ namespace ArtCore.Browser
             };
             _popup.Closed += (s, e) =>
             {
+                if (_popup.IsOpen) return;      // opened again before the news of the closing came
                 StopWatching();
                 if (App.SelfTestMode) Program.Trace("flyout closed " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position);
                 _closedKind = Kind;
@@ -66,13 +69,36 @@ namespace ArtCore.Browser
                     {
                         var m = doc.RootElement;
                         var type = WebUi.Str(m, "type");
-                        if (type == "ready") { _ui.OnReady(Init()); return; }
+                        if (type == "ready") { _ui.OnReady(Init()); EndPrepare(true); Program.Mark(_suggest ? "suggestions page" : "menus page"); return; }
                         if (type == "size") { Resize(WebUi.Num(m, "w"), WebUi.Num(m, "h")); return; }
                         _w.Command(type, m);
                     }
                 }
                 catch (JsonException) { }
             }));
+        }
+
+        /// <summary>3.2: the panel's page is loaded soon after the window, not at the first click on a menu: a WPF Chromium view waits for
+        /// its pop-up to open, and the first menu came up late. So the pop-up opens once unseen (wholly transparent, clicks go through
+        /// it) and closes when the page is there. CreateBrowser without a pop-up was tried: nothing got painted afterwards.</summary>
+        public void Prepare()
+        {
+            if (_ui.Ready || _popup.IsOpen) return;
+            _warming = true;
+            _view.Opacity = 0;
+            _view.IsHitTestVisible = false;
+            _popup.StaysOpen = true;
+            _popup.IsOpen = true;
+        }
+
+        void EndPrepare(bool close)
+        {
+            if (!_warming) return;
+            _warming = false;
+            if (close) _popup.IsOpen = false;
+            _view.Opacity = 1;
+            _view.IsHitTestVisible = true;
+            _popup.StaysOpen = _suggest;
         }
 
         object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
@@ -141,11 +167,12 @@ namespace ArtCore.Browser
                 _closedKind = "";
                 return;
             }
+            EndPrepare(false);
             Kind = kind;
             _anchor = anchor;
             _alignRight = alignRight;
             _atPoint = atPoint;
-            _ui.Send(new { type = "show", kind, data });
+            _ui.Send(new { type = "show", kind, data, max = Room().max });
             Position();
             bool fromPage = kind == "pagemenu" || (_popup.IsOpen && _popup.StaysOpen && !_suggest);
             if (fromPage && !_suggest) WatchOutside();
@@ -172,8 +199,24 @@ namespace ArtCore.Browser
         void Resize(double w, double h)
         {
             if (w > 0) _view.Width = w;
-            if (h > 0) _view.Height = Math.Min(h, Math.Max(200, _w.ActualHeight - _anchor.Bottom - 20));
+            if (h > 0) _view.Height = Math.Min(h, Room().max);
             Position();
+        }
+
+        /// <summary>3.2: how much room a panel has, in the frame's coordinates: down to the bottom of the screen, not of the window
+        /// (a small window cut the menus). A menu opened at the mouse may move up as well. What still doesn't fit scrolls.</summary>
+        (double top, double bottom, double max) Room()
+        {
+            double top = 0, bottom = _w.ShellView.ActualHeight;
+            try
+            {
+                var a = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(_w).Handle).WorkingArea;
+                top = _w.ShellView.PointFromScreen(new Point(a.Left, a.Top)).Y;
+                bottom = _w.ShellView.PointFromScreen(new Point(a.Left, a.Bottom)).Y;
+            }
+            catch (InvalidOperationException) { }
+            double max = _atPoint ? bottom - top : bottom - _anchor.Bottom - 2;
+            return (top, bottom, Math.Max(200, max));
         }
 
         void Position()
@@ -184,7 +227,13 @@ namespace ArtCore.Browser
             double maxX = _w.ShellView.ActualWidth - width + 12;
             if (x > maxX) x = maxX;
             if (x < -12) x = -12;
-            if (_atPoint && y + _view.Height > _w.ShellView.ActualHeight) y = Math.Max(0, _w.ShellView.ActualHeight - _view.Height);
+            if (_atPoint)
+            {
+                var room = Room();
+                // inside the window when it fits there, otherwise as low as the screen allows
+                double low = _view.Height <= _w.ShellView.ActualHeight ? Math.Min(_w.ShellView.ActualHeight, room.bottom) : room.bottom;
+                if (y + _view.Height > low) y = Math.Max(room.top, low - _view.Height);
+            }
             _popup.HorizontalOffset = x;
             _popup.VerticalOffset = y;
         }
@@ -194,6 +243,7 @@ namespace ArtCore.Browser
             if (App.SelfTestMode && _popup.IsOpen)
                 Program.Trace("flyout hide " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position + " at " +
                               string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4).Select(f => f.GetMethod()?.Name)));
+            EndPrepare(true);
             if (_popup.IsOpen) _popup.IsOpen = false;
         }
 

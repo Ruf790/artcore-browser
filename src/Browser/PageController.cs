@@ -50,7 +50,7 @@ namespace ArtCore.Browser
             if (ui == null) return;
             var kind = Kind(t);
             Program.Trace("page message " + type + " kind=" + kind + " url=" + t.Url);
-            if (type == "ready") { ui.Reset(); ui.OnReady(Init(t, kind)); return; }
+            if (type == "ready") { ui.Reset(); ui.OnReady(Init(t, kind)); Program.Mark("first page"); return; }
             switch (kind)
             {
                 case "newtab": NewTab(t, type, m); break;

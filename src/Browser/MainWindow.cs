@@ -76,6 +76,7 @@ namespace ArtCore.Browser
             _panel.SizeChanged += (s, e) => RoundPage();
             _panel.Controls.Add(_pipLabel);
             _host.Child = _panel;
+            _host.FocusVisualStyle = null;      // 3.2: WPF's dashed focus frame showed as dark dots at the card's round corners
             _host.Visibility = Visibility.Hidden;
             _root.Children.Add(_host);
 
@@ -555,8 +556,24 @@ namespace ArtCore.Browser
         public void OnNoCodec(BrowserTab t, string src)
         {
             if (t != Active || IsPrivate) return;
+            Toast(Loc.T("codec.msg"), "fa-film", Loc.T("codec.play"), () => PlayNoCodec(t, src), 15);
+        }
+
+        DateTime _noCodecPlayed;
+        /// <summary>The last address the button asked for (self-test).</summary>
+        public string NoCodecAsked { get; private set; } = "";
+
+        /// <summary>3.2: the button drawn in place of the video. The page's script reports it, so a page could pretend: only the tab in
+        /// front, only a page where such a video was found, and not more often than every three seconds.</summary>
+        public void PlayNoCodec(BrowserTab t, string src)
+        {
+            if (t != Active || !t.NoCodecShown || (DateTime.UtcNow - _noCodecPlayed).TotalSeconds < 3) return;
+            _noCodecPlayed = DateTime.UtcNow;
+            NoCodecAsked = src;
             var url = src.StartsWith("http", StringComparison.OrdinalIgnoreCase) && MediaSites.IsMediaFile(src) ? src : t.Url;
-            Toast(Loc.T("codec.msg"), "fa-film", Loc.T("codec.play"), () => _ = MediaTools.Play(this, t, url), 15);
+            // a film on this computer opened in the browser: the player takes the file itself
+            if (t.Url.StartsWith("file:", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(src, UriKind.Absolute, out var u) && u.IsFile && System.IO.File.Exists(u.LocalPath)) url = u.LocalPath;
+            _ = MediaTools.Play(this, t, url);
         }
 
         public void Toast(string text, string icon = "fa-circle-info", string? button = null, Action? onButton = null, int seconds = 5)

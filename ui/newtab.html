@@ -43,7 +43,7 @@
                                background: var(--ac-addr); box-shadow: 0 2px 6px rgba(0,0,0,.08), 0 0 0 1px var(--ac-card-ring); }
   [data-bs-theme=dark] .ntp .search .form-control { background: #2c2c2c; }
   .ntp .search .form-control:focus { box-shadow: 0 2px 10px rgba(0,0,0,.12), 0 0 0 2px var(--bs-primary); }
-  .ntp .search .s-ic { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); z-index: 5; color: var(--ac-muted); pointer-events: none; font-size: 16px; }
+  .ntp .search .s-ic { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); z-index: 6; color: var(--ac-muted); pointer-events: none; font-size: 16px; }
   .ntp .search .btn { display: none; }
   .tiles { grid-template-columns: repeat(auto-fill, 96px); gap: 6px; margin-top: 30px; width: min(720px, 92%); }
   .tile { height: 92px; border: 0 !important; background: transparent !important; border-radius: 8px; gap: 8px; }
@@ -54,6 +54,8 @@
   .tile .t { font-size: 12px; max-width: 88px; }
   body.has-bg .tile { background: transparent !important; backdrop-filter: none; }
   body.has-bg .tile:hover { background: rgba(255,255,255,.18) !important; }
+  body.has-bg #cust { color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+  body.has-bg #add { color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
   body.has-bg .tile .t { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
   body.has-bg .tile .ic { background: rgba(255,255,255,.92); }
   [data-bs-theme=dark] body.has-bg .tile .ic { background: rgba(40,40,40,.88); }
@@ -101,7 +103,7 @@
     box.classList.toggle('d-none', p || !m.showTiles);
     const tiles = m.tiles || [];
     box.innerHTML = tiles.map(function (x) {
-      const ic = x.icon ? '<span class="ic img"><img src="' + esc(x.icon) + '" width="26" height="26" onerror="this.parentNode.outerHTML=\'<span class=&quot;ic&quot; style=&quot;background:' + acb.colorFor(x.url) + '&quot;>' + esc((x.title || '?').charAt(0).toUpperCase()) + '</span>\'"></span>'
+      const ic = x.icon ? '<span class="ic img"><img src="' + esc(x.icon) + '" width="26" height="26" onload="acb.look(this)" onerror="this.parentNode.outerHTML=\'<span class=&quot;ic&quot; style=&quot;background:' + acb.colorFor(x.url) + '&quot;>' + esc((x.title || '?').charAt(0).toUpperCase()) + '</span>\'"></span>'
                         : '<span class="ic" style="background:' + acb.colorFor(x.url) + '">' + esc((x.title || '?').charAt(0).toUpperCase()) + '</span>';
       return '<a class="tile card text-decoration-none text-body" href="' + esc(x.url) + '" title="' + esc(x.title + '\n' + x.url) + '">' + ic +
              '<span class="t">' + esc(x.title) + '</span><span class="x" data-hide="' + esc(x.url) + '" title="' + esc(t('newtab.remove')) + '"><i class="fas fa-xmark"></i></span></a>';

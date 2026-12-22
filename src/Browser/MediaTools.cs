@@ -241,7 +241,7 @@ namespace ArtCore.Browser
             var exe = Exe(ArtCoreApps.Player);
             if (exe.Length == 0) { Missing(w, ArtCoreApps.Player); return; }
             string target, title = t.DisplayTitle;
-            if (MediaSites.IsMediaFile(url)) target = url;
+            if (MediaSites.IsMediaFile(url) || (Path.IsPathRooted(url) && File.Exists(url))) target = url;
             else
             {
                 if (!await EnsureTools(w)) return;

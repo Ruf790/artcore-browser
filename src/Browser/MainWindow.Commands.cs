@@ -37,6 +37,8 @@ namespace ArtCore.Browser
             {
                 case "ready":
                     Shell.OnReady(new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, dark = Theme.IsDark || IsPrivate, state = ShellState() });
+                    Program.Mark("window drawn");
+                    PrepareFlyouts();
                     SendTabs();
                     SendNav();
                     SendFavBar();
@@ -235,10 +237,20 @@ namespace ArtCore.Browser
                     if (perm == "DarkMode") { if (Active != null) ToggleDarkSite(Active); }
                     else if (perm == "reset") App.Sites.Reset(host);
                     else App.Sites.Set(host, perm, WebUi.Str(m, "value"));
-                    if (Flyout.Kind == "site") Flyout.Update(FlyoutData("site", m));
+                    if (Flyout.Kind == "site" && perm != "DarkMode") Flyout.Update(FlyoutData("site", m));
                     break;
                 }
             }
+        }
+
+        /// <summary>The menus' pages load once the first page had its time.</summary>
+        async void PrepareFlyouts()
+        {
+            await System.Threading.Tasks.Task.Delay(1500);
+            if (_closing) return;
+            Flyout.Prepare();
+            await System.Threading.Tasks.Task.Delay(400);
+            if (!_closing) Suggest.Prepare();
         }
 
         // ------------------------------------------------------------------ 2.1: edit menu, translation, video, screenshots
@@ -550,6 +562,9 @@ namespace ArtCore.Browser
             Flyout.Show(kind, FlyoutData(kind, m), rect, alignRight: !atPoint && rect.X > ActualWidth / 2, atPoint: atPoint);
         }
 
+        /// <summary>The keys of every command as they are now (the user may have changed them): written at the right of the menus.</summary>
+        static Dictionary<string, string> Keys() => Hotkeys.Commands.ToDictionary(c => c.cmd, c => Hotkeys.KeyOf(c.cmd, App.Settings.Hotkeys));
+
         public object FlyoutData(string kind, JsonElement m)
         {
             var t = Active;
@@ -557,7 +572,7 @@ namespace ArtCore.Browser
             switch (kind)
             {
                 case "menu": return new { zoom = t?.Zoom ?? 100, web = t?.IsWeb == true, canRead = t != null && (t.IsPage || t.IsReader), update = App.Ready?.Version ?? "",
-                                          onTop = Topmost };
+                                          onTop = Topmost, dark = t != null && WebEnv.DarkFor(t.Host), keys = Keys() };
                 case "groupmenu":
                 {
                     var g = GroupById(WebUi.Str(m, "gid"));

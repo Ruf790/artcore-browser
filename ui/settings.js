@@ -173,14 +173,18 @@
     }).join('');
   }
 
+  document.querySelectorAll('#nav .nav-link').forEach(function (a) {
+    a.addEventListener('mouseenter', function () { const s = a.querySelector('span'); a.title = s && !s.offsetWidth ? s.textContent : ''; });
+  });
+
   function renderV24(x) {
     if (x.clearWhat) renderCoe(x.clearWhat);
     if (x.accent !== undefined) renderAccents(x.accent);
     if (x.toolbar) {
       const n = x.toolbar.length;
       $('tbList').innerHTML = x.toolbar.map(function (b, i) {
-        return '<li class="list-group-item d-flex align-items-center gap-3 py-1"><i class="' + TBI[b.id] + ' text-body-secondary" style="width:18px;text-align:center"></i>' +
-          '<span class="flex-grow-1 text-truncate" style="min-width:0">' + esc(t('tb.' + b.id)) + '</span>' +
+        return '<li class="list-group-item d-flex align-items-center gap-2 py-1"><i class="' + TBI[b.id] + ' text-body-secondary" style="width:18px;text-align:center"></i>' +
+          '<span class="flex-grow-1" style="min-width:0">' + esc(t('tb.' + b.id)) + '</span>' +
           '<select class="form-select form-select-sm" style="width:auto" data-tb="' + b.id + '">' +
           '<option value="show"' + (b.mode === 'show' ? ' selected' : '') + '>' + esc(t('tb.show')) + '</option>' +
           (b.auto ? '<option value="auto"' + (b.mode === 'auto' ? ' selected' : '') + '>' + esc(t('tb.auto')) + '</option>' : '') +

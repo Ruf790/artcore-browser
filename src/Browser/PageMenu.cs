@@ -29,8 +29,6 @@ namespace ArtCore.Browser
         PageMenuInfo? _menu;
         BrowserTab? _menuTab;
 
-        static readonly string[] KeyedCommands = { "back", "forward", "reload", "savePage", "print", "readAloud", "capture", "viewSource", "reader" };
-
         public async void ShowPageMenu(BrowserTab t, PageMenuInfo info)
         {
             if (Flyout.IsOpen) Flyout.Hide();
@@ -49,7 +47,7 @@ namespace ArtCore.Browser
             var s = App.Settings;
             var media = MediaSites.IsVideoPage(t.DisplayUrl) || t.HasVideo;
             var to = s.TranslateTarget();
-            var keys = KeyedCommands.ToDictionary(c => c, c => Hotkeys.KeyOf(c, s.Hotkeys));
+            var keys = Keys();
             var data = new
             {
                 link = info.Link, linkText = info.LinkText, src = info.Src, media = info.Media, sel = info.Sel.Length > 40 ? info.Sel.Substring(0, 40) + "…" : info.Sel,
