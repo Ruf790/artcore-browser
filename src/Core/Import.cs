@@ -305,6 +305,10 @@ namespace ArtCore.Browser.Core
 
     public static class TabTools
     {
+        /// <summary>Does the tab's preview need a new picture? Another page, or the picture is two minutes old.</summary>
+        public static bool ThumbDue(string thumbUrl, string url, DateTime taken, DateTime now) =>
+            thumbUrl != url || now - taken >= TimeSpan.FromMinutes(2);
+
         /// <summary>The same page for "close duplicate tabs": the address without #fragment and the closing slash, case of the host ignored.</summary>
         public static string Key(string url)
         {

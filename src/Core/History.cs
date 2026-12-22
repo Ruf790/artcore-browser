@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace ArtCore.Browser.Core
 {
@@ -47,11 +48,43 @@ namespace ArtCore.Browser.Core
 
         public int Count => _byUrl.Count;
 
+        readonly object _file = new object();
+        int _saveNo, _written;
+        Task _pending = Task.CompletedTask;
+
         public void Save()
         {
+            _pending.Wait();                            // at exit the background writing must get to its end
             if (_path == null || !Dirty) return;
-            JsonFile.Save(_path, new HistoryData { Entries = _byUrl.Values.OrderByDescending(e => e.LastVisit).ToList() });
+            Write(_byUrl.Values.ToList(), ++_saveNo);
             Dirty = false;
+        }
+
+        /// <summary>The same in the background: a long history takes a noticeable moment to write, and the pages
+        /// must not wait for it (3.1.3). The entries are copied first: they go on changing.</summary>
+        public Task SaveAsync()
+        {
+            if (_path == null || !Dirty) return Task.CompletedTask;
+            var copy = new List<HistoryEntry>(_byUrl.Count);
+            foreach (var e in _byUrl.Values)
+                copy.Add(new HistoryEntry { Url = e.Url, Title = e.Title, LastVisit = e.LastVisit, Visits = e.Visits, Favicon = e.Favicon });
+            int no = ++_saveNo;
+            Dirty = false;
+            return _pending = Task.Run(() =>
+            {
+                try { Write(copy, no); }
+                catch (Exception) { Dirty = true; }     // tried again next time
+            });
+        }
+
+        void Write(List<HistoryEntry> entries, int no)
+        {
+            lock (_file)
+            {
+                if (no < _written) return;              // a newer one is on the disk already
+                JsonFile.Save(_path!, new HistoryData { Entries = entries.OrderByDescending(e => e.LastVisit).ToList() });
+                _written = no;
+            }
         }
 
         public static bool Recordable(string url) =>

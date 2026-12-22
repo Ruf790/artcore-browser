@@ -154,7 +154,7 @@ namespace ArtCore.Browser
                 if (Settings.Theme == "system") Dispatcher.BeginInvoke(new Action(ApplyTheme));
             };
             _autosave = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-            _autosave.Tick += (s, a) => SaveData();
+            _autosave.Tick += (s, a) => { _ = History.SaveAsync(); SaveSmall(); };
             _autosave.Start();
             _sessionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _sessionTimer.Tick += (s, a) => { _sessionTimer!.Stop(); SaveSession(null); };
@@ -424,6 +424,11 @@ namespace ArtCore.Browser
         static void SaveData()
         {
             try { History.Save(); } catch (Exception) { }
+            SaveSmall();
+        }
+
+        static void SaveSmall()
+        {
             try { Downloads?.Save(); } catch (Exception) { }
             try { AdStats?.Save(); } catch (Exception) { }
         }
