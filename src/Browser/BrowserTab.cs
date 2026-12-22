@@ -320,6 +320,8 @@ namespace ArtCore.Browser
             }
             var script = WebEnv.HidingScript(url);
             if (script.Length > 0) e.Frame.ExecuteJavaScriptAsync(script);
+            if (e.Frame.IsMain && (Theme.IsDark || Window.IsPrivate) && !url.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase))
+                e.Frame.ExecuteJavaScriptAsync(WebEnv.PaperScript);
             if (e.Frame.IsMain && url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             {
                 if (WebEnv.DarkFor(UrlInput.HostOf(url))) e.Frame.ExecuteJavaScriptAsync(WebEnv.DarkScript(true));

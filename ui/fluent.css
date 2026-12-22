@@ -136,3 +136,9 @@ body { font-family: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", s
 .flyout .kbd { flex: none; padding-left: 14px; }
 .form-select { font-size: 13.5px; }
 .form-switch > .form-check-input + .form-check-label { margin-left: .5em; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* dark theme: words and buttons that were too dim */
+[data-bs-theme=dark] .vghead { color: color-mix(in srgb, var(--gc) 55%, #fff); }
+[data-bs-theme=dark] .btn-outline-secondary { --bs-btn-color: #c8c8c8; --bs-btn-border-color: #5c5c5c; --bs-btn-hover-bg: #3a3a3a; --bs-btn-hover-border-color: #6a6a6a; --bs-btn-active-bg: #444; }
+[data-bs-theme=dark] .text-danger { color: #ff8f97 !important; }
+[data-bs-theme=dark] .btn-outline-danger { --bs-btn-color: #ff8f97; --bs-btn-border-color: #b8515a; }

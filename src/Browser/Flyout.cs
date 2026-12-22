@@ -25,7 +25,8 @@ namespace ArtCore.Browser
         DateTime _closedAt;
 
         public string Kind { get; private set; } = "";
-        public bool IsOpen => _popup.IsOpen;
+        bool _warming;
+        public bool IsOpen => _popup.IsOpen && !_warming;
         /// <summary>The panel's page (self-test).</summary>
         public CefSharp.IWebBrowser View => _view;
         public bool PageReady => _ui.Ready;
@@ -47,6 +48,7 @@ namespace ArtCore.Browser
             };
             _popup.Closed += (s, e) =>
             {
+                if (_popup.IsOpen) return;      // opened again before the news of the closing came
                 StopWatching();
                 if (App.SelfTestMode) Program.Trace("flyout closed " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position);
                 _closedKind = Kind;
@@ -67,7 +69,7 @@ namespace ArtCore.Browser
                     {
                         var m = doc.RootElement;
                         var type = WebUi.Str(m, "type");
-                        if (type == "ready") { _ui.OnReady(Init()); Program.Mark(_suggest ? "suggestions page" : "menus page"); return; }
+                        if (type == "ready") { _ui.OnReady(Init()); EndPrepare(true); Program.Mark(_suggest ? "suggestions page" : "menus page"); return; }
                         if (type == "size") { Resize(WebUi.Num(m, "w"), WebUi.Num(m, "h")); return; }
                         _w.Command(type, m);
                     }
@@ -76,16 +78,27 @@ namespace ArtCore.Browser
             }));
         }
 
-        /// <summary>3.2: the panel's page is loaded soon after the window, not at the first click on a menu
-        /// (a WPF Chromium view waits for its pop-up to open otherwise, and the first menu came up late).</summary>
+        /// <summary>3.2: the panel's page is loaded soon after the window, not at the first click on a menu: a WPF Chromium view waits for
+        /// its pop-up to open, and the first menu came up late. So the pop-up opens once unseen (wholly transparent, clicks go through
+        /// it) and closes when the page is there. CreateBrowser without a pop-up was tried: nothing got painted afterwards.</summary>
         public void Prepare()
         {
-            if (_view.IsBrowserInitialized || _popup.IsOpen) return;
-            try
-            {
-                if (PresentationSource.FromVisual(_w) is System.Windows.Interop.HwndSource src) _view.CreateBrowser(src, new Size(_view.Width, _view.Height));
-            }
-            catch (Exception ex) { Program.Trace("flyout prepare: " + ex.Message); }
+            if (_ui.Ready || _popup.IsOpen) return;
+            _warming = true;
+            _view.Opacity = 0;
+            _view.IsHitTestVisible = false;
+            _popup.StaysOpen = true;
+            _popup.IsOpen = true;
+        }
+
+        void EndPrepare(bool close)
+        {
+            if (!_warming) return;
+            _warming = false;
+            if (close) _popup.IsOpen = false;
+            _view.Opacity = 1;
+            _view.IsHitTestVisible = true;
+            _popup.StaysOpen = _suggest;
         }
 
         object Init() => new { type = "init", strings = WebUi.Strings(), lang = Loc.Lang, accent = Theme.Accent, dark = Theme.IsDark || _w.IsPrivate };
@@ -154,6 +167,7 @@ namespace ArtCore.Browser
                 _closedKind = "";
                 return;
             }
+            EndPrepare(false);
             Kind = kind;
             _anchor = anchor;
             _alignRight = alignRight;
@@ -229,6 +243,7 @@ namespace ArtCore.Browser
             if (App.SelfTestMode && _popup.IsOpen)
                 Program.Trace("flyout hide " + Kind + " cursor=" + System.Windows.Forms.Cursor.Position + " at " +
                               string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(1).Take(4).Select(f => f.GetMethod()?.Name)));
+            EndPrepare(true);
             if (_popup.IsOpen) _popup.IsOpen = false;
         }
 

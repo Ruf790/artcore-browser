@@ -276,12 +276,21 @@ namespace ArtCore.Browser
         // an MPEG-4 Part 2 film of one second: no Chromium plays it, with or without H.264
         const string OddVideo = "AAAAHGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAAA0Ftb292AAAAbG12aGQAAAAAAAAAAAAAAAAAAAPoAAAAyAABAAABAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAACa3RyYWsAAABcdGtoZAAAAAMAAAAAAAAAAAAAAAEAAAAAAAAAyAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAEAAAAAAQAAAACQAAAAAACRlZHRzAAAAHGVsc3QAAAAAAAAAAQAAAMgAAAAAAAEAAAAAAeNtZGlhAAAAIG1kaGQAAAAAAAAAAAAAAAAAACgAAAAIAFXEAAAAAAAtaGRscgAAAAAAAAAAdmlkZQAAAAAAAAAAAAAAAFZpZGVvSGFuZGxlcgAAAAGObWluZgAAABR2bWhkAAAAAQAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAABTnN0YmwAAADqc3RzZAAAAAAAAAABAAAA2m1wNHYAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAQAAkAEgAAABIAAAAAAAAAAETTGF2YzYwLjMxLjEwMiBtcGVnNAAAAAAAAAAAAAAAAAAY//8AAABgZXNkcwAAAAADgICATwABAASAgIBBIBEAAAAAAw1AAAA3oAWAgIAvAAABsAEAAAG1iRMAAAEAAAABIADEjYgALQIEBJRDAAABskxhdmM2MC4zMS4xMDIGgICAAQIAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAMNQAAAN6AAAAAYc3R0cwAAAAAAAAABAAAAAQAACAAAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAEAAAABAAAAFHN0c3oAAAAAAAABZAAAAAEAAAAUc3RjbwAAAAAAAAABAAADbQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAAFsbWRhdAAAAbMAEAcAAAG2EYozhfHyv4iQZgOBwpZy3ttJzN3k4TiipVG2c2omu0Cd4oDKvY0haLmDX8gD4fAVAkDBOxhwFjYFD8gBZHwFQJAwTsGgr8IsQIyUHQMhQGEqn/Cz//I1G7nTfKeBq2cvScGNMzftFlBkCKkmoBlwMCB/AAClDSF8Ngz+l/iDBeEtqVyAmpv6i4NRMuT+XRr8QGgTWkWC01G6KhqCn+awXhKDA2XMwOAYajiQuZxT1QvwRRS0hwFhDyrNQ6LgkIAaziPRcEgKPx2mBUgw0CtoGWUlpIiXJ2sWhkTgwdqwYNWwcpfTxaCq9V7rdtR3sBgkDQc42NujQHVjYwpUkiJcnQAAxQzhfHSuB500CY8yBajIM3IInxQNA8J/4lwK8GCRjwtbBy+QDI+AqBIGCdjDgLGwKH5ACyPgKgSBgnZU09XkJD4+pON4GgYvYOAFfiYMMBwKZIUNgwUv";
 
+        static System.Drawing.Bitmap Look(MainWindow w)
+        {
+            var b = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
+            var bmp = new System.Drawing.Bitmap(b.Width, b.Height);
+            using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(0, 0, 0, 0, bmp.Size);
+            return bmp;
+        }
+
         /// <summary>The panel stands whole on the screen and nothing in it is cut off (unless it scrolls).</summary>
         static async Task<string> Fits(MainWindow w, string kind, JsonElement m)
         {
             w.Flyout.Hide();
             await Task.Delay(400);
-            if (kind != "pagemenu") w.OpenFlyout(kind, m);
+            var before = Look(w);
+            w.OpenFlyout(kind, m);
             if (!await WaitFor(() => w.Flyout.IsOpen && w.Flyout.Kind == kind, 5000)) return kind + ": did not open";
             await Task.Delay(500);
             var r = await Js(w.Flyout.View, "(function(){var b=document.getElementById('box'),r=b.getBoundingClientRect(),o=[];" +
@@ -294,6 +303,16 @@ namespace ArtCore.Browser
             var br = v.PointToScreen(new System.Windows.Point(v.ActualWidth, v.ActualHeight - 16));
             var scr = System.Windows.Forms.Screen.PrimaryScreen.Bounds;
             var res = r as string ?? "?";
+            // really painted, not only there for the scripts
+            using (var after = Look(w))
+            {
+                int differ = 0, all = 0;
+                for (int x = (int)tl.X + 20; x < (int)br.X - 20 && x < after.Width; x += 3)
+                    for (int y = (int)tl.Y + 6; y < (int)br.Y - 6 && y < after.Height; y += 3)
+                        if (x >= 0 && y >= 0) { all++; if (before.GetPixel(x, y) != after.GetPixel(x, y)) differ++; }
+                if (all == 0 || differ < 20) res += " not painted (" + differ + " of " + all + ")";
+            }
+            before.Dispose();
             if (tl.Y < scr.Top - 1 || br.Y > scr.Bottom + 1) res += " off the screen: " + tl.Y + "…" + br.Y + " of " + scr.Bottom;
             w.Flyout.Hide();
             return res.Length > 0 ? kind + ": " + res : "";
@@ -375,9 +394,20 @@ namespace ArtCore.Browser
             var click = tab.View!.PointToScreen(new System.Drawing.Point((int)(304 * tab.View.DeviceDpi / 96.0), 0));
             var by = await Js(tab.View, "(function(){var r=document.getElementById('v').getBoundingClientRect();return Math.round((r.top+r.height/2+36)*devicePixelRatio);})()");
             await RealClick(new System.Windows.Point(click.X, click.Y + Convert.ToInt32(by)), false);
-            Check("the button reaches the player command", await WaitFor(() => File.Exists(got) || w.NoCodecAsked.Contains("odd.mp4"), 6000), w.NoCodecAsked);
+            Check("the button reaches the player command", await WaitFor(() => File.Exists(got) && File.ReadAllText(got).Contains("odd.mp4"), 6000), w.NoCodecAsked);
             Environment.SetEnvironmentVariable("ARTCORE_PLAYER", "");
             w.HideInfo();
+
+            // a page without colours of its own stays black on white in the dark theme
+            App.Settings.Theme = "dark";
+            App.ApplyTheme();
+            var plain = w.AddTab(pageUrl);
+            await Loaded(plain);
+            Check("a page without a background is white in the dark theme", await JsWait(plain, "getComputedStyle(document.documentElement).backgroundColor==='rgb(255, 255, 255)'", 4000));
+            w.CloseTab(plain);
+            App.Settings.Theme = "light";
+            App.ApplyTheme();
+            w.Activate(tab);
 
             // the switch for dark sites is in the main menu (the page itself is a file here, so it is off)
             w.OpenFlyout("menu", default(JsonElement));

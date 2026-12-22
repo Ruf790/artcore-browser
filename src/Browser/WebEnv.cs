@@ -78,7 +78,7 @@ namespace ArtCore.Browser
             "return 0.299*m[0]+0.587*m[1]+0.114*m[2]<110;}catch(x){return null;}}" +
             "function apply(){if(document.getElementById(id))return;var b=document.body&&dark(document.body),h=dark(document.documentElement);" +
             "if(b===true||(b===null&&h===true))return;var s=document.createElement('style');s.id=id;" +
-            "s.textContent='html{filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}" +
+            "s.textContent='html{scrollbar-color:#6e6e6e #1f1f1f!important;filter:invert(.9) hue-rotate(180deg)!important;background:#fff!important}" +
             "img,video,picture,canvas,iframe,embed,object,svg image,[style*=\"background-image\"]{filter:invert(1) hue-rotate(180deg)!important}';" +
             "(document.head||document.documentElement).appendChild(s);}" +
             "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();})(" + (on ? "true" : "false") + ");";
@@ -145,6 +145,15 @@ namespace ArtCore.Browser
             "var vid=Array.prototype.some.call(document.querySelectorAll('video'),function(v){return v.offsetWidth>=200&&v.offsetHeight>=110&&!!(v.currentSrc||v.src||v.readyState>0);});" +
             "CefSharp.PostMessage(JSON.stringify({type:'acb-page',lang:lang,script:script,reader:!!rd,video:vid}));}catch(e){}}" +
             "setTimeout(info,700);setTimeout(info,4000);})();";
+
+        /// <summary>3.2: the empty view is dark in the dark theme (no white flash), and a page that sets no background of its own kept that dark
+        /// ground under black text. Such a page gets white, as in every browser.</summary>
+        public const string PaperScript =
+            "(function(){function f(){try{var h=document.documentElement,b=document.body;if(!h||!b||!(h instanceof HTMLElement))return;" +
+            "function none(e){var s=getComputedStyle(e);return s.backgroundImage==='none'&&/^(transparent|rgba\\(.*, 0\\))$/.test(s.backgroundColor);}" +
+            "if(!none(h)||!none(b))return;var c=getComputedStyle(b).color.match(/[\\d.]+/g);" +
+            "if(c&&0.299*c[0]+0.587*c[1]+0.114*c[2]<140)h.style.backgroundColor='#fff';}catch(e){}}" +
+            "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',f);else f();addEventListener('load',f);})();";
 
         static string? _noCodec;
 

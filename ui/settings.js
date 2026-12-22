@@ -173,6 +173,10 @@
     }).join('');
   }
 
+  document.querySelectorAll('#nav .nav-link').forEach(function (a) {
+    a.addEventListener('mouseenter', function () { const s = a.querySelector('span'); a.title = s && !s.offsetWidth ? s.textContent : ''; });
+  });
+
   function renderV24(x) {
     if (x.clearWhat) renderCoe(x.clearWhat);
     if (x.accent !== undefined) renderAccents(x.accent);
