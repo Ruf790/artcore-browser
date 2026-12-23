@@ -30,6 +30,8 @@ namespace ArtCore.Browser
 
         readonly Grid _root = new Grid();
         public WpfBrowser ShellView { get; }
+        readonly FrameRender _frame = new FrameRender();
+        internal FrameRender Frame => _frame;
         public WebUi Shell { get; }
         readonly WindowsFormsHost _host = new WindowsFormsHost { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         readonly System.Windows.Forms.Panel _panel = new System.Windows.Forms.Panel { Dock = System.Windows.Forms.DockStyle.Fill };
@@ -65,7 +67,7 @@ namespace ArtCore.Browser
 
             ShellView = new WpfBrowser(AppInfo.UiUrl + "shell.html");
             ShellView.BrowserSettings.BackgroundColor = Theme.CefFrameColor(IsPrivate);
-            if (Environment.GetEnvironmentVariable("ACB_RENDER") == "interop") ShellView.RenderHandler = new CefSharp.Wpf.Rendering.InteropBitmapRenderHandler();
+            if (!MemTest.Old) ShellView.RenderHandler = _frame;
             ShellView.KeyboardHandler = new ShortcutHandler(this, false);
             ShellView.MenuHandler = new NoMenuHandler();
             Shell = new WebUi(ShellView);
@@ -97,7 +99,8 @@ namespace ArtCore.Browser
             Deactivated += (s, e) => { Suggest.Hide(); };
             LocationChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); _status.IsOpen = false; };
             SizeChanged += (s, e) => { Flyout.Hide(); Suggest.Hide(); };
-            Activated += (s, e) => { App.LastActive = this; SyncService.Look(); };
+            Deactivated += (s, e) => MemoryCare.Away(true);
+            Activated += (s, e) => { MemoryCare.Away(false); App.LastActive = this; SyncService.Look(); };
             StartSleepTimer();
             StartThumbTimer();
             Closing += OnClosing;
@@ -127,6 +130,8 @@ namespace ArtCore.Browser
             _host.Width = Math.Max(1, r.Width);
             _host.Height = Math.Max(1, r.Height);
             _host.Visibility = r.Width > 2 && r.Height > 2 ? Visibility.Visible : Visibility.Hidden;
+            if (_frame.Cover(_host.Visibility == Visibility.Visible ? r : Rect.Empty, VisualTreeHelper.GetDpi(ShellView).DpiScaleX))
+                try { if (ShellView.IsBrowserInitialized) ShellView.GetBrowserHost()?.Invalidate(PaintElementType.View); } catch (Exception) { }
             RoundPage();
         }
 

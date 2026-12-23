@@ -181,18 +181,20 @@ namespace ArtCore.Browser.Core
 
         public static FilterEngine BuildFromCache(Settings s, string customRules = "")
         {
-            var texts = new List<string> { BuiltInFilters.Text };
+            var e = new FilterEngine();
+            using (var r = new StringReader(BuiltInFilters.Text)) e.AddLines(r);
             foreach (var l in s.FilterLists)
             {
                 if (!l.Enabled) continue;
                 var f = CacheFile(l);
                 if (File.Exists(f))
                 {
-                    try { texts.Add(File.ReadAllText(f, Encoding.UTF8)); } catch (IOException) { }
+                    try { using (var r = new StreamReader(f, Encoding.UTF8)) e.AddLines(r); } catch (IOException) { }
                 }
             }
-            texts.Add(customRules ?? "");
-            return FilterEngine.Build(texts);
+            using (var r = new StringReader(customRules ?? "")) e.AddLines(r);
+            e.Compact();
+            return e;
         }
 
         public static bool NeedUpdate(Settings s, DateTime now)

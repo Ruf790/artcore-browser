@@ -17,6 +17,7 @@ namespace ArtCore.Browser
     public static class MemTest
     {
         public static bool On;
+        public static readonly bool Old = Environment.GetEnvironmentVariable("ACB_OLD") == "1";
 
         [StructLayout(LayoutKind.Sequential)]
         struct Counters
@@ -101,8 +102,22 @@ namespace ArtCore.Browser
                     await Task.Delay(300);
                 }
                 Step("menus opened");
-                await Task.Delay(30000);
-                Step("30 s later");
+                for (int i = 0; i < 24; i++)
+                {
+                    w.Active!.Navigate(new[] { "https://en.wikipedia.org/wiki/Web_browser", "https://www.bbc.com/", "https://github.com/", "https://edition.cnn.com/" }[i % 4]);
+                    await Task.Delay(2500);
+                    await w.CaptureThumb(w.Active);
+                    if (i % 6 == 5) { var t = w.AddTab("https://example.com/"); await Task.Delay(1200); w.CloseTab(t); }
+                    if (i % 8 == 7) Step((i + 1) + " pages");
+                }
+                await Task.Delay(8000);
+                Step("8 s later");
+                w.ShellView.HorizontalAlignment = HorizontalAlignment.Left;
+                w.ShellView.VerticalAlignment = VerticalAlignment.Top;
+                w.ShellView.Width = 3840;
+                w.ShellView.Height = 2100;
+                await Task.Delay(8000);
+                Step("the frame of a 4K screen " + w.Frame.Bytes / 1048576 + " MB, " + w.Frame.Strips);
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect();
                 GC.WaitForPendingFinalizers();

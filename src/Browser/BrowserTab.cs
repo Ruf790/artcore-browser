@@ -318,6 +318,7 @@ namespace ArtCore.Browser
                 Audible = false;
                 if (Favicon.Length > 0 && UrlInput.HostOf(url) != UrlInput.HostOf(Url)) Ui(() => { Favicon = ""; Window.OnTabChanged(this); });
             }
+            if (!MemTest.Old && WebEnv.Hides(url) && WebEnv.GenericScript.Length > 0) e.Frame.ExecuteJavaScriptAsync(WebEnv.GenericScript);
             var script = WebEnv.HidingScript(url);
             if (script.Length > 0) e.Frame.ExecuteJavaScriptAsync(script);
             if (e.Frame.IsMain && (Theme.IsDark || Window.IsPrivate) && !url.StartsWith("artcore:", StringComparison.OrdinalIgnoreCase))

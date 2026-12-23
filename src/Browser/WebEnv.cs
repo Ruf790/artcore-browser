@@ -33,6 +33,7 @@ namespace ArtCore.Browser
                     if (no != _buildNo) return;
                     _filters = engine;
                     GenericScript = script;
+                    if (!MemTest.Old) MemoryCare.Soon();
                     FiltersChanged?.Invoke();
                 }));
             });
@@ -46,7 +47,11 @@ namespace ArtCore.Browser
             return errors;
         }
 
-        /// <summary>Element hiding for one frame: the generic style plus the rules of this site.</summary>
+        /// <summary>Element hiding for one frame: the rules of this site. The generic style is a string of a megabyte: it is sent as it is (GenericScript),
+        /// joined to this it was made anew for every frame of every page (3.2.3).</summary>
+        public static bool Hides(string frameUrl) =>
+            App.Settings.AdBlock && !UrlInput.IsInternal(frameUrl) && !App.Settings.IsAdBlockAllowed(UrlInput.HostOf(frameUrl));
+
         public static string HidingScript(string frameUrl)
         {
             var s = App.Settings;
@@ -58,7 +63,7 @@ namespace ArtCore.Browser
                 "(document.head||document.documentElement).appendChild(s);}if(document.documentElement)a();else document.addEventListener('readystatechange',a,{once:true});})(" +
                 JsonSerializer.Serialize(css) + ");";
             var yt = DomainUtil.IsSubdomainOf(UrlInput.HostOf(frameUrl), "youtube.com") ? YouTubeAdSkipper.Script : "";
-            return GenericScript + site + yt;
+            return MemTest.Old ? GenericScript + site + yt : site + yt;
         }
 
 
