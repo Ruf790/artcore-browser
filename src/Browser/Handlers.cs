@@ -37,11 +37,11 @@ namespace ArtCore.Browser
                     var up = SitePolicy.Upgrade(url);
                     if (up.Length > 0)
                     {
-                        _t.HttpsTried = UrlInput.HostOf(url);
+                        if (!browser.IsPopup) _t.HttpsTried = UrlInput.HostOf(url);
                         frame.LoadUrl(up);
                         return true;
                     }
-                    _t.OnMainNavigation(url, isRedirect);
+                    if (!browser.IsPopup) _t.OnMainNavigation(url, isRedirect);
                 }
             }
             catch (Exception) { }
@@ -90,6 +90,7 @@ namespace ArtCore.Browser
             }
             if (!s.AdBlock || request.ResourceType == ResourceType.MainFrame) return CefReturnValue.Continue;
             var page = _t.PageUrl;
+            try { if (browser != null && browser.IsPopup) page = browser.MainFrame?.Url ?? page; } catch (Exception) { }
             if (UrlInput.IsInternal(page) || s.IsAdBlockAllowed(UrlInput.HostOf(page))) return CefReturnValue.Continue;
             var r = WebEnv.Filters.Check(request.Url, page, TypeOf(request.ResourceType));
             if (!r.Blocked) return CefReturnValue.Continue;
@@ -115,7 +116,7 @@ namespace ArtCore.Browser
         }
     }
 
-    /// <summary>Pop-up windows of a page open as tabs; the ones a page opens without a click are blocked.</summary>
+    /// <summary>Pages opened by a page come as tabs, small windows (sign-in) as real pop-ups; the ones opened without a click are blocked.</summary>
     sealed class PageLifeSpanHandler : CefSharp.Handler.LifeSpanHandler
     {
         readonly BrowserTab _t;
@@ -131,10 +132,25 @@ namespace ArtCore.Browser
                 _t.CountPopup();
                 return true;
             }
+            if (targetDisposition == WindowOpenDisposition.NewPopup && !DownloadFiles.IsMagnet(targetUrl ?? ""))
+            {
+                PopupWindows.Place(browser, popupFeatures, windowInfo);
+                return false;
+            }
             var bg = targetDisposition == WindowOpenDisposition.NewBackgroundTab;
             var url = targetUrl;
             _t.Ui(() => _t.Window.OpenFromPage(_t, url, bg));
             return true;
+        }
+
+        protected override void OnAfterCreated(IWebBrowser chromiumWebBrowser, IBrowser browser)
+        {
+            if (browser.IsPopup) PopupWindows.Created(browser);
+        }
+
+        protected override void OnBeforeClose(IWebBrowser chromiumWebBrowser, IBrowser browser)
+        {
+            if (browser.IsPopup) PopupWindows.Closed();
         }
     }
 
@@ -146,12 +162,19 @@ namespace ArtCore.Browser
 
         protected override void OnFaviconUrlChange(IWebBrowser chromiumWebBrowser, IBrowser browser, IList<string> urls)
         {
+            if (browser.IsPopup) return;
             var f = urls?.FirstOrDefault() ?? "";
             _t.Ui(() => _t.SetFavicon(f));
         }
 
+        protected override void OnTitleChanged(IWebBrowser chromiumWebBrowser, TitleChangedEventArgs e)
+        {
+            if (e.Browser != null && e.Browser.IsPopup) PopupWindows.ShowTitle(e.Browser, e.Title ?? "");
+        }
+
         protected override void OnFullscreenModeChange(IWebBrowser chromiumWebBrowser, IBrowser browser, bool fullscreen)
         {
+            if (browser.IsPopup) return;
             // in picture in picture the video fills the small window; the browser window stays as it is
             _t.Ui(() =>
             {
@@ -177,6 +200,14 @@ namespace ArtCore.Browser
                                   CefEventFlags modifiers, bool isSystemKey, ref bool isKeyboardShortcut)
         {
             if (type != KeyType.RawKeyDown) return false;
+            if (browser.IsPopup)
+            {
+                // the commands of the browser are not for a small window, except closing it and reading it again
+                bool ctrl = (modifiers & CefEventFlags.ControlDown) != 0;
+                if (ctrl && ((Keys)windowsKeyCode == Keys.W || (Keys)windowsKeyCode == Keys.F4)) { browser.CloseBrowser(false); return true; }
+                if ((Keys)windowsKeyCode == Keys.F5 || ctrl && (Keys)windowsKeyCode == Keys.R) { browser.Reload(); return true; }
+                return false;
+            }
             var cmd = Shortcuts.Find((Keys)windowsKeyCode, (modifiers & CefEventFlags.ControlDown) != 0,
                                      (modifiers & CefEventFlags.ShiftDown) != 0, (modifiers & CefEventFlags.AltDown) != 0, _isPage);
             if (cmd == null) return false;
@@ -343,6 +374,7 @@ namespace ArtCore.Browser
         public bool RunContextMenu(IWebBrowser chromiumWebBrowser, IBrowser browser, IFrame frame, IContextMenuParams p,
                                    IMenuModel model, IRunContextMenuCallback callback)
         {
+            if (browser.IsPopup) return false;
             var info = new PageMenuInfo
             {
                 MainFrame = frame == null || frame.IsMain, Link = p.LinkUrl ?? "", LinkText = "", Src = p.SourceUrl ?? "",

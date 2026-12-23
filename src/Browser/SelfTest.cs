@@ -265,11 +265,39 @@ namespace ArtCore.Browser
             await V24(w, pageUrl);
             await V25(w, pageUrl);
             await V32(w, pageUrl);
+            await V321(w, pageUrl);
 
             if (shotDir != null) await Screenshots(w, shotDir);
         }
 
         static System.Text.Json.JsonElement J(object o) => System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(o)).RootElement;
+
+        // ------------------------------------------------------------------ 3.2.1: signing in through a small window
+
+        static async Task V321(MainWindow w, string pageUrl)
+        {
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            var tab = w.Tabs[0];
+            w.Activate(tab);
+            var dir = AppPaths.DataDir;
+            File.WriteAllText(Path.Combine(dir, "signin.html"), "<!doctype html><meta charset='utf-8'><title>Site</title><script>addEventListener('message',function(e){document.title=e.data;});</script><h1>Site</h1>");
+            File.WriteAllText(Path.Combine(dir, "account.html"), "<!doctype html><meta charset='utf-8'><title>Account</title><h1>Account</h1><script>setTimeout(function(){opener.postMessage('signed in','*');close();},2500);</script>");
+            tab.Navigate(new Uri(Path.Combine(dir, "signin.html")).AbsoluteUri);
+            await Loaded(tab);
+            Check("no FedCM: it takes this Chromium down", await JsTrue(tab.View, "isSecureContext && typeof IdentityCredential==='undefined'"), await Js(tab.View, "isSecureContext+' '+typeof IdentityCredential"));
+            int tabs = w.Tabs.Count;
+            await WebEnv.RunWithUserGesture(tab.View!, "window.__p=window.open('account.html','login','width=480,height=600');!!window.__p");
+            Check("a sign-in opens a window, not a tab", await WaitFor(() => PopupWindows.Open == 1, 8000) && w.Tabs.Count == tabs, PopupWindows.Open + " " + w.Tabs.Count);
+            await Task.Delay(1200);
+            Check("the window has its page, the tab keeps its own", tab.DisplayTitle == "Site" && tab.Url.EndsWith("signin.html"), tab.DisplayTitle + " " + tab.Url);
+            Check("the page hears from the window", await WaitFor(() => tab.DisplayTitle == "signed in", 10000), tab.DisplayTitle);
+            Check("the window has closed itself, the browser is alive", await WaitFor(() => PopupWindows.Open == 0, 8000) && await JsTrue(tab.View, "window.__p.closed===true"), PopupWindows.Open);
+            await WebEnv.RunWithUserGesture(tab.View!, "window.open('account.html','_blank')");
+            Check("a page without a size still opens as a tab", await WaitFor(() => w.Tabs.Count == tabs + 1, 8000) && PopupWindows.Open == 0, w.Tabs.Count);
+            foreach (var x in w.Tabs.Skip(1).ToList()) w.CloseTab(x);
+            w.Activate(tab);
+            await Task.Delay(300);
+        }
 
         // ------------------------------------------------------------------ 3.2
 

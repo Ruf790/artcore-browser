@@ -32,7 +32,9 @@ namespace ArtCore.Browser
                 IsFetchEnabled = true,
             });
             // smooth video in the windowed pages, no Google services, no "Chrome is being controlled" bars
-            if (!App.Settings.SystemMediaControls) s.CefCommandLineArgs["disable-features"] = "HardwareMediaKeyHandling,MediaSessionService";
+            // 3.2.1: Chromium's own "Sign in with Google" chooser (FedCM) looks for a Chrome window that an embedded page doesn't have and takes the
+            // whole browser down (CEF issue 4373, Chromium 158). Without it sites open their ordinary sign-in window.
+            s.CefCommandLineArgs["disable-features"] = "FedCm" + (App.Settings.SystemMediaControls ? "" : ",HardwareMediaKeyHandling,MediaSessionService");
             s.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
             s.UserAgent = UserAgent;
             DnsOverHttps(s);
