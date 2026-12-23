@@ -19,7 +19,6 @@ namespace ArtCore.Browser.Core
     /// <summary>One network rule of an Adblock Plus style list (EasyList, AdGuard, uBlock lists).</summary>
     public sealed class NetRule
     {
-        public string Raw = "";
         public bool Exception, Important, MatchCase, HostAnchor, StartAnchor, EndAnchor;
         public string[] Segments = new string[0];
         public Regex? Regex;
@@ -62,13 +61,38 @@ namespace ArtCore.Browser.Core
             foreach (var text in listTexts)
             {
                 if (string.IsNullOrEmpty(text)) continue;
-                using (var r = new StringReader(text))
-                {
-                    string? line;
-                    while ((line = r.ReadLine()) != null) e.AddLine(line);
-                }
+                using (var r = new StringReader(text)) e.AddLines(r);
             }
+            e.Compact();
             return e;
+        }
+
+        public void AddLines(TextReader r)
+        {
+            string? line;
+            while ((line = r.ReadLine()) != null) AddLine(line);
+        }
+
+        /// <summary>The rules are all there: the lists give back the room kept for more.</summary>
+        public void Compact()
+        {
+            foreach (var map in new[] { _block, _allow }) foreach (var l in map.Values) l.TrimExcess();
+            foreach (var l in _specific.Values) l.TrimExcess();
+            foreach (var s in _unhide.Values) s.TrimExcess();
+            foreach (var l in new[] { _blockAny, _allowAny, _pageSwitches }) l.TrimExcess();
+            foreach (var s in new[] { _blockHosts, _allowHosts, _genericSet, _globalUnhide }) s.TrimExcess();
+            _generic.TrimExcess();
+            _names = new Dictionary<string, string>();
+        }
+
+        // the same site stands in thousands of rules: one string for all of them
+        Dictionary<string, string> _names = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        void Share(string[]? names)
+        {
+            if (names == null) return;
+            for (int i = 0; i < names.Length; i++)
+                if (_names.TryGetValue(names[i], out var n)) names[i] = n; else _names[names[i]] = names[i];
         }
 
         public void AddLine(string line)
@@ -164,7 +188,7 @@ namespace ArtCore.Browser.Core
 
         public static NetRule? ParseNet(string line)
         {
-            var rule = new NetRule { Raw = line };
+            var rule = new NetRule();
             var m = HostsLine.Match(line);
             if (m.Success)
             {
@@ -296,6 +320,8 @@ namespace ArtCore.Browser.Core
         void AddNet(NetRule r)
         {
             NetworkRules++;
+            Share(r.IncDomains);
+            Share(r.ExcDomains);
             if (r.DocumentAllow || r.ElemHide || r.GenericHide) _pageSwitches.Add(r);
             if (r.Types == ResType.None) return;
             if (r.Regex == null && r.HostAnchor && !r.EndAnchor && r.Segments.Length == 1 && PlainHost.IsMatch(r.Segments[0])
@@ -376,7 +402,7 @@ namespace ArtCore.Browser.Core
             return new Result { Blocked = true, Rule = hit };
         }
 
-        static readonly NetRule HostRule = new NetRule { Raw = "||host^" };
+        static readonly NetRule HostRule = new NetRule();
 
         static bool HostInSet(HashSet<string> set, string host)
         {

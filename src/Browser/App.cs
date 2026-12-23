@@ -138,7 +138,8 @@ namespace ArtCore.Browser
             string? shots = null;
             int si = args.IndexOf("--screenshot");
             if (si >= 0 && si + 1 < args.Count) { shots = args[si + 1]; args.RemoveRange(si, 2); }
-            SelfTestMode = selftest || startTest || shots != null;
+            MemTest.On = args.Remove("--memtest");
+            SelfTestMode = MemTest.On || selftest || startTest || shots != null;
             int pi = args.IndexOf("--profile");
             if (pi >= 0 && pi + 1 < args.Count) { AppPaths.SetProfile(args[pi + 1]); args.RemoveRange(pi, 2); }
             args.Remove("--main-profile");
@@ -159,6 +160,7 @@ namespace ArtCore.Browser
             Settings = Settings.Load();
             Loc.SetLanguage(Settings.Language);
             ClearProfileIfAsked();
+            MemTest.Step("before Chromium");
             Program.Trace("settings loaded, starting Chromium " + Cef.ChromiumVersion);
             // 3.2: the browser's own files are read on another core while Chromium starts
             var stores = Task.Run(() =>
@@ -178,6 +180,7 @@ namespace ArtCore.Browser
             catch (Exception ex) { Program.Crash(ex); Program.Trace("Chromium failed: " + ex.Message); throw; }
             Program.Trace("Chromium started: " + cefOk);
             Program.Mark("Chromium");
+            MemTest.Step("Chromium started");
             if (!cefOk)
             {
                 MessageBox.Show(Loc.T("cef.failed"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
@@ -235,6 +238,7 @@ namespace ArtCore.Browser
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 Program.Trace("dispatcher running");
+                if (MemTest.On) { MemTest.Run(); return; }
                 if (startTest) { SelfTest.StartOnly(); return; }
                 if (SelfTestMode) { SelfTest.Run(shots); return; }
                 StartWindows(args);
