@@ -284,6 +284,10 @@ namespace ArtCore.Browser
             File.WriteAllText(Path.Combine(dir, "account.html"), "<!doctype html><meta charset='utf-8'><title>Account</title><h1>Account</h1><script>setTimeout(function(){opener.postMessage('signed in','*');close();},2500);</script>");
             tab.Navigate(new Uri(Path.Combine(dir, "signin.html")).AbsoluteUri);
             await Loaded(tab);
+            // 3.2.3: what lies under the page is not kept
+            long whole = (long)(w.ShellView.ActualWidth * w.ShellView.ActualHeight * 4);
+            Check("only the strips around the page are kept of the frame", await WaitFor(() => w.Frame.Strips == 4 && w.Frame.Bytes < whole * 6 / 10, 5000), w.Frame.Strips + " strips, " + w.Frame.Bytes / 1024 + " of " + whole / 1024 + " KB");
+
             // 3.2.2: a click into the page lets go of the address
             App.BringToFront(w);
             w.FocusAddress("");

@@ -67,7 +67,7 @@ namespace ArtCore.Browser
 
             ShellView = new WpfBrowser(AppInfo.UiUrl + "shell.html");
             ShellView.BrowserSettings.BackgroundColor = Theme.CefFrameColor(IsPrivate);
-            if (!MemTest.Old) ShellView.RenderHandler = _frame;
+            ShellView.RenderHandler = _frame;
             ShellView.KeyboardHandler = new ShortcutHandler(this, false);
             ShellView.MenuHandler = new NoMenuHandler();
             Shell = new WebUi(ShellView);

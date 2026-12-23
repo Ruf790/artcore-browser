@@ -46,7 +46,7 @@ namespace ArtCore.Browser
             public int W, H;
             public Int32Rect Hole;
             public readonly List<Strip> Strips = new List<Strip>();
-            public bool Shown;
+            public double Shown;         // the scale of the screen it was made for
 
             public Layout(int w, int h, Int32Rect hole)
             {
@@ -136,14 +136,15 @@ namespace ArtCore.Browser
                 if (scale <= 0) scale = 1;
                 foreach (var s in k.Strips)
                 {
+                    if (k.Shown != scale) { s.Bitmap = null; s.L = s.T = 0; s.R = s.W; s.B = s.H; }
                     s.Bitmap ??= new WriteableBitmap(s.W, s.H, 96 * scale, 96 * scale, PixelFormats.Pbgra32, null);
                     if (s.R <= s.L || s.B <= s.T) continue;
                     s.Bitmap.WritePixels(new Int32Rect(s.L, s.T, s.R - s.L, s.B - s.T), s.Buffer, s.Stride * s.H, s.Stride, s.L, s.T);
                     s.L = s.T = int.MaxValue;
                     s.R = s.B = 0;
                 }
-                if (k.Shown) return;
-                k.Shown = true;
+                if (k.Shown == scale) return;
+                k.Shown = scale;
                 var g = new DrawingGroup();
                 RenderOptions.SetBitmapScalingMode(g, BitmapScalingMode.NearestNeighbor);
                 RenderOptions.SetEdgeMode(g, EdgeMode.Aliased);

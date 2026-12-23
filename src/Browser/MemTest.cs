@@ -17,7 +17,6 @@ namespace ArtCore.Browser
     public static class MemTest
     {
         public static bool On;
-        public static readonly bool Old = Environment.GetEnvironmentVariable("ACB_OLD") == "1";
 
         [StructLayout(LayoutKind.Sequential)]
         struct Counters
@@ -132,7 +131,7 @@ namespace ArtCore.Browser
             }
             catch (Exception ex) { Log.AppendLine(ex.ToString()); }
             File.AppendAllText(Path.Combine(Path.GetTempPath(), "artcore_browser_memtest.txt"),
-                "== " + (Environment.GetEnvironmentVariable("ACB_NAME") ?? "as it is") + Environment.NewLine + Log + Environment.NewLine);
+                "== " + AppInfo.Version + ", " + DateTime.Now + Environment.NewLine + Log + Environment.NewLine);
             Environment.Exit(0);
         }
     }

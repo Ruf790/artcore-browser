@@ -33,7 +33,7 @@ namespace ArtCore.Browser
                     if (no != _buildNo) return;
                     _filters = engine;
                     GenericScript = script;
-                    if (!MemTest.Old) MemoryCare.Soon();
+                    MemoryCare.Soon();
                     FiltersChanged?.Invoke();
                 }));
             });
@@ -63,7 +63,7 @@ namespace ArtCore.Browser
                 "(document.head||document.documentElement).appendChild(s);}if(document.documentElement)a();else document.addEventListener('readystatechange',a,{once:true});})(" +
                 JsonSerializer.Serialize(css) + ");";
             var yt = DomainUtil.IsSubdomainOf(UrlInput.HostOf(frameUrl), "youtube.com") ? YouTubeAdSkipper.Script : "";
-            return MemTest.Old ? GenericScript + site + yt : site + yt;
+            return site + yt;
         }
 
 
