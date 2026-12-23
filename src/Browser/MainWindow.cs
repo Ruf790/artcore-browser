@@ -65,6 +65,7 @@ namespace ArtCore.Browser
 
             ShellView = new WpfBrowser(AppInfo.UiUrl + "shell.html");
             ShellView.BrowserSettings.BackgroundColor = Theme.CefFrameColor(IsPrivate);
+            if (Environment.GetEnvironmentVariable("ACB_RENDER") == "interop") ShellView.RenderHandler = new CefSharp.Wpf.Rendering.InteropBitmapRenderHandler();
             ShellView.KeyboardHandler = new ShortcutHandler(this, false);
             ShellView.MenuHandler = new NoMenuHandler();
             Shell = new WebUi(ShellView);

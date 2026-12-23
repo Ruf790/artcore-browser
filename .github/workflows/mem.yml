@@ -1,0 +1,29 @@
+name: Memory
+on:
+  push:
+    branches: ["claude/browser-3.2.3"]
+jobs:
+  mem:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - run: dotnet build src/Browser/ArtCoreBrowser.csproj -c Release -o dist/ArtCoreBrowser
+      - shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host $_ }
+          function run($name, $flags, $render) {
+            $env:ACB_NAME = $name; $env:ACB_FLAGS = $flags; $env:ACB_RENDER = $render
+            $p = Start-Process -FilePath "dist\ArtCoreBrowser\ArtCoreBrowser.exe" -ArgumentList "--memtest" -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$name : timeout" }
+            Start-Sleep 2
+          }
+          run "as it is" "" ""
+          run "as it is, again" "" ""
+          run "interop bitmap" "" "interop"
+          run "no component update" "disable-component-update" ""
+          run "no background features" "disable-component-update;disable-background-networking;disable-features=OptimizationHints,OptimizationGuideModelDownloading,OptimizationTargetPrediction,SegmentationPlatform,Translate,MediaRouter,AutofillServerCommunication,InterestFeedContentSuggestions,CertificateTransparencyComponentUpdater,HistoryEmbeddings,PrivacySandboxSettings4,SpareRendererForSitePerProcess" ""
+          run "no gpu for frame" "disable-gpu-compositing" ""
+          Get-Content "$env:TEMP\artcore_browser_memtest.txt"
+          Get-Content "$env:TEMP\artcore_browser_crash.txt" -ErrorAction SilentlyContinue

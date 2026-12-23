@@ -39,6 +39,8 @@ namespace ArtCore.Browser
             s.UserAgent = UserAgent;
             DnsOverHttps(s);
             ExtensionManager.Apply(s);
+            foreach (var x in (Environment.GetEnvironmentVariable("ACB_FLAGS") ?? "").Split(';'))
+                if (x.Length > 0) { var kv = x.Split(new[] { '=' }, 2); s.CefCommandLineArgs[kv[0]] = kv.Length > 1 ? (kv[0] == "disable-features" ? s.CefCommandLineArgs[kv[0]] + "," : "") + kv[1] : ""; }
             CefSharpSettings.ShutdownOnExit = false;
             return Cef.Initialize(s, performDependencyCheck: true, browserProcessHandler: null);
         }
