@@ -461,7 +461,15 @@
     editing = false;
     $('addr').classList.remove('focus');
     send('addrBlur');
-    setTimeout(function () { if (!editing) input.value = nav.display; }, 150);
+    setTimeout(function () {
+      if (editing) return;
+      input.value = nav.display;
+      // 3.2.2: a click into the page takes the focus from the whole frame, the field stays its active element: the address stood there
+      // selected (grey), and came back selected with any click into the frame
+      input.setSelectionRange(0, 0);
+      input.scrollLeft = 0;
+      if (document.activeElement === input) input.blur();
+    }, 150);
   });
   input.addEventListener('input', function () {
     send('addrInput', { text: input.value, rect: rectOf($('addr')) });

@@ -284,6 +284,18 @@ namespace ArtCore.Browser
             File.WriteAllText(Path.Combine(dir, "account.html"), "<!doctype html><meta charset='utf-8'><title>Account</title><h1>Account</h1><script>setTimeout(function(){opener.postMessage('signed in','*');close();},2500);</script>");
             tab.Navigate(new Uri(Path.Combine(dir, "signin.html")).AbsoluteUri);
             await Loaded(tab);
+            // 3.2.2: a click into the page lets go of the address
+            App.BringToFront(w);
+            w.FocusAddress("");
+            Check("the address is selected for typing", await JsTrue(w.ShellView, "document.activeElement.id==='addrInput'&&document.getElementById('addrInput').selectionEnd>0"));
+            var mid = tab.View!.PointToScreen(new System.Drawing.Point(tab.View.Width / 2, tab.View.Height / 2));
+            await RealClick(new System.Windows.Point(mid.X, mid.Y), false);
+            Check("a click into the page: nothing is selected in the address", await JsTrue(w.ShellView,
+                "(function(){var i=document.getElementById('addrInput');return document.activeElement!==i&&i.selectionStart===i.selectionEnd&&i.value.indexOf('signin.html')>0;})()", 4000),
+                await Js(w.ShellView, "(function(){var i=document.getElementById('addrInput');return document.activeElement.id+' '+i.selectionStart+'-'+i.selectionEnd+' '+i.value;})()"));
+            w.FocusAddress("");
+            Check("and it can be selected again", await JsTrue(w.ShellView, "document.activeElement.id==='addrInput'&&document.getElementById('addrInput').selectionEnd>0"));
+            w.FocusPage();
             Check("no FedCM: it takes this Chromium down", await JsTrue(tab.View, "isSecureContext && typeof IdentityCredential==='undefined'"), await Js(tab.View, "isSecureContext+' '+typeof IdentityCredential"));
             int tabs = w.Tabs.Count;
             await WebEnv.RunWithUserGesture(tab.View!, "window.__p=window.open('account.html','login','width=480,height=600');!!window.__p");

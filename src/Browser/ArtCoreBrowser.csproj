@@ -18,8 +18,8 @@
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
-    <Version>3.2.1</Version>
-    <FileVersion>3.2.1.0</FileVersion>
+    <Version>3.2.2</Version>
+    <FileVersion>3.2.2.0</FileVersion>
     <Company>ArtCore</Company>
     <Product>ArtCore Browser</Product>
     <AssemblyTitle>ArtCore Browser</AssemblyTitle>
