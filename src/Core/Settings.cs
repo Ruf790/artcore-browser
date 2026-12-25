@@ -100,6 +100,10 @@ namespace ArtCore.Browser.Core
         public string SyncFolder { get; set; } = "";
         public string SyncKey { get; set; } = "";                // the passphrase, DPAPI-protected, base64
         public bool SyncPasswords { get; set; } = true;
+        public bool SyncHistory { get; set; } = true;            // 3.3
+        public bool SyncTabs { get; set; } = true;
+        /// <summary>A history that is cleared at every close stays on this PC: it neither gives nor takes.</summary>
+        public bool HistoryIsSynced() => SyncHistory && !(ClearOnExit && ClearOnExitWhat.Contains("history"));
         public DateTime LastSync { get; set; }
 
         // updates

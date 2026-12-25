@@ -469,6 +469,7 @@ namespace ArtCore.Browser
                 SaveSettings();
             }
             try { ArtCore.Browser.Core.Session.Save(Session); } catch (Exception) { }
+            SyncService.TabsChanged();
         }
 
         public static void RememberClosed(SessionTab t, string favicon)
@@ -587,7 +588,7 @@ namespace ArtCore.Browser
         {
             var what = Settings.ClearOnExitWhat;
             var keep = ClearTools.KeepHosts(Settings.ClearOnExitKeep);
-            if (what.Contains("history")) { History.Clear(); History.Save(); }
+            if (what.Contains("history")) { History.Forget(); History.Save(); }
             if (what.Contains("downloads")) { try { Downloads.ClearFinished(); Downloads.Save(); } catch (Exception) { } }
             if (what.Contains("forms")) { FormHistory.Clear(); FormHistory.Save(); }
             if (what.Contains("cookies") && what.Contains("cache") && keep.Count == 0) return true;
@@ -614,7 +615,7 @@ namespace ArtCore.Browser
             try
             {
                 if (Directory.Exists(AppPaths.ProfileDir)) Directory.Delete(AppPaths.ProfileDir, true);
-                History.Clear();
+                History.Forget();
                 History.Save();
             }
             catch (Exception)

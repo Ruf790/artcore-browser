@@ -3,7 +3,7 @@
 ; Expects the published program in dist\ArtCoreBrowser\.
 
 #define AppName      "ArtCore Browser"
-#define AppVersion   "3.2.3"
+#define AppVersion   "3.3.0"
 #define AppPublisher "ArtCore"
 #define AppURL       "https://github.com/Ruf790/artcore-browser"
 #define AppExe       "ArtCoreBrowser.exe"

@@ -13,11 +13,27 @@ namespace ArtCore.Browser.Core
         public int Visits { get; set; }
         /// <summary>The site's icon address (shown in the panels and on the new tab page).</summary>
         public string Favicon { get; set; } = "";
+        /// <summary>When it came from another browser (null: visited here). The visit itself can be older than a clearing
+        /// made before the import, and must not be taken for something that was cleared.</summary>
+        public DateTime? Imported { get; set; }
+
+        public HistoryEntry Copy() => (HistoryEntry)MemberwiseClone();
+    }
+
+    /// <summary>A cleared stretch of the history: "the last hour", "everything".</summary>
+    public class HistoryRange
+    {
+        public DateTime From { get; set; }
+        public DateTime To { get; set; }
     }
 
     public class HistoryData
     {
         public List<HistoryEntry> Entries { get; set; } = new List<HistoryEntry>();
+        /// <summary>3.3, only while the history is synced: what was removed (a hash of the address → when) and cleared,
+        /// so that another PC doesn't bring it back. The addresses themselves are not kept.</summary>
+        public Dictionary<string, DateTime>? Deleted { get; set; }
+        public List<HistoryRange>? Cleared { get; set; }
     }
 
     /// <summary>Visited pages: the history panel, address bar suggestions and the new tab tiles.
@@ -38,8 +54,11 @@ namespace ArtCore.Browser.Core
         {
             _path = path;
             if (path == null) return;
-            foreach (var e in JsonFile.Load<HistoryData>(path).Entries)
+            var data = JsonFile.Load<HistoryData>(path);
+            foreach (var e in data.Entries)
                 if (!string.IsNullOrEmpty(e.Url)) _byUrl[e.Url] = e;
+            _deleted = data.Deleted ?? _deleted;
+            _cleared = data.Cleared ?? _cleared;
             Prune();
             Dirty = false;
         }
@@ -56,7 +75,7 @@ namespace ArtCore.Browser.Core
         {
             _pending.Wait();                            // at exit the background writing must get to its end
             if (_path == null || !Dirty) return;
-            Write(_byUrl.Values.ToList(), ++_saveNo);
+            Write(Data(_byUrl.Values.ToList()), ++_saveNo);
             Dirty = false;
         }
 
@@ -67,22 +86,31 @@ namespace ArtCore.Browser.Core
             if (_path == null || !Dirty) return Task.CompletedTask;
             var copy = new List<HistoryEntry>(_byUrl.Count);
             foreach (var e in _byUrl.Values)
-                copy.Add(new HistoryEntry { Url = e.Url, Title = e.Title, LastVisit = e.LastVisit, Visits = e.Visits, Favicon = e.Favicon });
+                copy.Add(e.Copy());
+            var data = Data(copy);
             int no = ++_saveNo;
             Dirty = false;
             return _pending = Task.Run(() =>
             {
-                try { Write(copy, no); }
+                try { Write(data, no); }
                 catch (Exception) { Dirty = true; }     // tried again next time
             });
         }
 
-        void Write(List<HistoryEntry> entries, int no)
+        HistoryData Data(List<HistoryEntry> entries) => new HistoryData
+        {
+            Entries = entries,
+            Deleted = _deleted.Count > 0 ? new Dictionary<string, DateTime>(_deleted) : null,
+            Cleared = _cleared.Count > 0 ? _cleared.ToList() : null,
+        };
+
+        void Write(HistoryData data, int no)
         {
             lock (_file)
             {
                 if (no < _written) return;              // a newer one is on the disk already
-                JsonFile.Save(_path!, new HistoryData { Entries = entries.OrderByDescending(e => e.LastVisit).ToList() });
+                data.Entries = data.Entries.OrderByDescending(e => e.LastVisit).ToList();
+                JsonFile.Save(_path!, data);
                 _written = no;
             }
         }
@@ -120,7 +148,7 @@ namespace ArtCore.Browser.Core
                 if (!Recordable(url) || last < cut || last > Now().AddDays(1)) continue;
                 if (!_byUrl.TryGetValue(url, out var e))
                 {
-                    e = new HistoryEntry { Url = url, Title = title ?? "", LastVisit = last, Visits = Math.Max(1, visits) };
+                    e = new HistoryEntry { Url = url, Title = title ?? "", LastVisit = last, Visits = Math.Max(1, visits), Imported = Now() };
                     _byUrl[url] = e;
                     added++;
                 }
@@ -164,7 +192,10 @@ namespace ArtCore.Browser.Core
 
         public void Remove(string url)
         {
-            if (_byUrl.Remove(url)) { Dirty = true; Changed?.Invoke(); }
+            if (!_byUrl.Remove(url)) return;
+            if (_track) { _deleted[Hash(url)] = Now(); Removals++; }
+            Dirty = true;
+            Changed?.Invoke();
         }
 
         /// <summary>Everything visited since a moment (null: everything).</summary>
@@ -172,8 +203,131 @@ namespace ArtCore.Browser.Core
         {
             if (since == null) _byUrl.Clear();
             else foreach (var k in _byUrl.Values.Where(e => e.LastVisit >= since.Value).Select(e => e.Url).ToList()) _byUrl.Remove(k);
+            if (_track)
+            {
+                if (since == null) { _cleared.Clear(); _deleted.Clear(); }      // the whole stretch covers them
+                _cleared.Add(new HistoryRange { From = since ?? DateTime.MinValue, To = Now() });
+                Removals++;
+            }
             Dirty = true;
             Changed?.Invoke();
+        }
+
+        /// <summary>Empties the list on this PC only: nothing is said about it to the other PCs ("Clear at close").</summary>
+        public void Forget()
+        {
+            _byUrl.Clear();
+            Dirty = true;
+            Changed?.Invoke();
+        }
+
+        // ------------------------------------------------------------------ sync (3.3)
+
+        public const int MaxDeleted = 5000;
+        Dictionary<string, DateTime> _deleted = new Dictionary<string, DateTime>();
+        List<HistoryRange> _cleared = new List<HistoryRange>();
+        bool _track;
+
+        /// <summary>Counts removals and clearings: they go to the other PCs sooner than visits do.</summary>
+        public int Removals { get; private set; }
+
+        /// <summary>Whether removals are written down for the other PCs (the history is synced). Off: the notes go too.</summary>
+        public bool TrackRemovals
+        {
+            get => _track;
+            set
+            {
+                _track = value;
+                if (value || _deleted.Count + _cleared.Count == 0) return;
+                _deleted.Clear();
+                _cleared.Clear();
+                Dirty = true;
+            }
+        }
+
+        public static string Hash(string url)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(url)), 0, 12);
+        }
+
+        /// <summary>A page of the web (not a file of this PC).</summary>
+        public static bool Syncable(string? url) =>
+            !string.IsNullOrEmpty(url) && (url!.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                                           || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>A copy of what the other PCs may have: pages of the web and the removals.</summary>
+        public HistoryData ForSync()
+        {
+            var d = Data(_byUrl.Values.Where(e => Syncable(e.Url)).Select(e =>
+            {
+                var c = e.Copy();
+                if (c.Favicon.Length > 400) c.Favicon = "";                     // a picture inside the address: too long to carry
+                return c;
+            }).ToList());
+            return d;
+        }
+
+        static bool Gone(HistoryEntry e, Dictionary<string, DateTime> deleted, List<HistoryRange> cleared)
+        {
+            var known = e.Imported > e.LastVisit ? e.Imported.Value : e.LastVisit;
+            foreach (var r in cleared) if (e.LastVisit >= r.From && known <= r.To) return true;
+            return deleted.Count > 0 && deleted.TryGetValue(Hash(e.Url), out var when) && known <= when;
+        }
+
+        /// <summary>Takes another PC's history in: new pages are added, the later visit of the same page wins, what was removed
+        /// there and not visited since goes here too. Doing it again changes nothing.</summary>
+        public (int added, int removed) Merge(HistoryData remote)
+        {
+            var now = Now();
+            var cut = now - Keep;
+            var ahead = now.AddDays(1);                                         // a PC with a wrong clock must not wipe the future
+            var newDeleted = new Dictionary<string, DateTime>();
+            foreach (var kv in remote.Deleted ?? new Dictionary<string, DateTime>())
+                if (kv.Value > cut && kv.Value < ahead && (!_deleted.TryGetValue(kv.Key, out var mine) || mine < kv.Value))
+                    _deleted[kv.Key] = newDeleted[kv.Key] = kv.Value;
+            var newCleared = new List<HistoryRange>();
+            foreach (var r in remote.Cleared ?? new List<HistoryRange>())
+                if (r != null && r.To > cut && r.To < ahead && !_cleared.Any(c => c.From == r.From && c.To == r.To)) newCleared.Add(r);
+            _cleared.AddRange(newCleared);
+
+            int removed = 0, added = 0;
+            bool changed = newDeleted.Count + newCleared.Count > 0;
+            if (changed)
+                foreach (var k in _byUrl.Values.Where(e => Syncable(e.Url) && Gone(e, newDeleted, newCleared)).Select(e => e.Url).ToList())
+                {
+                    _byUrl.Remove(k);
+                    removed++;
+                }
+
+            foreach (var e in remote.Entries ?? new List<HistoryEntry>())
+            {
+                if (e == null || !Syncable(e.Url) || e.LastVisit < cut || e.LastVisit > ahead) continue;
+                _byUrl.TryGetValue(e.Url, out var mine);
+                if (mine != null && mine.LastVisit >= e.LastVisit && mine.Visits >= e.Visits) continue;
+                if (Gone(e, _deleted, _cleared)) continue;
+                changed = true;
+                if (mine == null)
+                {
+                    var c = e.Copy();
+                    c.Title = c.Title ?? "";
+                    c.Favicon = c.Favicon ?? "";
+                    _byUrl[e.Url] = c;
+                    added++;
+                    continue;
+                }
+                // the bigger count, not the sum: the same visits come back with every exchange
+                mine.Visits = Math.Max(mine.Visits, e.Visits);
+                if (e.LastVisit <= mine.LastVisit) continue;
+                mine.LastVisit = e.LastVisit;
+                if (!string.IsNullOrWhiteSpace(e.Title)) mine.Title = e.Title;
+                if (!string.IsNullOrEmpty(e.Favicon)) mine.Favicon = e.Favicon;
+            }
+            if (!changed) return (0, 0);
+            if (_byUrl.Count > MaxEntries) Prune();
+            Dirty = true;
+            Changed?.Invoke();
+            return (added, removed);
         }
 
         void Prune()
@@ -183,6 +337,11 @@ namespace ArtCore.Browser.Core
             if (_byUrl.Count > MaxEntries)
                 foreach (var k in _byUrl.Values.OrderByDescending(e => e.LastVisit).Skip(MaxEntries).Select(e => e.Url).ToList())
                     _byUrl.Remove(k);
+            // a removal is needed only as long as another PC may still have the page
+            _cleared.RemoveAll(r => r.To < cut);
+            foreach (var k in _deleted.Where(x => x.Value < cut).Select(x => x.Key).ToList()) _deleted.Remove(k);
+            if (_deleted.Count > MaxDeleted)
+                foreach (var k in _deleted.OrderByDescending(x => x.Value).Skip(MaxDeleted).Select(x => x.Key).ToList()) _deleted.Remove(k);
             Dirty = true;
         }
 
