@@ -305,7 +305,7 @@ namespace ArtCore.Browser
                 ["FastDownloads"] = s.FastDownloads, ["DownloadThreads"] = s.DownloadThreads.ToString(), ["DownloadSpeedLimitKb"] = s.DownloadSpeedLimitKb.ToString(),
                 ["TorrentsToClient"] = s.TorrentsToClient, ["MagnetsToClient"] = s.MagnetsToClient, ["CheckUpdates"] = s.CheckUpdates, ["AutoInstallUpdates"] = s.AutoInstallUpdates, ["ExtensionsOn"] = s.ExtensionsOn, ["TabPreviews"] = s.TabPreviews, ["SystemMediaControls"] = s.SystemMediaControls, ["NewTabBackground"] = s.NewTabBackground, ["SaveCards"] = s.SaveCards, ["FormHistory"] = s.FormHistory, ["EfficiencyMode"] = s.EfficiencyMode, ["ClearOnExitKeep"] = s.ClearOnExitKeep, ["FreezeCollapsedGroups"] = s.FreezeCollapsedGroups,
                 ["MediaButton"] = s.MediaButton, ["PlayerQuality"] = s.PlayerQuality.ToString(), ["TranslateTo"] = s.TranslateTo,
-                ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords,
+                ["OfferTranslate"] = s.OfferTranslate, ["SyncPasswords"] = s.SyncPasswords, ["SyncHistory"] = s.SyncHistory, ["SyncTabs"] = s.SyncTabs,
                 ["SleepTabs"] = s.SleepTabs, ["HttpsOnly"] = s.HttpsOnly, ["DnsOverHttps"] = s.DnsOverHttps, ["DohServer"] = s.DohServer,
                 ["ProxyMode"] = s.ProxyMode, ["ProxyServer"] = s.ProxyServer, ["ProxyBypass"] = s.ProxyBypass, ["AddressFill"] = s.AddressFill,
                 ["Spellcheck"] = s.Spellcheck, ["MouseGestures"] = s.MouseGestures, ["DarkSites"] = s.DarkSites, ["HideCookieBanners"] = s.HideCookieBanners,
@@ -373,6 +373,7 @@ namespace ArtCore.Browser
                 ["uiLang"] = Loc.T("lang." + s.Language),
                 ["sync"] = new
                 {
+                    historyOff = s.SyncHistory && !s.HistoryIsSynced(),
                     folder = s.SyncFolder, hasKey = s.SyncKey.Length > 0, machines = SyncService.Machines, status = SyncService.Status, error = SyncService.Error,
                     last = s.LastSync > DateTime.MinValue.AddDays(1) ? s.LastSync.ToLocalTime().ToString("g", Loc.Culture) : "",
                 },
@@ -474,7 +475,7 @@ namespace ArtCore.Browser
                 case "AdBlock": s.AdBlock = b; break;
                 case "DoNotTrack": s.DoNotTrack = b; break;
                 case "BlockThirdPartyCookies": s.BlockThirdPartyCookies = b; break;
-                case "ClearOnExit": s.ClearOnExit = b; break;
+                case "ClearOnExit": s.ClearOnExit = b; SyncService.Options(); break;
                 case "SavePasswords": s.SavePasswords = b; break;
                 case "Autofill": s.Autofill = b; break;
                 case "AskWhereToSave": s.AskWhereToSave = b; break;
@@ -506,6 +507,8 @@ namespace ArtCore.Browser
                 case "TranslateTo": s.TranslateTo = str; break;
                 case "OfferTranslate": s.OfferTranslate = b; break;
                 case "SyncPasswords": s.SyncPasswords = b; break;
+                case "SyncHistory": s.SyncHistory = b; SyncService.Options(); _ = SyncService.RunAsync(false, true); break;
+                case "SyncTabs": s.SyncTabs = b; SyncService.Options(); _ = SyncService.RunAsync(false, true); break;
                 case "SleepTabs": s.SleepTabs = b; break;
                 case "HttpsOnly": s.HttpsOnly = b; break;
                 case "DnsOverHttps": s.DnsOverHttps = str; break;
@@ -683,7 +686,7 @@ namespace ArtCore.Browser
                         {
                             if (a == "pickMusicFolder") s.MusicFolder = dlg.SelectedPath;
                             else if (a == "pickCaptureFolder") s.CaptureFolder = dlg.SelectedPath;
-                            else s.SyncFolder = dlg.SelectedPath;
+                            else { SyncService.RemoveVisits(); s.SyncFolder = dlg.SelectedPath; SyncService.Options(); }
                             App.SaveSettings();
                         }
                     }
@@ -705,6 +708,7 @@ namespace ArtCore.Browser
                     await SyncService.RunAsync(true);
                     break;
                 case "syncOff":
+                    SyncService.RemoveVisits();
                     s.SyncFolder = "";
                     SyncService.SetPassphrase("");
                     Reply(t);
@@ -730,6 +734,7 @@ namespace ArtCore.Browser
                     s.ClearOnExitWhat = m.TryGetProperty("what", out var wh) && wh.ValueKind == JsonValueKind.Array
                         ? wh.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : new List<string>();
                     App.SaveSettings();
+                    SyncService.Options();
                     break;
                 case "fhClear": App.FormHistory.Clear(); App.FormHistory.Save(); Reply(t); break;
                 case "cardRemove": App.Cards.Remove(WebUi.Str(m, "id")); Reply(t); break;

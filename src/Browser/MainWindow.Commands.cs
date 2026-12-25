@@ -612,6 +612,12 @@ namespace ArtCore.Browser
                                                       asleep = x.Asleep || !x.IsCreated }).ToList(),
                         sets = App.TabSets.Data.Sets.Select(x => new { id = x.Id, name = x.Name, count = x.Window.Tabs.Count,
                                                                       date = x.Saved.ToLocalTime().ToString("g", Loc.Culture) }).ToList(),
+                        remote = IsPrivate ? null : SyncService.OtherPcs().Select(pc => new
+                        {
+                            name = pc.Machine, date = pc.Written.ToLocalTime().ToString("g", Loc.Culture),
+                            tabs = pc.Windows!.SelectMany(x => x.Tabs).Take(200)
+                                     .Select(x => new { title = x.Title.Length > 0 ? x.Title : HistoryStore.Bare(x.Url), url = x.Url, favicon = App.ClosedFavicon(x.Url) }).ToList(),
+                        }).ToList(),
                         closed = App.Session.Closed.Take(8).Select(c => new { title = c.Title, url = c.Url, favicon = App.ClosedFavicon(c.Url) }).ToList(),
                     };
                 case "tabmenu":

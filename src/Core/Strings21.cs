@@ -150,8 +150,8 @@ namespace ArtCore.Browser.Core
             Add("set.capture", "Снимки экрана (Ctrl+Shift+S)", "Screenshots (Ctrl+Shift+S)");
             Add("set.captureFolder", "Папка для снимков", "Screenshot folder");
             Add("set.captureHint", "Снимок сразу копируется в буфер обмена и сохраняется в эту папку.", "A screenshot is copied to the clipboard and saved to this folder.");
-            Add("set.syncHint", "Избранное и пароли переносятся между компьютерами через общую папку — Dropbox, OneDrive, Google Диск или флешку. Каждый компьютер кладёт туда свой файл, зашифрованный вашей фразой-паролем (AES-256), и забирает изменения других. Фраза на всех компьютерах должна быть одной и той же.",
-                "Favorites and passwords move between PCs through a shared folder — Dropbox, OneDrive, Google Drive or a USB stick. Every PC puts its own file there, encrypted with your passphrase (AES-256), and takes the changes of the others. The passphrase must be the same on all PCs.");
+            Add("set.syncHint", "Избранное, пароли, журнал и открытые вкладки переносятся между компьютерами через общую папку — Dropbox, OneDrive, Google Диск или флешку. Каждый компьютер кладёт туда свой файл, зашифрованный вашей фразой-паролем (AES-256), и забирает изменения других. Фраза на всех компьютерах должна быть одной и той же.",
+                "Favorites, passwords, history and open tabs move between PCs through a shared folder — Dropbox, OneDrive, Google Drive or a USB stick. Every PC puts its own file there, encrypted with your passphrase (AES-256), and takes the changes of the others. The passphrase must be the same on all PCs.");
             Add("set.syncFolder", "Папка синхронизации", "Sync folder");
             Add("set.syncPick", "Выбрать папку…", "Choose folder…");
             Add("set.syncKey", "Фраза-пароль", "Passphrase");

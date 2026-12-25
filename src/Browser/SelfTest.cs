@@ -1158,6 +1158,7 @@ namespace ArtCore.Browser
             // sync through a folder: this PC's file appears, another PC's favorite comes in
             var folder = Path.Combine(AppPaths.DataDir, "SyncFolder");
             Directory.CreateDirectory(folder);
+            SyncService.Init();                                          // follows the changes from here on, as in a real start
             s.SyncFolder = folder;
             SyncService.SetPassphrase("selftest-passphrase");
             await SyncService.RunAsync(true);
@@ -1168,9 +1169,48 @@ namespace ArtCore.Browser
                                SyncEngine.Write(SyncEngine.Snapshot("OTHER-PC", other, null), "selftest-passphrase"));
             var r = await SyncService.RunAsync(true);
             Check("favorite synced from another PC", App.Bookmarks.IsBookmarked("https://selftest.artcore.invalid/other-pc"), SyncService.Status + " " + SyncService.Error);
+
+            // 3.3: history and tabs, in a file of their own
+            var visits = Path.Combine(SyncService.Dir, VisitsFile.FileName(Environment.MachineName));
+            Check("history and tabs written", File.Exists(visits), SyncService.Error);
+            var mine = VisitsFile.Read(File.ReadAllBytes(visits), "selftest-passphrase");
+            Check("they hold this PC's own", mine.History != null && mine.Windows != null);
+            var hist = new HistoryStore();
+            hist.AddVisit("https://selftest.artcore.invalid/from-other-pc", "Visited on the other PC");
+            File.WriteAllBytes(Path.Combine(SyncService.Dir, "OTHER-PC" + VisitsFile.Extension), OtherPcFile(hist));
+            await SyncService.RunAsync(false);
+            Check("history synced from another PC", App.History.Get("https://selftest.artcore.invalid/from-other-pc") != null, SyncService.Error);
+            w.OpenFlyout("tabactions", J(new { rect = new { x = 4, y = 4, w = 34, h = 34 } }));
+            Check("tabs of the other PC in the tabs menu", await JsTrue(w.Flyout.View, "!!document.querySelector('[data-c=\"remotePc\"]')", 5000));
+            await Js(w.Flyout.View, "document.querySelector('[data-c=\"remotePc\"]').click()");
+            Check("they unfold", await JsTrue(w.Flyout.View, "document.querySelectorAll('#remoteTabs [data-c=\"open\"]').length===2", 3000));
+            int tabsBefore = w.Tabs.Count;
+            await Js(w.Flyout.View, "document.querySelector('[data-cmd=\"openRemote\"]').click()");
+            Check("all of them open", await WaitFor(() => w.Tabs.Count == tabsBefore + 2, 5000), w.Tabs.Count + " after " + tabsBefore);
+            foreach (var x in w.Tabs.Where(x => x.DisplayUrl.Contains("selftest.artcore.invalid/other-tab")).ToList()) w.CloseTab(x);
+            App.History.Remove("https://selftest.artcore.invalid/from-other-pc");
+            var removedHash = HistoryStore.Hash("https://selftest.artcore.invalid/from-other-pc");
+            Check("the removal goes to the other PCs by itself in a few seconds", await WaitFor(() =>
+            {
+                try { return VisitsFile.Read(File.ReadAllBytes(visits), "selftest-passphrase").History?.Deleted?.ContainsKey(removedHash) == true; }
+                catch (IOException) { return false; }
+            }, 20000), SyncService.Error);
+            SyncService.RemoveVisits();
+            Check("turned off: the history doesn't stay in the folder", !File.Exists(visits));
+
             s.SyncFolder = "";
             SyncService.SetPassphrase("");
             App.Bookmarks.RemoveUrl("https://selftest.artcore.invalid/other-pc");
+        }
+
+        /// <summary>What a second PC would put into the sync folder: its history and two open tabs.</summary>
+        static byte[] OtherPcFile(HistoryStore? hist)
+        {
+            var win = new SessionWindow();
+            win.Tabs.Add(new SessionTab { Url = "https://selftest.artcore.invalid/other-tab-1", Title = "Вкладка с ноутбука" });
+            win.Tabs.Add(new SessionTab { Url = "https://selftest.artcore.invalid/other-tab-2", Title = "Ещё одна вкладка" });
+            return VisitsFile.Write(new SyncVisits { Machine = "NOUTBUK", Written = DateTime.UtcNow, History = hist?.ForSync(),
+                                                     Windows = new System.Collections.Generic.List<SessionWindow> { win } }, "selftest-passphrase");
         }
 
         // ------------------------------------------------------------------ screenshots for the README and the PR
@@ -1297,6 +1337,23 @@ namespace ArtCore.Browser
             w.OpenFlyout("tabactions", J(new { rect = new { x = 4, y = 4, w = 34, h = 34 } }));
             await Shot(w, dir, "15-light-tabs-panel.png");
             w.Flyout.Hide();
+            var syncDir = Path.Combine(AppPaths.DataDir, "SyncShots");
+            Directory.CreateDirectory(Path.Combine(syncDir, SyncEngine.FolderName));
+            App.Settings.SyncFolder = syncDir;
+            SyncService.SetPassphrase("selftest-passphrase");
+            File.WriteAllBytes(Path.Combine(SyncService.Dir, "NOUTBUK" + VisitsFile.Extension), OtherPcFile(null));
+            await SyncService.RunAsync(true);
+            w.OpenFlyout("tabactions", J(new { rect = new { x = 4, y = 4, w = 34, h = 34 } }));
+            await JsTrue(w.Flyout.View, "!!document.querySelector('[data-c=\"remotePc\"]')", 5000);
+            await Js(w.Flyout.View, "document.querySelector('[data-c=\"remotePc\"]').click()");
+            await Task.Delay(300);
+            await Shot(w, dir, "42-light-other-pcs.png");
+            w.Flyout.Hide();
+            w.OpenSettings("sync");
+            await Task.Delay(1500);
+            await Shot(w, dir, "43-light-settings-sync.png");
+            App.Settings.SyncFolder = "";
+            SyncService.SetPassphrase("");
             w.ViewSource(example);
             await WaitFor(() => w.Active != null && w.Active.IsSource, 10000);
             await Loaded(w.Active!);

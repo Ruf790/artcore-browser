@@ -14,6 +14,7 @@
 
 ## Возможности
 
+- **3.3**: **журнал и вкладки между компьютерами** — через ту же зашифрованную папку, что избранное и пароли: удалённое на одном компьютере удаляется и на остальных, вкладки других компьютеров открываются из меню вкладок. **Движок Chromium** проверяется каждую неделю, и сборка с новым готовится сама.
 - **3.2 — доводка**: меню больше не обрезаются (главное меню стало короче, остальное — в «Других инструментах»), в них видны ваши сочетания клавиш. **Видео, которое встроенный Chromium не показывает**, получает на своём месте кнопку «Смотреть в ArtCore Player». **Тёмная тема для сайта** — переключателем в меню «…», в меню страницы и у замка. Чёрные значки сайтов видны в тёмной теме, чистые углы страницы, настройки умещаются в узком окне, меню готовы до первого нажатия, время запуска — в диспетчере задач.
 - **3.1.3**: страница больше не мигает белым каждые 12 секунд, журнал сохраняется в фоне.
 - **3.1 — ускоренные загрузки**: файл качается в несколько потоков сразу (до 16), пауза сохраняет скачанное даже после закрытия браузера, общее ограничение скорости на все загрузки; сайт, который не отдаёт файл частями, качается обычным способом. **Пометки на снимках экрана** (кнопка «Пометки» после снимка): ручка, маркер, стрелка, рамка, овал, текст, скрытие размытием, обрезка, отмена; сохранить поверх или копией, копировать. **Видео, которое встроенный Chromium не может показать** (H.264/AAC), браузер сам предлагает открыть в ArtCore Player.
@@ -34,7 +35,7 @@
 - **Импорт** из Edge, Chrome, Firefox, Opera, Brave, Vivaldi, Яндекса — из всех профилей: избранное и журнал; пароли — из файла CSV. При первом запуске браузер сам предлагает перенести данные.
 - **Спящие вкладки** освобождают память, **наборы вкладок** сохраняют окно целиком, **поиск среди вкладок**, закрытие повторяющихся вкладок.
 - **Просмотр кода страницы** во вкладке — с номерами строк и подсветкой.
-- **Синхронизация** избранного и паролей между компьютерами через общую папку (Dropbox, OneDrive, флешка), файлы зашифрованы фразой-паролем (AES-256).
+- **Синхронизация** избранного, паролей, журнала и открытых вкладок между компьютерами через общую папку (Dropbox, OneDrive, флешка), файлы зашифрованы фразой-паролем (AES-256).
 - **Своё меню страницы** (правая кнопка, как в Edge): сохранить как HTML / MHTML / PDF, печать и предпросмотр, QR-код, чтение вслух, перевод, снимок, «Другие инструменты», проверка правописания, надёжный пароль, заполнение адреса.
 - **Разрешения сайтов** — камера, микрофон, местоположение, уведомления, всплывающие окна, JavaScript, картинки, звук; запоминаемый масштаб и тёмная тема для каждого сайта.
 - **Только HTTPS**, **DNS через HTTPS**, **прокси**; генератор паролей и проверка слабых и повторяющихся паролей; адреса для автозаполнения форм.
@@ -70,7 +71,7 @@
 
 An independent Windows browser with **its own Chromium** (CEF / CefSharp) — no Edge, no WebView2. Interface in **Bootstrap 5** + **Font Awesome 6**: vertical or horizontal tabs, address bar with suggestions, favorites with import from other browsers, history, downloads, find on page, built-in ad blocking (EasyList, AdGuard Russian, YouTube ad skipping), its own password manager (DPAPI-encrypted), torrents and magnet links straight to ArtCore Client, videos to ArtCore Player
 (no ads, chosen quality), audio to ArtCore Music and videos to ArtCore Convert (via yt-dlp), tab groups with names and colors,
-reading view, page translation, screenshots, picture in picture, sync of favorites and passwords through a shared folder
+reading view, page translation, screenshots, picture in picture, sync of favorites, passwords, history and open tabs through a shared folder
 (AES-256 with your passphrase), import from every profile of Edge, Chrome, Firefox, Opera, Brave, Vivaldi and Yandex (favorites,
 history; passwords from CSV), sleeping tabs, tab sets, tab search, page source view, its own Edge-like page menu (save as HTML / MHTML / PDF, print preview, QR code,
 read aloud with Windows voices), site permissions and per-site zoom / dark mode, HTTPS-only, DNS over HTTPS, proxy, password generator

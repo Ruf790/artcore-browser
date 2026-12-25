@@ -101,6 +101,16 @@ namespace ArtCore.Browser
                     Toast(Loc.T("sets.saved", set.Name, set.Window.Tabs.Count), "fa-layer-group");
                     break;
                 }
+                case "openRemote":                                       // 3.3: all the tabs another PC has open
+                {
+                    Flyout.Hide();
+                    var pc = SyncService.OtherPcs().FirstOrDefault(x => x.Machine == WebUi.Str(m, "set"));
+                    if (pc == null) break;
+                    int n = 0;
+                    foreach (var x in pc.Windows!.SelectMany(w => w.Tabs)) { AddTab(x.Url, false, null, false, x.Title); n++; }
+                    Toast(Loc.T("rt.opened", n), "fa-desktop");
+                    break;
+                }
                 case "openSet": Flyout.Hide(); OpenTabSet(WebUi.Str(m, "set")); break;
                 case "removeSet":
                     App.TabSets.Remove(WebUi.Str(m, "set"));

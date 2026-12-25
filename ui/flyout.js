@@ -91,7 +91,24 @@
 
   // ------------------------------------------------------------------ tab menus
 
-  let tabQuery = '';
+  let tabQuery = '', remoteOpen = '';
+  function remoteTab(x, pc) {
+    return '<a class="dropdown-item" href="#" data-c="open" data-url="' + esc(x.url) + '" data-new="1" title="' + esc(x.url) + '">' + acb.icon(x.favicon, x.title, x.url, 16) +
+      '<span class="text-truncate">' + esc(x.title) + '</span>' + (pc ? '<span class="kbd ms-auto ps-2">' + esc(pc) + '</span>' : '') + '</a>';
+  }
+  // the tabs open on the other PCs (sync): a row for each PC, its tabs unfold under it
+  function remotePcs(list) {
+    if (!list || !list.length) return '';
+    return hr + '<div class="px-3 pb-1 small muted">' + esc(t('rt.title')) + '</div>' + list.map(function (p) {
+      const on = remoteOpen === p.name;
+      return '<div class="dropdown-item" data-c="remotePc" data-pc="' + esc(p.name) + '" title="' + esc(p.date) + '"><i class="fas fa-desktop"></i>' +
+        '<span class="text-truncate flex-grow-1">' + esc(p.name) + '</span><span class="kbd">' + esc(t('grp.count', p.tabs.length)) + '</span>' +
+        '<i class="fas ' + (on ? 'fa-chevron-up' : 'fa-chevron-down') + ' ms-2"></i></div>' +
+        (on ? '<div class="scroll" id="remoteTabs" style="max-height:260px"><div class="px-3 py-1 small muted">' + esc(p.date) + '</div>' +
+          p.tabs.map(function (x) { return remoteTab(x); }).join('') + '</div>' +
+          item('fas fa-arrow-up-right-from-square', t('rt.openAll'), 'data-c="tabs" data-cmd="openRemote" data-set="' + esc(p.name) + '"') : '');
+    }).join('');
+  }
   function tabactions() {
     box.className = 'dropdown-menu show flyout menu py-2';
     box.style.width = '390px';
@@ -115,11 +132,15 @@
     const ql = tabQuery.trim().toLowerCase();
     if (ql) {
       const found = (d.tabs || []).filter(function (x) { return x.title.toLowerCase().indexOf(ql) >= 0 || x.url.toLowerCase().indexOf(ql) >= 0; });
+      const far = [];
+      (d.remote || []).forEach(function (p) {
+        p.tabs.forEach(function (x) { if (x.title.toLowerCase().indexOf(ql) >= 0 || x.url.toLowerCase().indexOf(ql) >= 0) far.push(remoteTab(x, p.name)); });
+      });
       rest.innerHTML = '<div class="scroll" style="max-height:420px">' + (found.length ? found.map(function (x) {
         return '<a class="dropdown-item' + (x.active ? ' active' : '') + '" href="#" data-c="tabs" data-cmd="go" data-id="' + x.id + '" title="' + esc(x.url) + '">' +
           acb.icon(x.favicon, x.title, x.url, 16) + '<span class="text-truncate"' + (x.asleep ? ' style="opacity:.6"' : '') + '>' + esc(x.title) + '</span>' +
           (x.asleep ? '<i class="fas fa-moon ms-auto" title="' + esc(t('sleep.asleep')) + '"></i>' : '') + '</a>';
-      }).join('') : '<div class="px-3 py-2 small muted">' + esc(t('fav.nothing')) + '</div>') + '</div>';
+      }).join('') : far.length ? '' : '<div class="px-3 py-2 small muted">' + esc(t('fav.nothing')) + '</div>') + far.join('') + '</div>';
       return;
     }
     const closed = d.closed || [];
@@ -136,7 +157,7 @@
         return '<div class="dropdown-item" data-c="tabs" data-cmd="openSet" data-set="' + esc(x.id) + '" title="' + esc(t('sets.open')) + '"><i class="fas fa-folder-tree"></i>' +
           '<span class="text-truncate flex-grow-1">' + esc(x.name) + '</span><span class="kbd">' + esc(t('grp.count', x.count)) + '</span>' +
           '<button class="tb-btn" data-c="tabs" data-cmd="removeSet" data-set="' + esc(x.id) + '" title="' + esc(t('btn.remove')) + '"><i class="far fa-trash-can"></i></button></div>';
-      }).join('') : '') + hr +
+      }).join('') : '') + remotePcs(d.remote) + hr +
       '<div class="px-3 pb-1 small muted">' + esc(t('tabs.recentlyClosed')) + '</div>' +
       (closed.length ? closed.map(function (c, i) {
         return '<a class="dropdown-item" href="#" data-c="reopen" data-i="' + i + '" title="' + esc(c.url) + '">' + acb.icon(c.favicon, c.title, c.url, 16)
@@ -936,6 +957,9 @@
         if (ds.cmd !== 'open') e.stopPropagation();
         send('reading', { cmd: ds.cmd, id: ds.id || '', on: ds.on === 'true', collection: ds.col || '' });
         if (ds.cmd === 'removeCollection') rlCol = '';
+        return;
+      case 'remotePc': e.stopPropagation(); remoteOpen = remoteOpen === ds.pc ? '' : ds.pc; tabRest(); size();
+        { const all = document.querySelector('[data-cmd="openRemote"]'); if (all) all.scrollIntoView({ block: 'nearest' }); }
         return;
       case 'palGo': palGo(palRes[+ds.i]); return;
       case 'profile': e.stopPropagation(); send('profile', { cmd: ds.cmd, folder: ds.folder || '' }); return;

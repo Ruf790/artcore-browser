@@ -135,6 +135,7 @@
       $('syncOff').classList.toggle('d-none', !(y.folder || y.hasKey));
       $('syncLast').textContent = y.folder ? t('set.syncLast', y.last || t('set.syncNever')) : '';
       $('syncPcs').textContent = (y.machines || []).length ? t('set.syncPcs', y.machines.join(', ')) : '';
+      $('syncHistoryHint').textContent = t(y.historyOff ? 'set.syncHistoryOff' : 'set.syncHistoryHint');
       $('syncStatus').textContent = y.status || '';
       $('syncError').textContent = y.error || '';
     }

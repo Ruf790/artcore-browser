@@ -1,0 +1,196 @@
+# A new Chromium by itself: every Monday the newest stable CefSharp is compared with the one in the latest release.
+# A newer one: the latest release is rebuilt with it, goes through all the tests, and waits as a draft release with
+# the installer attached. An issue tells about it. Publish is pressed by a person; main gets the new numbers only after that.
+name: Engine
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Только проверить: собрать и протестировать, черновик не оставлять"
+        type: boolean
+        default: false
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: engine
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  BRANCH: engine-update
+  # drafts made here are known by this ending of their name; no other draft is ever touched
+  MARK: "— новый движок"
+
+jobs:
+  check:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      sha: ${{ steps.commit.outputs.sha }}
+      engine: ${{ steps.check.outputs.engine }}
+      have: ${{ steps.check.outputs.have }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Keep the schedule on (GitHub stops it after 60 days without commits)
+        if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/engine.yml/enable" || echo "::warning::could not renew the schedule"
+
+      - name: Is there a newer engine?
+        id: check
+        run: |
+          tag=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          python3 tools/engine_update.py check "$tag"
+
+      - name: Is it waiting as a draft already?
+        id: plan
+        env:
+          UPDATE: ${{ steps.check.outputs.update }}
+          ENGINE: ${{ steps.check.outputs.engine }}
+          VERSION: ${{ steps.check.outputs.version }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          build=$UPDATE
+          if [ "$build" = true ] && [ "$DRY" != true ]; then
+            n=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft) | [.name, .body, (.assets | length)] | @json' |
+                jq -s --arg name "ArtCore Browser $VERSION $MARK" --arg e "CefSharp $ENGINE" '[.[] | select(.[0] == $name and (.[1] | contains($e)) and .[2] > 0)] | length')
+            if [ "$n" != 0 ]; then build=false; echo "::notice::The draft $VERSION with CefSharp $ENGINE is waiting already."; fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - name: The latest release with the new engine
+        id: commit
+        if: steps.plan.outputs.build == 'true'
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+          ENGINE: ${{ steps.check.outputs.engine }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          cp tools/engine_update.py "$RUNNER_TEMP/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B "$BRANCH" "$TAG"
+          python3 "$RUNNER_TEMP/engine_update.py" apply "$ENGINE" "$VERSION"
+          git commit -q -am "$VERSION: CefSharp $ENGINE"
+          git show --stat
+          git push -q -f origin "$BRANCH"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+
+  draft:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.check.outputs.sha }}
+      ENGINE: ${{ needs.check.outputs.engine }}
+      HAVE: ${{ needs.check.outputs.have }}
+      VERSION: ${{ needs.check.outputs.version }}
+      DRY: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArtCoreBrowser-${{ needs.check.outputs.sha }}
+          path: installer
+
+      - name: Draft release
+        run: |
+          ls -l installer
+          test -f "installer/ArtCoreBrowser-Setup-$VERSION.exe"
+          if [ "$DRY" = true ]; then echo "::notice::Dry run: $VERSION with CefSharp $ENGINE is built and tested, no draft is left."; exit 0; fi
+          # an earlier draft of this workflow is out of date now
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.draft) | [.id, .name] | @tsv' | while IFS=$'\t' read -r id name; do
+            case "$name" in *"$MARK") gh api -X DELETE "repos/$GH_REPO/releases/$id" ;; esac
+          done
+          cat > notes.md <<EOF
+          Русский:
+
+          • Новый движок Chromium с исправлениями безопасности (CefSharp $ENGINE)
+
+          English:
+
+          • A new Chromium engine with security fixes (CefSharp $ENGINE)
+          EOF
+          gh release create "$VERSION" installer/* --draft --target "$SHA" --title "ArtCore Browser $VERSION $MARK" --notes-file notes.md
+
+      - name: Tell about it
+        if: inputs.dry_run != true
+        run: |
+          cat > issue.md <<EOF
+          Готов черновик **ArtCore Browser $VERSION**: CefSharp $HAVE → **$ENGINE**. Это последний релиз с новым Chromium, другого в нём ничего не менялось. Сборка и самопроверка прошли, установщик уже приложен.
+
+          Осталось открыть [Releases](https://github.com/$GH_REPO/releases), найти черновик и нажать **Edit → Publish release**. Эта заметка закроется сама.
+          EOF
+          n=$(gh issue list --state open --search "in:title Новый движок" --json number,author --jq '[.[] | select(.author.is_bot)][0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue edit "$n" --title "Новый движок: $VERSION ждёт публикации" --body-file issue.md
+          else
+            gh issue create --title "Новый движок: $VERSION ждёт публикации" --body-file issue.md --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+
+  failed:
+    needs: [check, build, draft]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      ENGINE: ${{ needs.check.outputs.engine }}
+    steps:
+      - name: Tell that it needs a hand
+        run: |
+          cat > issue.md <<EOF
+          Обновление движка${ENGINE:+ до CefSharp $ENGINE} не прошло сборку или самопроверку. Черновика нет, у пользователей ничего не изменилось.
+
+          Что случилось — в [журнале запуска](https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID).
+          EOF
+          n=$(gh issue list --state open --search "in:title Новый движок" --json number,author --jq '[.[] | select(.author.is_bot)][0].number // empty')
+          if [ -n "$n" ]; then
+            gh issue edit "$n" --title "Новый движок: нужна помощь" --body-file issue.md
+          else
+            gh issue create --title "Новый движок: нужна помощь" --body-file issue.md --assignee "$GITHUB_REPOSITORY_OWNER"
+          fi
+
+  published:
+    if: github.event_name == 'release' && endsWith(github.event.release.name, '— новый движок')
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: The new numbers go to main
+        run: |
+          engine=$(git show "$TAG:src/Browser/Directory.Build.props" | sed -n 's|^    <CefSharpVersion>\(.*\)</CefSharpVersion>.*|\1|p')
+          python3 tools/engine_update.py main "$engine" "$TAG"
+          git diff --stat
+          if git diff --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "$TAG: CefSharp $engine"
+          git push
+
+      - name: The note is done
+        run: |
+          gh issue list --state open --search "in:title Новый движок" --json number,author --jq '.[] | select(.author.is_bot) | .number' |
+            while read -r n; do gh issue close "$n" --comment "Опубликовано: $TAG."; done
